@@ -1,0 +1,14 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+data/raw/
+data/processed/
+models/*.pkl
+models/*.joblib
+models/*.keras
+*.db
+*.sqlite
+*.sqlite3
+.pytest_cache/
