@@ -1,0 +1,4 @@
+service_id,name,description,simulation
+SVC-PORTAL-DEMO,Portail de consultation bancaire,"Consultation des comptes, des soldes et de l'historique des opérations",true
+SVC-TRANSFER-DEMO,API de virements simulée,Traitement des demandes de virements bancaires,true
+SVC-REPORTING-DEMO,Reporting interne,Production et consultation des rapports d'activité,true
