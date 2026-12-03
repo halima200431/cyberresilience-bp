@@ -1,0 +1,15 @@
+
+{
+  "schema_version": "1.0",
+  "event_id": "EVT-001",
+  "incident_id": "INC-001",
+  "alert_id": "ALT-001",
+  "risk_id": "RISK-001",
+  "service_id": "SVC-PORTAL-DEMO",
+  "attack_type": "DDoS",
+  "severity": "critical",
+  "workflow_action": "request_crisis_review",
+  "timestamp": "2026-12-03T10:30:00Z",
+  "human_approval_required": true,
+  "simulation": true
+}

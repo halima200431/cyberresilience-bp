@@ -1,0 +1,82 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RESILIX AI - SOAR Incident Contract",
+  "description": "Contract for simulated incidents sent to the n8n orchestration workflow.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "incident_id",
+    "alert_id",
+    "risk_id",
+    "service_id",
+    "attack_type",
+    "severity",
+    "workflow_action",
+    "timestamp",
+    "human_approval_required",
+    "simulation"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "incident_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "alert_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "risk_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "service_id": {
+      "type": "string",
+      "enum": [
+        "SVC-PORTAL-DEMO",
+        "SVC-TRANSFER-DEMO",
+        "SVC-REPORTING-DEMO"
+      ]
+    },
+    "attack_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "workflow_action": {
+      "type": "string",
+      "const": "request_crisis_review"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "human_approval_required": {
+      "type": "boolean",
+      "const": true
+    },
+    "simulation": {
+      "type": "boolean",
+      "const": true
+    }
+  }
+}
