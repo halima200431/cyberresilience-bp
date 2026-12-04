@@ -6,3 +6,4 @@ plotly
 pytest
 joblib
 mlflow==3.18.0
+jsonschema[format]==4.26.0
