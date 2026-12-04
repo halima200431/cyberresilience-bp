@@ -5,3 +5,4 @@ scikit-learn
 plotly
 pytest
 joblib
+mlflow==3.18.0
