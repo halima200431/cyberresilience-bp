@@ -1,0 +1,10 @@
+asset_id,service_id,asset_name,asset_type,description,confidentiality,integrity,availability,asset_owner,simulation
+AST-001,SVC-PORTAL-DEMO,Serveur Web bancaire,Infrastructure,Hebergement du portail bancaire,4,4,5,Responsable infrastructure,true
+AST-002,SVC-PORTAL-DEMO,Base de donnees clients,Data,Stockage des informations clients simulees,5,5,4,Responsable bases de donnees,true
+AST-003,SVC-PORTAL-DEMO,Service authentification,Application,Gestion des identites et des acces,5,5,5,Responsable IAM,true
+AST-004,SVC-TRANSFER-DEMO,Serveur API virements,Application,Traitement des demandes de virements,5,5,5,Responsable applications bancaires,true
+AST-005,SVC-TRANSFER-DEMO,Base transactionnelle,Data,Stockage des transactions bancaires simulees,5,5,5,Responsable bases de donnees,true
+AST-006,SVC-TRANSFER-DEMO,Passerelle API,Network,Filtrage et controle des requetes API,4,5,5,Responsable securite reseau,true
+AST-007,SVC-REPORTING-DEMO,Serveur reporting,Application,Generation des rapports internes,3,4,3,Responsable reporting,true
+AST-008,SVC-REPORTING-DEMO,Entrepot de donnees,Data,Centralisation des donnees analytiques,4,5,3,Responsable data,true
+AST-009,SVC-REPORTING-DEMO,Stockage des rapports,Storage,Conservation des rapports internes,4,4,2,Responsable reporting,true
