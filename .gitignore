@@ -12,3 +12,8 @@ models/*.keras
 *.sqlite
 *.sqlite3
 .pytest_cache/
+
+# MLflow local storage
+mlruns/
+mlartifacts/
+mlflow.db-*
