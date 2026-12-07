@@ -1,0 +1,232 @@
+RESILIX AI - RESILIXAI-53
+Validation integration BIA/GRC
+Date : 2026-12-07 18:56:19 +00:00
+
+=== 1. INTEGRATION BRANCH ===
+integration/bia-grc-53
+709c68a Merge remote-tracking branch 'origin/feature/grc-opa' into integration/bia-grc-53
+
+=== 2. BIA/GRC ASSOCIATIONS ===
+BIA/GRC INTEGRATION OK
+Linked risks: 10
+Covered services: 3
+SVC-PORTAL-DEMO: 4 risk(s)
+SVC-REPORTING-DEMO: 3 risk(s)
+SVC-TRANSFER-DEMO: 3 risk(s)
+
+=== 3. DDoS RISK CONTEXT ===
+{
+  "risk_id": "RISK-001",
+  "risk_name": "Indisponibilite du portail bancaire",
+  "service_id": "SVC-PORTAL-DEMO",
+  "service_name": "Portail de consultation bancaire",
+  "asset_id": "AST-001",
+  "attack_type": "DDoS",
+  "risk_score": 16,
+  "risk_level": "critical",
+  "business_criticality": 4,
+  "rto_minutes": 240,
+  "rpo_minutes": 60,
+  "workaround": "Consultation en lecture seule depuis une copie sécurisée si disponible, avec indication de la fraîcheur des données.",
+  "recovery_objectives_hypothetical": true,
+  "human_approval_required": true,
+  "simulation": true
+}
+
+=== 4. UNKNOWN RISK REJECTION ===
+Integration error: Unknown risk_id: RISK-999
+Exit code: 1
+
+=== 5. BIA/GRC INTEGRATION TESTS ===
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\IKRAM\Documents\Projets\cyberresilience-bp\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\IKRAM\Documents\Projets\cyberresilience-bp
+plugins: anyio-4.16.0
+collecting ... collected 35 items
+
+tests/test_bia_risk_link.py::test_all_risks_linked PASSED                [  2%]
+tests/test_bia_risk_link.py::test_all_bia_services_covered PASSED        [  5%]
+tests/test_bia_risk_link.py::test_unique_risk_contexts PASSED            [  8%]
+tests/test_bia_risk_link.py::test_risk_distribution PASSED               [ 11%]
+tests/test_bia_risk_link.py::test_grc_business_criticality_matches_bia PASSED [ 14%]
+tests/test_bia_risk_link.py::test_assets_match_services PASSED           [ 17%]
+tests/test_bia_risk_link.py::test_grc_risk_assessment_preserved PASSED   [ 20%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-PORTAL-DEMO-4-240-60] PASSED [ 22%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-TRANSFER-DEMO-5-60-15] PASSED [ 25%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-REPORTING-DEMO-2-1440-480] PASSED [ 28%]
+tests/test_bia_risk_link.py::test_simulation_and_human_approval PASSED   [ 31%]
+tests/test_bia_risk_link.py::test_ddos_incident_contract_alignment PASSED [ 34%]
+tests/test_bia_risk_link.py::test_unknown_risk_rejected PASSED           [ 37%]
+tests/test_bia_risk_link.py::test_source_files_not_modified PASSED       [ 40%]
+tests/test_bia_risk_link.py::test_unknown_service_rejected PASSED        [ 42%]
+tests/test_bia_risk_link.py::test_duplicate_service_rejected PASSED      [ 45%]
+tests/test_bia_risk_link.py::test_duplicate_risk_rejected PASSED         [ 48%]
+tests/test_bia_risk_link.py::test_non_simulated_risk_rejected PASSED     [ 51%]
+tests/test_bia_risk_link.py::test_non_simulated_service_rejected PASSED  [ 54%]
+tests/test_bia_risk_link.py::test_non_hypothetical_objectives_rejected PASSED [ 57%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[criticality-6] PASSED [ 60%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[criticality-0] PASSED [ 62%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rto_minutes-0] PASSED [ 65%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rto_minutes-invalid] PASSED [ 68%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rpo_minutes--1] PASSED [ 71%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[0] PASSED  [ 74%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[26] PASSED [ 77%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[invalid] PASSED [ 80%]
+tests/test_bia_risk_link.py::test_invalid_risk_level_rejected PASSED     [ 82%]
+tests/test_bia_risk_link.py::test_missing_column_rejected PASSED         [ 85%]
+tests/test_bia_risk_link.py::test_empty_required_field_rejected PASSED   [ 88%]
+tests/test_bia_risk_link.py::test_empty_register_rejected PASSED         [ 91%]
+tests/test_bia_risk_link.py::test_missing_file_rejected PASSED           [ 94%]
+tests/test_bia_risk_link.py::test_uncovered_service_rejected PASSED      [ 97%]
+tests/test_bia_risk_link.py::test_new_risk_linked_dynamically PASSED     [100%]
+
+============================= 35 passed in 0.46s ==============================
+Exit code: 0
+
+=== 6. FULL PROJECT TEST SUITE ===
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\IKRAM\Documents\Projets\cyberresilience-bp\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\IKRAM\Documents\Projets\cyberresilience-bp
+plugins: anyio-4.16.0
+collecting ... collected 133 items
+
+tests/test_bia.py::test_bia_file_exists PASSED                           [  0%]
+tests/test_bia.py::test_required_columns PASSED                          [  1%]
+tests/test_bia.py::test_service_count PASSED                             [  2%]
+tests/test_bia.py::test_expected_services PASSED                         [  3%]
+tests/test_bia.py::test_unique_service_ids PASSED                        [  3%]
+tests/test_bia.py::test_no_missing_required_values PASSED                [  4%]
+tests/test_bia.py::test_no_empty_required_values PASSED                  [  5%]
+tests/test_bia.py::test_simulation_only PASSED                           [  6%]
+tests/test_bia.py::test_dependencies PASSED                              [  6%]
+tests/test_bia.py::test_impact_score_range[operational_score] PASSED     [  7%]
+tests/test_bia.py::test_impact_score_range[financial_score] PASSED       [  8%]
+tests/test_bia.py::test_impact_score_range[reputational_score] PASSED    [  9%]
+tests/test_bia.py::test_impact_score_range[compliance_score] PASSED      [  9%]
+tests/test_bia.py::test_criticality_range PASSED                         [ 10%]
+tests/test_bia.py::test_criticality_calculation PASSED                   [ 11%]
+tests/test_bia.py::test_expected_criticality[SVC-PORTAL-DEMO-4] PASSED   [ 12%]
+tests/test_bia.py::test_expected_criticality[SVC-TRANSFER-DEMO-5] PASSED [ 12%]
+tests/test_bia.py::test_expected_criticality[SVC-REPORTING-DEMO-2] PASSED [ 13%]
+tests/test_bia.py::test_rto_values PASSED                                [ 14%]
+tests/test_bia.py::test_rpo_values PASSED                                [ 15%]
+tests/test_bia.py::test_hypothetical_recovery_objectives PASSED          [ 15%]
+tests/test_bia.py::test_expected_recovery_objectives[SVC-PORTAL-DEMO-240-60] PASSED [ 16%]
+tests/test_bia.py::test_expected_recovery_objectives[SVC-TRANSFER-DEMO-60-15] PASSED [ 17%]
+tests/test_bia.py::test_expected_recovery_objectives[SVC-REPORTING-DEMO-1440-480] PASSED [ 18%]
+tests/test_bia.py::test_workarounds_documented PASSED                    [ 18%]
+tests/test_bia.py::test_no_encoding_corruption[criticality_reason] PASSED [ 19%]
+tests/test_bia.py::test_no_encoding_corruption[recovery_objectives_reason] PASSED [ 20%]
+tests/test_bia.py::test_no_encoding_corruption[workaround] PASSED        [ 21%]
+tests/test_bia.py::test_assumptions_documentation_exists PASSED          [ 21%]
+tests/test_bia.py::test_assumptions_documentation_not_empty PASSED       [ 22%]
+tests/test_bia.py::test_services_documented PASSED                       [ 23%]
+tests/test_bia.py::test_recovery_objectives_documented PASSED            [ 24%]
+tests/test_bia_risk_link.py::test_all_risks_linked PASSED                [ 24%]
+tests/test_bia_risk_link.py::test_all_bia_services_covered PASSED        [ 25%]
+tests/test_bia_risk_link.py::test_unique_risk_contexts PASSED            [ 26%]
+tests/test_bia_risk_link.py::test_risk_distribution PASSED               [ 27%]
+tests/test_bia_risk_link.py::test_grc_business_criticality_matches_bia PASSED [ 27%]
+tests/test_bia_risk_link.py::test_assets_match_services PASSED           [ 28%]
+tests/test_bia_risk_link.py::test_grc_risk_assessment_preserved PASSED   [ 29%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-PORTAL-DEMO-4-240-60] PASSED [ 30%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-TRANSFER-DEMO-5-60-15] PASSED [ 30%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-REPORTING-DEMO-2-1440-480] PASSED [ 31%]
+tests/test_bia_risk_link.py::test_simulation_and_human_approval PASSED   [ 32%]
+tests/test_bia_risk_link.py::test_ddos_incident_contract_alignment PASSED [ 33%]
+tests/test_bia_risk_link.py::test_unknown_risk_rejected PASSED           [ 33%]
+tests/test_bia_risk_link.py::test_source_files_not_modified PASSED       [ 34%]
+tests/test_bia_risk_link.py::test_unknown_service_rejected PASSED        [ 35%]
+tests/test_bia_risk_link.py::test_duplicate_service_rejected PASSED      [ 36%]
+tests/test_bia_risk_link.py::test_duplicate_risk_rejected PASSED         [ 36%]
+tests/test_bia_risk_link.py::test_non_simulated_risk_rejected PASSED     [ 37%]
+tests/test_bia_risk_link.py::test_non_simulated_service_rejected PASSED  [ 38%]
+tests/test_bia_risk_link.py::test_non_hypothetical_objectives_rejected PASSED [ 39%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[criticality-6] PASSED [ 39%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[criticality-0] PASSED [ 40%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rto_minutes-0] PASSED [ 41%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rto_minutes-invalid] PASSED [ 42%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rpo_minutes--1] PASSED [ 42%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[0] PASSED  [ 43%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[26] PASSED [ 44%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[invalid] PASSED [ 45%]
+tests/test_bia_risk_link.py::test_invalid_risk_level_rejected PASSED     [ 45%]
+tests/test_bia_risk_link.py::test_missing_column_rejected PASSED         [ 46%]
+tests/test_bia_risk_link.py::test_empty_required_field_rejected PASSED   [ 47%]
+tests/test_bia_risk_link.py::test_empty_register_rejected PASSED         [ 48%]
+tests/test_bia_risk_link.py::test_missing_file_rejected PASSED           [ 48%]
+tests/test_bia_risk_link.py::test_uncovered_service_rejected PASSED      [ 49%]
+tests/test_bia_risk_link.py::test_new_risk_linked_dynamically PASSED     [ 50%]
+tests/test_mlflow_tracking.py::test_get_metrics PASSED                   [ 51%]
+tests/test_mlflow_tracking.py::test_sha256_file PASSED                   [ 51%]
+tests/test_mlflow_tracking.py::test_log_evaluation PASSED                [ 52%]
+tests/test_soar_contracts.py::test_schema_is_valid PASSED                [ 53%]
+tests/test_soar_contracts.py::test_valid_incident PASSED                 [ 54%]
+tests/test_soar_contracts.py::test_missing_required_field[schema_version] PASSED [ 54%]
+tests/test_soar_contracts.py::test_missing_required_field[event_id] PASSED [ 55%]
+tests/test_soar_contracts.py::test_missing_required_field[incident_id] PASSED [ 56%]
+tests/test_soar_contracts.py::test_missing_required_field[alert_id] PASSED [ 57%]
+tests/test_soar_contracts.py::test_missing_required_field[risk_id] PASSED [ 57%]
+tests/test_soar_contracts.py::test_missing_required_field[service_id] PASSED [ 58%]
+tests/test_soar_contracts.py::test_missing_required_field[attack_type] PASSED [ 59%]
+tests/test_soar_contracts.py::test_missing_required_field[severity] PASSED [ 60%]
+tests/test_soar_contracts.py::test_missing_required_field[workflow_action] PASSED [ 60%]
+tests/test_soar_contracts.py::test_missing_required_field[timestamp] PASSED [ 61%]
+tests/test_soar_contracts.py::test_missing_required_field[human_approval_required] PASSED [ 62%]
+tests/test_soar_contracts.py::test_missing_required_field[simulation] PASSED [ 63%]
+tests/test_soar_contracts.py::test_invalid_field_value[service_id-UNKNOWN-SERVICE] PASSED [ 63%]
+tests/test_soar_contracts.py::test_invalid_field_value[severity-invalid] PASSED [ 64%]
+tests/test_soar_contracts.py::test_invalid_field_value[human_approval_required-False] PASSED [ 65%]
+tests/test_soar_contracts.py::test_invalid_field_value[simulation-False] PASSED [ 66%]
+tests/test_soar_contracts.py::test_invalid_field_value[simulation-true] PASSED [ 66%]
+tests/test_soar_contracts.py::test_invalid_field_value[timestamp-invalid-date] PASSED [ 67%]
+tests/test_soar_contracts.py::test_invalid_field_value[timestamp-2026-02-30T10:30:00Z] PASSED [ 68%]
+tests/test_soar_contracts.py::test_invalid_field_value[timestamp-2026-12-03T10:30:00+01:00] PASSED [ 69%]
+tests/test_soar_contracts.py::test_invalid_field_value[schema_version-2.0] PASSED [ 69%]
+tests/test_soar_contracts.py::test_invalid_field_value[workflow_action-activate_pca] PASSED [ 70%]
+tests/test_soar_contracts.py::test_invalid_field_value[event_id-] PASSED [ 71%]
+tests/test_soar_contracts.py::test_invalid_field_value[incident_id-] PASSED [ 72%]
+tests/test_soar_contracts.py::test_unknown_property PASSED               [ 72%]
+tests/test_soar_contracts.py::test_known_services[SVC-PORTAL-DEMO] PASSED [ 73%]
+tests/test_soar_contracts.py::test_known_services[SVC-TRANSFER-DEMO] PASSED [ 74%]
+tests/test_soar_contracts.py::test_known_services[SVC-REPORTING-DEMO] PASSED [ 75%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_01_valid_assessment PASSED [ 75%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_02_score_and_level_boundaries
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_02_score_and_level_boundaries PASSED [ 76%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_03_invalid_probability PASSED [ 77%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_04_invalid_impact PASSED [ 78%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_05_incorrect_score PASSED [ 78%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_06_incorrect_risk_level PASSED [ 79%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_07_missing_controls_or_owner
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_07_missing_controls_or_owner PASSED [ 80%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_08_duplicate_risk PASSED [ 81%]
+tests/unit/test_grc_assessment.py::TestGRCAssessment::test_09_invalid_assessment_basis PASSED [ 81%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_01_valid_inventory PASSED [ 82%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_02_duplicate_asset_id PASSED [ 83%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_03_unknown_service PASSED [ 84%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_04_invalid_cia_score PASSED [ 84%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_05_inconsistent_business_criticality PASSED [ 85%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_06_missing_column PASSED [ 86%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_07_non_simulated_asset PASSED [ 87%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_08_missing_asset PASSED [ 87%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_09_empty_required_field PASSED [ 88%]
+tests/unit/test_grc_inventory.py::TestGRCInventory::test_10_missing_csv_file PASSED [ 89%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_01_valid_register PASSED [ 90%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_02_duplicate_risk PASSED [ 90%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_03_unknown_asset PASSED [ 91%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_04_unknown_service PASSED [ 92%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_05_invalid_asset_service_relation PASSED [ 93%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_06_invalid_cia PASSED   [ 93%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_07_non_simulated_risk PASSED [ 94%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_08_insufficient_risks PASSED [ 95%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_09_empty_required_field PASSED [ 96%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_10_ddos_correlation PASSED [ 96%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_11_unknown_attack PASSED [ 97%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_12_contract_mismatch PASSED [ 98%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_13_ambiguous_correlation PASSED [ 99%]
+tests/unit/test_grc_risks.py::TestGRCRisks::test_14_invalid_risk_id PASSED [100%]
+
+=================== 133 passed, 27 subtests passed in 9.89s ===================
+Exit code: 0
