@@ -1,0 +1,615 @@
+{
+    "project": "CyberResilience BP",
+    "experiment": "E0",
+    "model": "RandomForestClassifier",
+    "dataset": "CICIDS2017",
+    "classification": "binary",
+    "explained_class": 1,
+    "explained_output": "attack_probability",
+    "explainer": "TreeExplainer",
+    "feature_perturbation": "tree_path_dependent",
+    "model_output": "raw",
+    "random_state": 42,
+    "sampling": "stratified",
+    "test_rows": 44617,
+    "sample_size": 100,
+    "sample_indices": [
+        589,
+        666,
+        745,
+        818,
+        985,
+        2760,
+        2994,
+        3764,
+        4105,
+        4113,
+        4396,
+        5619,
+        5921,
+        5948,
+        6111,
+        7068,
+        7390,
+        7863,
+        8188,
+        8622,
+        8737,
+        9418,
+        9875,
+        10103,
+        10505,
+        10909,
+        11111,
+        11645,
+        12485,
+        13118,
+        13223,
+        13225,
+        14027,
+        14085,
+        14150,
+        14197,
+        14589,
+        16878,
+        17953,
+        18555,
+        20291,
+        22189,
+        22301,
+        22351,
+        23191,
+        24326,
+        24350,
+        24384,
+        24946,
+        24958,
+        24987,
+        25476,
+        26344,
+        26626,
+        26628,
+        26905,
+        27512,
+        27614,
+        28320,
+        28707,
+        28714,
+        28959,
+        29417,
+        29674,
+        29718,
+        29948,
+        30311,
+        30575,
+        31656,
+        31747,
+        32175,
+        32435,
+        32696,
+        34390,
+        35293,
+        35447,
+        36842,
+        37514,
+        37737,
+        38083,
+        38367,
+        38985,
+        39262,
+        39550,
+        40213,
+        40264,
+        40287,
+        40359,
+        40736,
+        41127,
+        41171,
+        42963,
+        43025,
+        43203,
+        43246,
+        43402,
+        43672,
+        44112,
+        44343,
+        44465
+    ],
+    "sample_class_distribution": {
+        "1": 57,
+        "0": 43
+    },
+    "versions": {
+        "shap": "0.54.1",
+        "sklearn": "1.9.1",
+        "numpy": "2.5.5",
+        "pandas": "3.1.2",
+        "matplotlib": "3.11.2"
+    },
+    "model_sha256": "000a90eeae683176b4de16798a7af352efc66dc5d9016f19069a5857ca868b87",
+    "test_dataset_sha256": "6f7d3c0663535a69dc4aee9ea39ea326b633ec5098fe3b5c9c831f4aa5e3819b",
+    "global_additivity_error": 8.881784197001252e-16,
+    "global_importance": [
+        {
+            "feature": "Fwd Packet Length Max",
+            "mean_absolute_shap": 0.060366466288691675
+        },
+        {
+            "feature": "Destination Port",
+            "mean_absolute_shap": 0.03969714013189686
+        },
+        {
+            "feature": "Total Length of Fwd Packets",
+            "mean_absolute_shap": 0.03703757352733965
+        },
+        {
+            "feature": "Avg Fwd Segment Size",
+            "mean_absolute_shap": 0.03532914576563814
+        },
+        {
+            "feature": "Subflow Fwd Bytes",
+            "mean_absolute_shap": 0.034987489527490284
+        },
+        {
+            "feature": "Init_Win_bytes_forward",
+            "mean_absolute_shap": 0.03209958887261675
+        },
+        {
+            "feature": "Fwd Packet Length Mean",
+            "mean_absolute_shap": 0.018297197876418664
+        },
+        {
+            "feature": "act_data_pkt_fwd",
+            "mean_absolute_shap": 0.017363840926159876
+        },
+        {
+            "feature": "Fwd IAT Std",
+            "mean_absolute_shap": 0.014792794148667037
+        },
+        {
+            "feature": "Subflow Fwd Packets",
+            "mean_absolute_shap": 0.014568242147982111
+        },
+        {
+            "feature": "Avg Bwd Segment Size",
+            "mean_absolute_shap": 0.013943582751299486
+        },
+        {
+            "feature": "Total Length of Bwd Packets",
+            "mean_absolute_shap": 0.013587828731505457
+        },
+        {
+            "feature": "Fwd IAT Total",
+            "mean_absolute_shap": 0.01273829387956778
+        },
+        {
+            "feature": "Bwd Packet Length Min",
+            "mean_absolute_shap": 0.012566643379345863
+        },
+        {
+            "feature": "Fwd Header Length.1",
+            "mean_absolute_shap": 0.010284933456891441
+        },
+        {
+            "feature": "Init_Win_bytes_backward",
+            "mean_absolute_shap": 0.01009317975716741
+        },
+        {
+            "feature": "Fwd IAT Max",
+            "mean_absolute_shap": 0.009938997466127699
+        },
+        {
+            "feature": "Fwd Packet Length Std",
+            "mean_absolute_shap": 0.009859247011931787
+        },
+        {
+            "feature": "Bwd Packet Length Max",
+            "mean_absolute_shap": 0.009835888023579886
+        },
+        {
+            "feature": "Bwd Packet Length Mean",
+            "mean_absolute_shap": 0.009280077020044988
+        },
+        {
+            "feature": "Average Packet Size",
+            "mean_absolute_shap": 0.009056661571027547
+        },
+        {
+            "feature": "Bwd Packet Length Std",
+            "mean_absolute_shap": 0.008096438682940884
+        },
+        {
+            "feature": "Packet Length Variance",
+            "mean_absolute_shap": 0.008004202265638504
+        },
+        {
+            "feature": "Fwd Header Length",
+            "mean_absolute_shap": 0.007871111974484467
+        },
+        {
+            "feature": "Fwd IAT Mean",
+            "mean_absolute_shap": 0.007545154188751612
+        },
+        {
+            "feature": "Packet Length Mean",
+            "mean_absolute_shap": 0.007080567992563906
+        },
+        {
+            "feature": "Total Fwd Packets",
+            "mean_absolute_shap": 0.00569844261953433
+        },
+        {
+            "feature": "Subflow Bwd Bytes",
+            "mean_absolute_shap": 0.005305302031312894
+        },
+        {
+            "feature": "Max Packet Length",
+            "mean_absolute_shap": 0.004627724109676818
+        },
+        {
+            "feature": "Fwd Packet Length Min",
+            "mean_absolute_shap": 0.004569606841990229
+        },
+        {
+            "feature": "Bwd IAT Total",
+            "mean_absolute_shap": 0.004551077181662865
+        },
+        {
+            "feature": "min_seg_size_forward",
+            "mean_absolute_shap": 0.003931923428477815
+        },
+        {
+            "feature": "Bwd IAT Max",
+            "mean_absolute_shap": 0.003648125341453945
+        },
+        {
+            "feature": "Bwd Header Length",
+            "mean_absolute_shap": 0.003150916142316903
+        },
+        {
+            "feature": "Flow Duration",
+            "mean_absolute_shap": 0.0029933506827452437
+        },
+        {
+            "feature": "Flow IAT Std",
+            "mean_absolute_shap": 0.002954260755699486
+        },
+        {
+            "feature": "Bwd IAT Mean",
+            "mean_absolute_shap": 0.0027359291344580504
+        },
+        {
+            "feature": "Total Backward Packets",
+            "mean_absolute_shap": 0.0026829428867230095
+        },
+        {
+            "feature": "Bwd IAT Std",
+            "mean_absolute_shap": 0.00222733690308521
+        },
+        {
+            "feature": "Fwd IAT Min",
+            "mean_absolute_shap": 0.0021521695050126964
+        },
+        {
+            "feature": "Bwd Packets/s",
+            "mean_absolute_shap": 0.0018475919242997246
+        },
+        {
+            "feature": "URG Flag Count",
+            "mean_absolute_shap": 0.0018148891620479665
+        },
+        {
+            "feature": "Fwd Packets/s",
+            "mean_absolute_shap": 0.0017173972882809395
+        },
+        {
+            "feature": "Packet Length Std",
+            "mean_absolute_shap": 0.00168108381123006
+        },
+        {
+            "feature": "Flow IAT Mean",
+            "mean_absolute_shap": 0.0016682154284747583
+        },
+        {
+            "feature": "Flow IAT Max",
+            "mean_absolute_shap": 0.0016551004830259305
+        },
+        {
+            "feature": "Subflow Bwd Packets",
+            "mean_absolute_shap": 0.0010244814567431973
+        },
+        {
+            "feature": "Flow Packets/s",
+            "mean_absolute_shap": 0.0010235275350032255
+        },
+        {
+            "feature": "Bwd IAT Min",
+            "mean_absolute_shap": 0.0009136088927450895
+        },
+        {
+            "feature": "Min Packet Length",
+            "mean_absolute_shap": 0.0008146072435051638
+        },
+        {
+            "feature": "Flow Bytes/s",
+            "mean_absolute_shap": 0.0006683058528303327
+        },
+        {
+            "feature": "Down/Up Ratio",
+            "mean_absolute_shap": 0.0006618103006277763
+        },
+        {
+            "feature": "ACK Flag Count",
+            "mean_absolute_shap": 0.0005039445905714797
+        },
+        {
+            "feature": "Flow IAT Min",
+            "mean_absolute_shap": 0.0004460040568445296
+        },
+        {
+            "feature": "Idle Mean",
+            "mean_absolute_shap": 0.0003512338200660009
+        },
+        {
+            "feature": "Idle Min",
+            "mean_absolute_shap": 0.0003162185416321913
+        },
+        {
+            "feature": "Idle Max",
+            "mean_absolute_shap": 0.0003051511775179937
+        },
+        {
+            "feature": "Active Std",
+            "mean_absolute_shap": 0.0002468985140385714
+        },
+        {
+            "feature": "SYN Flag Count",
+            "mean_absolute_shap": 0.00023478437174770782
+        },
+        {
+            "feature": "Fwd PSH Flags",
+            "mean_absolute_shap": 0.00016932822745189508
+        },
+        {
+            "feature": "PSH Flag Count",
+            "mean_absolute_shap": 0.0001549782350121082
+        },
+        {
+            "feature": "Active Max",
+            "mean_absolute_shap": 0.0001348815785615693
+        },
+        {
+            "feature": "Active Min",
+            "mean_absolute_shap": 0.00013358158616854179
+        },
+        {
+            "feature": "Active Mean",
+            "mean_absolute_shap": 0.00010746843100462788
+        },
+        {
+            "feature": "Idle Std",
+            "mean_absolute_shap": 0.00010199870308191042
+        },
+        {
+            "feature": "FIN Flag Count",
+            "mean_absolute_shap": 9.099317702909114e-05
+        },
+        {
+            "feature": "RST Flag Count",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Bwd URG Flags",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Bwd PSH Flags",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Fwd URG Flags",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Bwd Avg Bulk Rate",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Bwd Avg Packets/Bulk",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Bwd Avg Bytes/Bulk",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Fwd Avg Bulk Rate",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Fwd Avg Packets/Bulk",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "Fwd Avg Bytes/Bulk",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "CWE Flag Count",
+            "mean_absolute_shap": 0.0
+        },
+        {
+            "feature": "ECE Flag Count",
+            "mean_absolute_shap": 0.0
+        }
+    ],
+    "local_explanations": [
+        {
+            "case": "true_positive",
+            "test_row_index": 1,
+            "true_label": 1,
+            "predicted_label": 1,
+            "attack_probability": 1.0,
+            "base_value": 0.5738846085600351,
+            "sum_shap_values": 0.4261153914399647,
+            "additivity_error": 2.220446049250313e-16,
+            "top_contributions": [
+                {
+                    "feature": "Fwd Packet Length Max",
+                    "shap_value": 0.038947775243589514
+                },
+                {
+                    "feature": "Init_Win_bytes_forward",
+                    "shap_value": 0.03041844303217619
+                },
+                {
+                    "feature": "Avg Fwd Segment Size",
+                    "shap_value": 0.030106326868886386
+                },
+                {
+                    "feature": "Total Length of Fwd Packets",
+                    "shap_value": 0.029211326879688432
+                },
+                {
+                    "feature": "Avg Bwd Segment Size",
+                    "shap_value": 0.026252724881027503
+                },
+                {
+                    "feature": "Destination Port",
+                    "shap_value": 0.026216799601982643
+                },
+                {
+                    "feature": "Subflow Fwd Bytes",
+                    "shap_value": 0.02580124332575697
+                },
+                {
+                    "feature": "Total Length of Bwd Packets",
+                    "shap_value": 0.025130645760951434
+                },
+                {
+                    "feature": "Bwd Packet Length Mean",
+                    "shap_value": 0.019763440763773933
+                },
+                {
+                    "feature": "Fwd Packet Length Mean",
+                    "shap_value": 0.017583896065228203
+                }
+            ],
+            "plot": "03_shap_true_positive.png"
+        },
+        {
+            "case": "false_negative",
+            "test_row_index": 16703,
+            "true_label": 1,
+            "predicted_label": 0,
+            "attack_probability": 0.3690440721752486,
+            "base_value": 0.5738846085600351,
+            "sum_shap_values": -0.20484053638478675,
+            "additivity_error": 2.220446049250313e-16,
+            "top_contributions": [
+                {
+                    "feature": "Destination Port",
+                    "shap_value": 0.0723849450877001
+                },
+                {
+                    "feature": "Subflow Fwd Bytes",
+                    "shap_value": -0.0709653830015
+                },
+                {
+                    "feature": "act_data_pkt_fwd",
+                    "shap_value": -0.05353154646986732
+                },
+                {
+                    "feature": "Init_Win_bytes_backward",
+                    "shap_value": 0.0463274534652248
+                },
+                {
+                    "feature": "Total Length of Fwd Packets",
+                    "shap_value": -0.04327717769017822
+                },
+                {
+                    "feature": "Init_Win_bytes_forward",
+                    "shap_value": 0.04238685409346621
+                },
+                {
+                    "feature": "Fwd IAT Std",
+                    "shap_value": -0.03445864922210849
+                },
+                {
+                    "feature": "Fwd Header Length.1",
+                    "shap_value": -0.03366944840359458
+                },
+                {
+                    "feature": "Subflow Fwd Packets",
+                    "shap_value": -0.030172019356146038
+                },
+                {
+                    "feature": "URG Flag Count",
+                    "shap_value": 0.02526785983287856
+                }
+            ],
+            "plot": "04_shap_false_negative.png"
+        },
+        {
+            "case": "true_negative",
+            "test_row_index": 0,
+            "true_label": 0,
+            "predicted_label": 0,
+            "attack_probability": 0.0,
+            "base_value": 0.5738846085600351,
+            "sum_shap_values": -0.573884608560035,
+            "additivity_error": 1.1102230246251565e-16,
+            "top_contributions": [
+                {
+                    "feature": "Destination Port",
+                    "shap_value": -0.0957548997326125
+                },
+                {
+                    "feature": "Init_Win_bytes_forward",
+                    "shap_value": -0.052913232615370884
+                },
+                {
+                    "feature": "Subflow Fwd Bytes",
+                    "shap_value": -0.04487123666826855
+                },
+                {
+                    "feature": "Total Length of Fwd Packets",
+                    "shap_value": -0.03511287782893871
+                },
+                {
+                    "feature": "Fwd Header Length.1",
+                    "shap_value": -0.034069478382393596
+                },
+                {
+                    "feature": "Fwd IAT Std",
+                    "shap_value": -0.03286612740802499
+                },
+                {
+                    "feature": "act_data_pkt_fwd",
+                    "shap_value": -0.03141656671559741
+                },
+                {
+                    "feature": "Fwd IAT Total",
+                    "shap_value": -0.03068204477294396
+                },
+                {
+                    "feature": "Bwd Packet Length Min",
+                    "shap_value": -0.026677714733657484
+                },
+                {
+                    "feature": "Subflow Fwd Packets",
+                    "shap_value": -0.019979206751729057
+                }
+            ],
+            "plot": "05_shap_true_negative.png"
+        }
+    ],
+    "limitations": [
+        "SHAP explains model predictions, not proven causal relationships.",
+        "Correlated features can affect attribution.",
+        "The global explanation is limited to the selected sample.",
+        "E0 results do not establish real-world generalization.",
+        "Class 1 means attack, not a specific attack type.",
+        "Model probabilities are not necessarily calibrated."
+    ]
+}
