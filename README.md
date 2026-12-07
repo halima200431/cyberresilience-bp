@@ -100,3 +100,74 @@ E0 results do not establish real-world generalization.
 ### Tests
 
     python -m pytest tests/test_explain.py -v
+
+## RESILIX AI - Integration Contracts
+
+The shared integration contracts are available in docs/contracts/.
+
+### Contract files
+
+- alert.schema.json: SOC alert contract.
+- incident.schema.json: existing SOAR incident contract.
+- opa-input.schema.json: OPA input contract.
+- opa-decision.schema.json: OPA decision contract.
+- error.schema.json: standardized error responses.
+- openapi.json: proposed backend HTTP interfaces.
+- integration-contract.md: integration documentation.
+- examples/golden-path.json: shared simulated test scenario.
+
+### Configuration
+
+Use .env.example as a configuration template.
+Real credentials must remain outside Git.
+
+### Contract validation
+
+    python -m pytest tests/test_integration_contracts.py -v
+
+### OPA policy validation
+
+Tested with OPA 1.23.0 and Rego v1.
+
+    opa check --strict grc/policies/classification.rego grc/policies/escalation.rego
+
+    opa test grc/policies/classification.rego grc/policies/escalation.rego grc/policies/incident_test.rego -v
+
+OPA must be available in PATH.
+
+Load the Rego files explicitly to avoid merging
+independent JSON input examples as shared OPA data.
+
+### Full regression tests
+
+    python -m pytest -q
+
+Validation results:
+- 56 integration contract tests passed.
+- 128 Python tests passed.
+- 27 subtests passed.
+- 13 Rego policy tests passed.
+- No skipped or failed tests.
+
+### Shared scenario
+
+The simulated DDoS scenario uses:
+- Event: EVT-001.
+- Alert: ALT-001.
+- Incident: INC-001.
+- Risk: RISK-001.
+- Service: SVC-PORTAL-DEMO.
+
+Risk and service identifiers were checked against
+the existing GRC risk register and service catalog.
+
+### Safety and limitations
+
+All scenarios are simulated.
+No real banking infrastructure action is permitted.
+Human approval is mandatory for crisis recommendations.
+
+The API and webhook contracts define target interfaces.
+Complete runtime implementation is outside this story.
+
+Collective contract approval is required before final acceptance.
