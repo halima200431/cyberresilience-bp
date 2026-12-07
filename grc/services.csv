@@ -1,0 +1,4 @@
+service_id,service_name,description,business_criticality,service_owner,simulation
+SVC-PORTAL-DEMO,Portail de consultation bancaire,Consultation des comptes et soldes bancaires,4,Responsable banque digitale,true
+SVC-TRANSFER-DEMO,API de virements simulee,Execution et suivi des virements bancaires,5,Responsable operations bancaires,true
+SVC-REPORTING-DEMO,Reporting interne,Production et consultation des rapports internes,2,Responsable reporting,true
