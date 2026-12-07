@@ -1,0 +1,148 @@
+RESILIX AI - RESILIXAI-57
+Simulated DDoS incident validation
+Date: 2026-12-07 20:42:04 +00:00
+
+=== 1. DEVELOPMENT BRANCH ===
+feature/n8n-pca-pra
+
+=== 2. SIMULATED DDoS INCIDENT ===
+
+{
+  "schema_version": "1.0",
+  "event_id": "EVT-001",
+  "incident_id": "INC-001",
+  "alert_id": "ALT-001",
+  "risk_id": "RISK-001",
+  "service_id": "SVC-PORTAL-DEMO",
+  "attack_type": "DDoS",
+  "severity": "critical",
+  "workflow_action": "request_crisis_review",
+  "timestamp": "2026-12-03T10:30:00Z",
+  "human_approval_required": true,
+  "simulation": true
+}
+
+=== 3. JSON SYNTAX VALIDATION ===
+{
+    "schema_version": "1.0",
+    "event_id": "EVT-001",
+    "incident_id": "INC-001",
+    "alert_id": "ALT-001",
+    "risk_id": "RISK-001",
+    "service_id": "SVC-PORTAL-DEMO",
+    "attack_type": "DDoS",
+    "severity": "critical",
+    "workflow_action": "request_crisis_review",
+    "timestamp": "2026-12-03T10:30:00Z",
+    "human_approval_required": true,
+    "simulation": true
+}
+Exit code: 0
+
+=== 4. BIA/GRC RISK CONTEXT ===
+{
+  "risk_id": "RISK-001",
+  "risk_name": "Indisponibilite du portail bancaire",
+  "service_id": "SVC-PORTAL-DEMO",
+  "service_name": "Portail de consultation bancaire",
+  "asset_id": "AST-001",
+  "attack_type": "DDoS",
+  "risk_score": 16,
+  "risk_level": "critical",
+  "business_criticality": 4,
+  "rto_minutes": 240,
+  "rpo_minutes": 60,
+  "workaround": "Consultation en lecture seule depuis une copie sécurisée si disponible, avec indication de la fraîcheur des données.",
+  "recovery_objectives_hypothetical": true,
+  "human_approval_required": true,
+  "simulation": true
+}
+Exit code: 0
+
+=== 5. CONTRACT AND INTEGRATION TESTS ===
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\IKRAM\Documents\Projets\cyberresilience-bp\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\IKRAM\Documents\Projets\cyberresilience-bp
+plugins: anyio-4.16.0
+collecting ... collected 65 items
+
+tests/test_soar_contracts.py::test_schema_is_valid PASSED                [  1%]
+tests/test_soar_contracts.py::test_valid_incident PASSED                 [  3%]
+tests/test_soar_contracts.py::test_missing_required_field[schema_version] PASSED [  4%]
+tests/test_soar_contracts.py::test_missing_required_field[event_id] PASSED [  6%]
+tests/test_soar_contracts.py::test_missing_required_field[incident_id] PASSED [  7%]
+tests/test_soar_contracts.py::test_missing_required_field[alert_id] PASSED [  9%]
+tests/test_soar_contracts.py::test_missing_required_field[risk_id] PASSED [ 10%]
+tests/test_soar_contracts.py::test_missing_required_field[service_id] PASSED [ 12%]
+tests/test_soar_contracts.py::test_missing_required_field[attack_type] PASSED [ 13%]
+tests/test_soar_contracts.py::test_missing_required_field[severity] PASSED [ 15%]
+tests/test_soar_contracts.py::test_missing_required_field[workflow_action] PASSED [ 16%]
+tests/test_soar_contracts.py::test_missing_required_field[timestamp] PASSED [ 18%]
+tests/test_soar_contracts.py::test_missing_required_field[human_approval_required] PASSED [ 20%]
+tests/test_soar_contracts.py::test_missing_required_field[simulation] PASSED [ 21%]
+tests/test_soar_contracts.py::test_invalid_field_value[service_id-UNKNOWN-SERVICE] PASSED [ 23%]
+tests/test_soar_contracts.py::test_invalid_field_value[severity-invalid] PASSED [ 24%]
+tests/test_soar_contracts.py::test_invalid_field_value[human_approval_required-False] PASSED [ 26%]
+tests/test_soar_contracts.py::test_invalid_field_value[simulation-False] PASSED [ 27%]
+tests/test_soar_contracts.py::test_invalid_field_value[simulation-true] PASSED [ 29%]
+tests/test_soar_contracts.py::test_invalid_field_value[timestamp-invalid-date] PASSED [ 30%]
+tests/test_soar_contracts.py::test_invalid_field_value[timestamp-2026-02-30T10:30:00Z] PASSED [ 32%]
+tests/test_soar_contracts.py::test_invalid_field_value[timestamp-2026-12-03T10:30:00+01:00] PASSED [ 33%]
+tests/test_soar_contracts.py::test_invalid_field_value[schema_version-2.0] PASSED [ 35%]
+tests/test_soar_contracts.py::test_invalid_field_value[workflow_action-activate_pca] PASSED [ 36%]
+tests/test_soar_contracts.py::test_invalid_field_value[event_id-] PASSED [ 38%]
+tests/test_soar_contracts.py::test_invalid_field_value[incident_id-] PASSED [ 40%]
+tests/test_soar_contracts.py::test_unknown_property PASSED               [ 41%]
+tests/test_soar_contracts.py::test_known_services[SVC-PORTAL-DEMO] PASSED [ 43%]
+tests/test_soar_contracts.py::test_known_services[SVC-TRANSFER-DEMO] PASSED [ 44%]
+tests/test_soar_contracts.py::test_known_services[SVC-REPORTING-DEMO] PASSED [ 46%]
+tests/test_bia_risk_link.py::test_all_risks_linked PASSED                [ 47%]
+tests/test_bia_risk_link.py::test_all_bia_services_covered PASSED        [ 49%]
+tests/test_bia_risk_link.py::test_unique_risk_contexts PASSED            [ 50%]
+tests/test_bia_risk_link.py::test_risk_distribution PASSED               [ 52%]
+tests/test_bia_risk_link.py::test_grc_business_criticality_matches_bia PASSED [ 53%]
+tests/test_bia_risk_link.py::test_assets_match_services PASSED           [ 55%]
+tests/test_bia_risk_link.py::test_grc_risk_assessment_preserved PASSED   [ 56%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-PORTAL-DEMO-4-240-60] PASSED [ 58%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-TRANSFER-DEMO-5-60-15] PASSED [ 60%]
+tests/test_bia_risk_link.py::test_business_recovery_context[SVC-REPORTING-DEMO-2-1440-480] PASSED [ 61%]
+tests/test_bia_risk_link.py::test_simulation_and_human_approval PASSED   [ 63%]
+tests/test_bia_risk_link.py::test_ddos_incident_contract_alignment PASSED [ 64%]
+tests/test_bia_risk_link.py::test_unknown_risk_rejected PASSED           [ 66%]
+tests/test_bia_risk_link.py::test_source_files_not_modified PASSED       [ 67%]
+tests/test_bia_risk_link.py::test_unknown_service_rejected PASSED        [ 69%]
+tests/test_bia_risk_link.py::test_duplicate_service_rejected PASSED      [ 70%]
+tests/test_bia_risk_link.py::test_duplicate_risk_rejected PASSED         [ 72%]
+tests/test_bia_risk_link.py::test_non_simulated_risk_rejected PASSED     [ 73%]
+tests/test_bia_risk_link.py::test_non_simulated_service_rejected PASSED  [ 75%]
+tests/test_bia_risk_link.py::test_non_hypothetical_objectives_rejected PASSED [ 76%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[criticality-6] PASSED [ 78%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[criticality-0] PASSED [ 80%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rto_minutes-0] PASSED [ 81%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rto_minutes-invalid] PASSED [ 83%]
+tests/test_bia_risk_link.py::test_invalid_bia_numbers_rejected[rpo_minutes--1] PASSED [ 84%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[0] PASSED  [ 86%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[26] PASSED [ 87%]
+tests/test_bia_risk_link.py::test_invalid_risk_score_rejected[invalid] PASSED [ 89%]
+tests/test_bia_risk_link.py::test_invalid_risk_level_rejected PASSED     [ 90%]
+tests/test_bia_risk_link.py::test_missing_column_rejected PASSED         [ 92%]
+tests/test_bia_risk_link.py::test_empty_required_field_rejected PASSED   [ 93%]
+tests/test_bia_risk_link.py::test_empty_register_rejected PASSED         [ 95%]
+tests/test_bia_risk_link.py::test_missing_file_rejected PASSED           [ 96%]
+tests/test_bia_risk_link.py::test_uncovered_service_rejected PASSED      [ 98%]
+tests/test_bia_risk_link.py::test_new_risk_linked_dynamically PASSED     [100%]
+
+============================= 65 passed in 0.97s ==============================
+Exit code: 0
+
+=== 6. INCIDENT FILE SHA-256 ===
+Algorithm: SHA256
+Hash: 7F5A634E876BA78DB3BE2128D0B66D0FA405649EF33B02294DC3BC1D605DB29A
+File: docs/contracts/examples/incident-ddos.json
+
+=== 7. PREVIOUS WEBHOOK TEST EVIDENCE ===
+docs/evidence/soar/RESILIXAI-56-validation.txt
+docs/evidence/soar/03_webhook_execution.png
+docs/evidence/soar/04_webhook_http_response.png
+docs/evidence/soar/05_webhook_received_payload.png
