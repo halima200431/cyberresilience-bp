@@ -1,0 +1,106 @@
+RESILIX AI - RESILIXAI-56
+Webhook reception and validation
+Date: 2026-12-07 20:34:48 +00:00
+
+=== 1. ENVIRONMENT ===
+feature/n8n-pca-pra
+2.49.9
+
+=== 2. HEALTH CHECK ===
+{
+    "status":  "ok"
+}
+
+=== 3. HTTP TEST RESPONSE ===
+HTTP status: 200
+Response length: 113 bytes
+{"status":"received","message":"Incident received successfully","simulation":true,"human_approval_required":true}
+
+=== 4. PERSISTENT VOLUME ===
+DRIVER    VOLUME NAME
+local     resilix-soar_n8n_data
+
+=== 5. WORKFLOW JSON VALIDATION ===
+{
+    "name": "RESILIX AI - Incident Intake",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "resilix/incident",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2.2,
+            "position": [
+                0,
+                0
+            ],
+            "id": "08952d0c-5a67-492e-a4e5-bff35e075602",
+            "name": "Webhook",
+            "webhookId": "7caba1af-1072-4e4d-9e1d-a8eb67571213"
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "{\n  \"status\": \"received\",\n  \"message\": \"Incident received successfully\",\n  \"simulation\": true,\n  \"human_approval_required\": true\n}",
+                "options": {
+                    "responseCode": 200,
+                    "responseHeaders": {
+                        "entries": [
+                            {
+                                "name": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ]
+                    }
+                }
+            },
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.5,
+            "position": [
+                224,
+                0
+            ],
+            "id": "eab5365a-b845-4680-932f-28567b4c9b0f",
+            "name": "Respond to Webhook"
+        }
+    ],
+    "pinData": {},
+    "connections": {
+        "Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "Respond to Webhook",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": false,
+    "settings": {
+        "executionOrder": "v1",
+        "binaryMode": "separate"
+    },
+    "nodeGroups": [],
+    "tags": []
+}
+Exit code: 0
+
+=== 6. WORKFLOW SHA-256 ===
+Algorithm: SHA256
+Hash: 2A3AAD98E2D7E8A0EAF6372255AF681B80F5E8DE78B5592B72EAC3C1E93C6011
+File: soar/workflows/incident-intake.json
+
+=== 7. EVIDENCE FILES ===
+01_docker_running.png
+02_n8n_dashboard.png
+03_webhook_execution.png
+04_webhook_http_response.png
+05_webhook_received_payload.png
+06_workflow_persistence.png
+07_workflow_import.png

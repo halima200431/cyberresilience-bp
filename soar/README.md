@@ -173,3 +173,144 @@ Toutes les données traitées dans ce module seront fictives ou synthétiques. A
 L'intégration finale avec GRC, BIA, OPA et le backend sera réalisée progressivement.
 
 Aucune activation réelle du PCA ou du PRA ne sera effectuée automatiquement.
+
+## 13. Configuration du webhook de réception — RESILIXAI-56
+
+### 13.1. Objectif
+
+Mettre en place un point d'entrée HTTP permettant la réception des incidents cyber simulés au format JSON dans n8n.
+
+### 13.2. Configuration du workflow
+
+- Nom : RESILIX AI - Incident Intake
+- Version n8n : 2.49.9
+- Méthode HTTP : POST
+- Chemin : resilix/incident
+- Authentification : None, uniquement pour les tests locaux
+- Mode de réponse : Using Respond to Webhook Node
+- Code de réponse : HTTP 200
+- Content-Type : application/json
+
+### 13.3. Architecture
+
+Le workflow initial contient deux nœuds :
+
+1. Webhook : réception de la requête HTTP et des données JSON.
+2. Respond to Webhook : transmission d'une confirmation de réception au client HTTP.
+
+### 13.4. URL de réception
+
+URL de test :
+
+`http://localhost:5678/webhook-test/resilix/incident`
+
+URL prévue après publication :
+
+`http://localhost:5678/webhook/resilix/incident`
+
+Le workflow reste volontairement non publié à cette étape.
+
+### 13.5. Procédure de test
+
+Depuis l'éditeur n8n, lancer le workflow complet avec le bouton Execute.
+
+Dans PowerShell, depuis la racine du dépôt :
+
+```powershell
+$body = Get-Content "docs/contracts/examples/incident-ddos.json" -Raw -Encoding UTF8
+
+$response = Invoke-WebRequest `
+    -Uri "http://localhost:5678/webhook-test/resilix/incident" `
+    -Method POST `
+    -ContentType "application/json" `
+    -Body $body `
+    -UseBasicParsing
+
+$response.StatusCode
+$response.Content
+$response.RawContentLength
+```
+
+### 13.6. Réponse HTTP attendue
+
+```json
+{
+  "status": "received",
+  "message": "Incident received successfully",
+  "simulation": true,
+  "human_approval_required": true
+}
+```
+
+Cette réponse constitue uniquement une confirmation de réception. Elle ne représente ni une validation du contenu de l'incident ni une approbation humaine effective.
+
+### 13.7. Résultats de validation
+
+| Contrôle | Résultat |
+|---|---|
+| Réception HTTP POST | Réussi |
+| Code HTTP | 200 |
+| Taille de la réponse | 113 octets |
+| Exécution des deux nœuds | Réussie |
+| Réception des champs du contrat SOAR | 12/12 |
+| Compatibilité avec l'exemple DDoS | Validée |
+| Persistance après recréation du conteneur | Validée |
+| Export JSON | Réussi |
+| Syntaxe JSON | Valide |
+| Importation du workflow | Réussie |
+
+### 13.8. Incident technique rencontré et résolution
+
+Lors du premier test, l'exécution isolée du nœud Webhook a retourné un code HTTP 200 avec un corps de réponse vide.
+
+Le problème a été résolu en lançant le workflow complet depuis l'éditeur avec le bouton Execute.
+
+Les deux nœuds ont ensuite été exécutés correctement et la réponse JSON attendue a été reçue.
+
+## 14. Exportation et portabilité du workflow
+
+Le workflow est disponible dans :
+
+`soar/workflows/incident-intake.json`
+
+Les métadonnées spécifiques à l'instance locale ont été supprimées :
+
+- meta
+- versionId
+- Identifiant du workflow à la racine du JSON
+
+Les identifiants des nœuds, les connexions et les paramètres fonctionnels sont conservés.
+
+Le fichier peut être importé depuis l'éditeur n8n à l'aide de l'option Import from File.
+
+Un test d'importation dans un workflow temporaire a confirmé la reconstruction des deux nœuds et de leur connexion.
+
+## 15. Preuves de validation
+
+Les preuves sont disponibles dans le dossier `docs/evidence/soar/`.
+
+| Fichier | Description |
+|---|---|
+| 03_webhook_execution.png | Exécution réussie des deux nœuds |
+| 04_webhook_http_response.png | Réponse HTTP 200 et contenu JSON |
+| 05_webhook_received_payload.png | Données de l'incident reçues |
+| 06_workflow_persistence.png | Persistance après recréation du conteneur |
+| 07_workflow_import.png | Test d'importation du workflow |
+| RESILIXAI-56-validation.txt | Résultats des vérifications techniques |
+
+## 16. Limites et perspectives
+
+Le webhook est actuellement réservé aux tests locaux en environnement académique.
+
+L'authentification, la validation automatique du schéma JSON, la déduplication des incidents, la classification initiale et la journalisation métier seront implémentées dans les prochaines étapes.
+
+La validation humaine effective reste à mettre en place.
+
+Aucune action PCA/PRA réelle n'est déclenchée par le workflow.
+
+## 17. Prochaines étapes
+
+- RESILIXAI-57 : Préparer et valider un événement JSON simulant un incident DDoS.
+- RESILIXAI-58 : Construire le flux de réception et de classification initiale.
+- RESILIXAI-59 : Enregistrer ou afficher les résultats du workflow.
+- RESILIXAI-60 : Mettre en place un point de validation humaine avant toute action de continuité ou de reprise.
