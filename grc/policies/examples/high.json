@@ -1,0 +1,8 @@
+{
+    "risk_id":  "RISK-005",
+    "incident_id":  "INC-OPA-002",
+    "simulation":  true,
+    "service_id":  "SVC-TRANSFER-DEMO",
+    "attack_type":  "SQL Injection",
+    "severity":  "high"
+}

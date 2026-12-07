@@ -1,0 +1,8 @@
+{
+    "risk_id":  "RISK-003",
+    "incident_id":  "INC-OPA-001",
+    "simulation":  true,
+    "service_id":  "SVC-PORTAL-DEMO",
+    "attack_type":  "Brute Force",
+    "severity":  "normal"
+}

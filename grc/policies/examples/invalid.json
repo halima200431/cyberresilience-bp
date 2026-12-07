@@ -1,0 +1,8 @@
+{
+    "risk_id":  "RISK-001",
+    "incident_id":  "INC-OPA-004",
+    "simulation":  true,
+    "service_id":  "SVC-PORTAL-DEMO",
+    "attack_type":  "DDoS",
+    "severity":  "unknown"
+}
