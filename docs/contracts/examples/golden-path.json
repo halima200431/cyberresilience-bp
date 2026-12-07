@@ -1,0 +1,63 @@
+{
+  "scenario_id": "DEMO-DDOS-01",
+  "description": "Synthetic contract fixture only; score and attack type are scenario inputs, not a measured prediction.",
+  "alert": {
+    "schema_version": "1.0",
+    "event_id": "EVT-001",
+    "alert_id": "ALT-001",
+    "detector": "random_forest",
+    "model_version": "rf-e0-v1",
+    "predicted_label": "ATTACK",
+    "attack_score": 0.98,
+    "severity": "critical",
+    "service_id": "SVC-PORTAL-DEMO",
+    "attack_type": "DDoS",
+    "attack_type_source": "simulation_context",
+    "timestamp": "2026-12-03T10:30:00Z",
+    "simulation": true
+  },
+  "opa_input": {
+    "incident_id": "INC-001",
+    "risk_id": "RISK-001",
+    "service_id": "SVC-PORTAL-DEMO",
+    "attack_type": "DDoS",
+    "severity": "critical",
+    "simulation": true
+  },
+  "expected_opa_decision": {
+    "policy_version": "1.0.0",
+    "incident_id": "INC-001",
+    "risk_id": "RISK-001",
+    "service_id": "SVC-PORTAL-DEMO",
+    "attack_type": "DDoS",
+    "source_severity": "critical",
+    "input_valid": true,
+    "classification": "critical",
+    "escalation_required": true,
+    "recommended_action": "request_crisis_review",
+    "reason": "Critical severity requires crisis review.",
+    "simulation": true,
+    "human_approval_required": true,
+    "execution_allowed": false
+  },
+  "incident": {
+    "schema_version": "1.0",
+    "event_id": "EVT-001",
+    "incident_id": "INC-001",
+    "alert_id": "ALT-001",
+    "risk_id": "RISK-001",
+    "service_id": "SVC-PORTAL-DEMO",
+    "attack_type": "DDoS",
+    "severity": "critical",
+    "workflow_action": "request_crisis_review",
+    "timestamp": "2026-12-03T10:30:00Z",
+    "human_approval_required": true,
+    "simulation": true
+  },
+  "expected_n8n_ack": {
+    "event_id": "EVT-001",
+    "incident_id": "INC-001",
+    "status": "accepted",
+    "simulation": true
+  }
+}

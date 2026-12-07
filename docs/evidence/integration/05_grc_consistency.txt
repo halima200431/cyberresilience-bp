@@ -1,0 +1,7 @@
+=== GRC RISK REGISTER ===
+risk_id,service_id,asset_id,risk_name,attack_type,threat,vulnerability,risk_description,business_impact,cia_impact,simulation,probability,probability_rationale,impact,impact_rationale,risk_score,risk_level,assessment_basis,security_controls,risk_owner,treatment_strategy,status
+RISK-001,SVC-PORTAL-DEMO,AST-001,Indisponibilite du portail bancaire,DDoS,Attaque distribuee par deni de service,Protection anti-DDoS insuffisante,Saturation des ressources du serveur Web par un trafic malveillant,Interruption de la consultation des comptes et degradation du service,A,true,4,Portail suppose expose sur Internet,4,Interruption importante du portail bancaire,16,critical,inherent,Anti-DDoS | WAF | Rate limiting | Monitoring,Responsable infrastructure,mitigate,open
+
+=== BUSINESS SERVICE CATALOG ===
+service_id,service_name,description,business_criticality,service_owner,simulation
+SVC-PORTAL-DEMO,Portail de consultation bancaire,Consultation des comptes et soldes bancaires,4,Responsable banque digitale,true

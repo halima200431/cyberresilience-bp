@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RESILIX AI - Successful OPA decision v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "policy_version",
+    "incident_id",
+    "risk_id",
+    "service_id",
+    "attack_type",
+    "source_severity",
+    "input_valid",
+    "classification",
+    "escalation_required",
+    "recommended_action",
+    "reason",
+    "simulation",
+    "human_approval_required",
+    "execution_allowed"
+  ],
+  "properties": {
+    "policy_version": {
+      "const": "1.0.0"
+    },
+    "incident_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "risk_id": {
+      "type": "string",
+      "pattern": "^RISK-[0-9]{3}$"
+    },
+    "service_id": {
+      "type": "string",
+      "enum": [
+        "SVC-PORTAL-DEMO",
+        "SVC-TRANSFER-DEMO",
+        "SVC-REPORTING-DEMO"
+      ]
+    },
+    "attack_type": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "source_severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "input_valid": {
+      "type": "boolean",
+      "const": true
+    },
+    "classification": {
+      "enum": [
+        "normal",
+        "high",
+        "critical"
+      ]
+    },
+    "escalation_required": {
+      "type": "boolean"
+    },
+    "recommended_action": {
+      "enum": [
+        "continue_monitoring",
+        "request_analyst_review",
+        "request_crisis_review"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "simulation": {
+      "type": "boolean",
+      "const": true
+    },
+    "human_approval_required": {
+      "type": "boolean",
+      "const": true
+    },
+    "execution_allowed": {
+      "type": "boolean",
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "classification": {
+            "const": "normal"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recommended_action": {
+            "const": "continue_monitoring"
+          },
+          "escalation_required": {
+            "const": false
+          },
+          "source_severity": {
+            "enum": [
+              "low"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "classification": {
+            "const": "high"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recommended_action": {
+            "const": "request_analyst_review"
+          },
+          "escalation_required": {
+            "const": false
+          },
+          "source_severity": {
+            "enum": [
+              "medium",
+              "high"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "classification": {
+            "const": "critical"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "recommended_action": {
+            "const": "request_crisis_review"
+          },
+          "escalation_required": {
+            "const": true
+          },
+          "source_severity": {
+            "enum": [
+              "critical"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
