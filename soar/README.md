@@ -1,8 +1,8 @@
 # RESILIX AI — Module SOAR et PCA/PRA
 
-**Responsable :** Ikram Laabouki  
-**Ticket Jira :** RESILIXAI-55  
-**Sprint :** Sprint 1  
+**Responsable :** Ikram Laabouki
+**Ticket Jira :** RESILIXAI-55
+**Sprint :** Sprint 1
 **Branche :** feature/n8n-pca-pra
 
 ## 1. Objectif
