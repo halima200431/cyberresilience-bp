@@ -1,0 +1,28 @@
+grc/policies/incident_test.rego:156:
+data.resilix.incident.test_missing_simulation_flag: PASS (14.3857ms)
+grc/policies/incident_test.rego:19:
+data.resilix.incident.test_normal_classification: PASS (16.3352ms)
+grc/policies/incident_test.rego:39:
+data.resilix.incident.test_medium_classification: PASS (14.4773ms)
+grc/policies/incident_test.rego:59:
+data.resilix.incident.test_critical_escalation: PASS (22.2045ms)
+grc/policies/incident_test.rego:91:
+data.resilix.incident.test_non_simulated_incident: PASS (8.4984ms)
+grc/policies/incident_test.rego:30:
+data.resilix.incident.test_low_classification: PASS (23.4207ms)
+grc/policies/incident_test.rego:81:
+data.resilix.incident.test_missing_severity: PASS (23.4207ms)
+grc/policies/incident_test.rego:70:
+data.resilix.incident.test_unknown_severity: PASS (21.5582ms)
+grc/policies/incident_test.rego:48:
+data.resilix.incident.test_high_classification: PASS (23.7183ms)
+grc/policies/incident_test.rego:106:
+data.resilix.incident.test_missing_risk_identifier: PASS (8.5753ms)
+grc/policies/incident_test.rego:146:
+data.resilix.incident.test_invalid_input_type: PASS (3.4128ms)
+grc/policies/incident_test.rego:134:
+data.resilix.incident.test_decision_traceability: PASS (4.6422ms)
+grc/policies/incident_test.rego:116:
+data.resilix.incident.test_no_real_action: PASS (34.0964ms)
+--------------------------------------------------------------------------------
+PASS: 13/13

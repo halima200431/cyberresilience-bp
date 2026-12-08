@@ -1,0 +1,14 @@
+
+index=resilix_ai sourcetype="cicids2017:flow" source="splunk_events.csv"
+| eval packets_threshold=666666.66669999994
+| eval bytes_threshold=12000000
+| eval packets=tonumber(flow_packets_per_sec)
+| eval bytes=tonumber(flow_bytes_per_sec)
+| eval predicted_label=case(
+    isnull(packets) OR isnull(bytes), "INVALID",
+    packets > packets_threshold OR bytes > bytes_threshold, "ATTACK",
+    true(), "BENIGN"
+)
+| where predicted_label="ATTACK"
+| table _time source_row destination_port flow_packets_per_sec flow_bytes_per_sec label predicted_label
+| sort - flow_packets_per_sec

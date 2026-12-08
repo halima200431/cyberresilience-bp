@@ -1,0 +1,2 @@
+index=resilix_ai sourcetype="cicids2017:flow"
+| stats count AS total_events

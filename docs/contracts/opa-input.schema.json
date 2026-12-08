@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RESILIX AI - OPA backend input v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "incident_id",
+    "risk_id",
+    "service_id",
+    "attack_type",
+    "severity",
+    "simulation"
+  ],
+  "properties": {
+    "incident_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "risk_id": {
+      "type": "string",
+      "pattern": "^RISK-[0-9]{3}$"
+    },
+    "service_id": {
+      "type": "string",
+      "enum": [
+        "SVC-PORTAL-DEMO",
+        "SVC-TRANSFER-DEMO",
+        "SVC-REPORTING-DEMO"
+      ]
+    },
+    "attack_type": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "simulation": {
+      "type": "boolean",
+      "const": true
+    }
+  }
+}
