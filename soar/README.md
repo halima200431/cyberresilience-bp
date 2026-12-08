@@ -1,7 +1,7 @@
 # RESILIX AI — Module SOAR et PCA/PRA
 
 **Responsable :** Ikram Laabouki
-**Ticket Jira :** RESILIXAI-55
+**Tickets Jira :** RESILIXAI-55, RESILIXAI-56, RESILIXAI-57, RESILIXAI-58
 **Sprint :** Sprint 1
 **Branche :** feature/n8n-pca-pra
 
@@ -106,7 +106,7 @@ docker compose -f soar/compose.yaml up -d
 
 La conservation du volume et l'accès au compte propriétaire existant ont été vérifiés après recréation du conteneur.
 
-La persistance des workflows sera vérifiée lors des prochaines étapes de développement.
+La persistance des workflows initial et enrichi a été vérifiée lors des tâches RESILIXAI-56 et RESILIXAI-58.
 
 **Attention :** ne pas utiliser l'option `-v` avec la commande `docker compose down`, car elle supprimerait le volume et les données associées.
 
@@ -174,7 +174,7 @@ L'intégration finale avec GRC, BIA, OPA et le backend sera réalisée progressi
 
 Aucune activation réelle du PCA ou du PRA ne sera effectuée automatiquement.
 
-## 13. Configuration du webhook de réception — RESILIXAI-56
+## 13. Configuration initiale du webhook — RESILIXAI-56 (historique)
 
 ### 13.1. Objectif
 
@@ -267,7 +267,7 @@ Le problème a été résolu en lançant le workflow complet depuis l'éditeur a
 
 Les deux nœuds ont ensuite été exécutés correctement et la réponse JSON attendue a été reçue.
 
-## 14. Exportation et portabilité du workflow
+## 14. Exportation et portabilité du workflow initial (historique)
 
 Le workflow est disponible dans :
 
@@ -285,7 +285,7 @@ Le fichier peut être importé depuis l'éditeur n8n à l'aide de l'option Impor
 
 Un test d'importation dans un workflow temporaire a confirmé la reconstruction des deux nœuds et de leur connexion.
 
-## 15. Preuves de validation
+## 15. Preuves de validation — RESILIXAI-56
 
 Les preuves sont disponibles dans le dossier `docs/evidence/soar/`.
 
@@ -298,7 +298,7 @@ Les preuves sont disponibles dans le dossier `docs/evidence/soar/`.
 | 07_workflow_import.png | Test d'importation du workflow |
 | RESILIXAI-56-validation.txt | Résultats des vérifications techniques |
 
-## 16. Limites et perspectives
+## 16. Limites à la fin de RESILIXAI-56 (historique)
 
 Le webhook est actuellement réservé aux tests locaux en environnement académique.
 
@@ -308,9 +308,288 @@ La validation humaine effective reste à mettre en place.
 
 Aucune action PCA/PRA réelle n'est déclenchée par le workflow.
 
-## 17. Prochaines étapes
+## 17. Plan initial après RESILIXAI-56 (historique)
 
 - RESILIXAI-57 : Préparer et valider un événement JSON simulant un incident DDoS.
 - RESILIXAI-58 : Construire le flux de réception et de classification initiale.
 - RESILIXAI-59 : Enregistrer ou afficher les résultats du workflow.
 - RESILIXAI-60 : Mettre en place un point de validation humaine avant toute action de continuité ou de reprise.
+
+## 18. Reception, validation et classification initiale — RESILIXAI-58
+
+### 18.1. Objectif
+
+Enrichir le workflow de reception des incidents afin de verifier
+leur conformite au contrat SOAR v1.0, appliquer une classification
+initiale et produire une reponse HTTP structuree.
+
+Le workflow traite uniquement des incidents simules et ne declenche
+aucune action automatique de continuite ou de reprise d'activite.
+
+### 18.2. Architecture du workflow
+
+Le workflow RESILIX AI - Incident Intake contient sept noeuds :
+
+| Noeud | Role |
+|---|---|
+| Webhook | Reception des incidents JSON via HTTP POST |
+| Validate Incident | Validation des donnees entrantes |
+| Is Incident Valid? | Orientation selon le resultat de validation |
+| Classify Incident | Classification initiale selon la severite |
+| Respond Accepted | Reponse HTTP 200 pour un incident valide |
+| Prepare Rejection | Construction d'une reponse d'erreur |
+| Respond Rejected | Reponse HTTP 400 pour un incident invalide |
+
+```mermaid
+flowchart TD
+    A[Webhook] --> B[Validate Incident]
+    B --> C{Is Incident Valid?}
+    C -->|True| D[Classify Incident]
+    C -->|False| E[Prepare Rejection]
+    D --> F[Respond Accepted - HTTP 200]
+    E --> G[Respond Rejected - HTTP 400]
+```
+
+### 18.3. Contrat de donnees
+
+La validation JavaScript s'appuie sur le contrat SOAR v1.0 :
+
+- Schema : docs/contracts/incident.schema.json
+- Exemple : docs/contracts/examples/incident-ddos.json
+- Documentation : docs/contracts/soar-contract.md
+
+Les douze champs obligatoires sont :
+
+| Champ | Description |
+|---|---|
+| schema_version | Version du contrat |
+| event_id | Identifiant de l'evenement |
+| incident_id | Identifiant de l'incident |
+| alert_id | Identifiant de l'alerte |
+| risk_id | Identifiant du risque GRC |
+| service_id | Identifiant du service bancaire simule |
+| attack_type | Type d'attaque |
+| severity | Niveau de severite |
+| workflow_action | Action demandee |
+| timestamp | Horodatage UTC |
+| human_approval_required | Approbation humaine obligatoire |
+| simulation | Indicateur de simulation |
+
+### 18.4. Regles de validation
+
+Le noeud Validate Incident controle :
+
+- La structure du corps JSON.
+- La presence des douze champs obligatoires.
+- L'absence de proprietes inconnues.
+- Les types et les chaines de caracteres non vides.
+- La version du contrat, fixee a 1.0.
+- L'appartenance du service au catalogue autorise.
+- La severite parmi low, medium, high et critical.
+- L'action request_crisis_review uniquement.
+- La validite syntaxique et calendaire de l'horodatage UTC.
+- La valeur booleenne true pour human_approval_required.
+- La valeur booleenne true pour simulation.
+
+Les services autorises sont :
+
+- SVC-PORTAL-DEMO
+- SVC-TRANSFER-DEMO
+- SVC-REPORTING-DEMO
+
+Un incident invalide est dirige vers la branche de rejet.
+
+### 18.5. Classification initiale
+
+La classification repose exclusivement sur la severite recue.
+
+| Severite | Priorite | Escalade recommandee |
+|---|---|---|
+| critical | P1 | Oui |
+| high | P2 | Oui |
+| medium | P3 | Non |
+| low | P4 | Non |
+
+La methode de classification est severity_based, version 1.0.
+
+Cette classification constitue un tri initial des incidents.
+Elle ne remplace ni l'evaluation du risque GRC, ni l'analyse BIA,
+ni les recommandations OPA.
+
+L'indicateur requires_escalation represente une recommandation,
+et non une escalation effectivement executee.
+
+### 18.6. Reponses HTTP
+
+Un incident valide retourne HTTP 200 avec notamment :
+
+- status: accepted
+- Les identifiants de correlation de l'incident.
+- La severite et la priorite.
+- requires_escalation.
+- Les horodatages de validation et de classification.
+- human_approval_required: true
+- approval_status: pending
+- simulation: true
+- automatic_activation: false
+
+Un incident invalide retourne HTTP 400 avec notamment :
+
+- status: rejected
+- error_code: INVALID_INCIDENT
+- errors : liste des erreurs detectees.
+- rejected_at : horodatage du rejet.
+- human_approval_required: true
+- simulation: true
+- automatic_activation: false
+
+Dans une reponse de rejet, simulation et human_approval_required
+decrivent les contraintes imposees par le workflow et non les
+valeurs initialement recues.
+
+Le statut accepted indique une validation technique de l'incident,
+et non une approbation humaine.
+
+### 18.7. Tests fonctionnels
+
+Les tests ont ete executes le 8 decembre 2026 sur n8n Community 2.49.9.
+
+| Test | Scenario | HTTP attendu et obtenu | Resultat |
+|---|---|---|---|
+| T01 | Critical - P1 | 200 | Reussi |
+| T02 | High - P2 | 200 | Reussi |
+| T03 | Medium - P3 | 200 | Reussi |
+| T04 | Low - P4 | 200 | Reussi |
+| T05 | Champ incident_id absent | 400 | Reussi |
+| T06 | Service inconnu | 400 | Reussi |
+| T07 | Severite invalide | 400 | Reussi |
+| T08 | Simulation false | 400 | Reussi |
+| T09 | Approbation humaine false | 400 | Reussi |
+| T10 | Horodatage invalide | 400 | Reussi |
+| T11 | Action non autorisee | 400 | Reussi |
+| T12 | Propriete inconnue | 400 | Reussi |
+
+Bilan : 12 tests fonctionnels reussis sur 12.
+
+### 18.8. Exportation et portabilite
+
+Le workflow enrichi remplace la version initiale dans :
+
+soar/workflows/incident-intake.json
+
+Les metadonnees locales meta, versionId et id a la racine
+ont ete supprimees.
+
+Les sept noeuds, leurs identifiants, leurs connexions et leurs
+parametres fonctionnels ont ete conserves.
+
+La syntaxe JSON a ete validee avec :
+
+```powershell
+python -m json.tool soar/workflows/incident-intake.json
+```
+
+Le fichier nettoye a ete importe dans un workflow temporaire.
+
+Le chemin du webhook temporaire a ete modifie en
+resilix/incident-import-test afin d'eviter les conflits.
+
+| Test de portabilite | Resultat |
+|---|---|
+| Importation du fichier nettoye | Reussie |
+| Incident valide - HTTP 200 / P1 | Reussi |
+| Incident invalide - HTTP 400 / SIMULATION_REQUIRED | Reussi |
+
+Le workflow original conserve son chemin resilix/incident.
+
+### 18.9. Persistance Docker
+
+Le conteneur n8n a ete supprime et recree sans supprimer son volume.
+
+```powershell
+docker compose -f soar/compose.yaml down
+docker volume ls --filter name=resilix-soar
+docker compose -f soar/compose.yaml up -d
+docker compose -f soar/compose.yaml ps
+Invoke-RestMethod -Uri "http://localhost:5678/healthz"
+```
+
+Le volume resilix-soar_n8n_data a ete conserve.
+
+Le controle healthz a retourne ok apres initialisation de n8n.
+
+Un incident critique portant l'identifiant EVT-PERSISTENCE-001
+a ensuite ete traite avec succes par le workflow original.
+
+Resultat : HTTP 200, priorite P1 et automatic_activation false.
+
+### 18.10. Incidents techniques rencontres et resolutions
+
+Une erreur Invalid JSON in Response Body a ete rencontree lors
+de la preparation initiale des reponses dynamiques.
+
+La resolution consiste a construire directement le corps JSON dans
+les noeuds Classify Incident et Prepare Rejection, puis a utiliser
+First Incoming Item dans les noeuds de reponse HTTP.
+
+Une interruption de connexion a egalement ete observee pendant
+l'initialisation du conteneur apres sa recreation.
+
+La consultation des logs et un nouveau controle healthz ont
+confirme la disponibilite du serveur sans modification de la
+configuration Docker.
+
+### 18.11. Preuves de validation
+
+Les preuves sont disponibles dans docs/evidence/soar/.
+
+| Fichier | Description |
+|---|---|
+| 08_incident_validation_success.png | Validation de l'incident |
+| 09_critical_incident_accepted.png | Classification P1 |
+| 10_missing_field_rejected.png | Rejet d'un champ manquant |
+| 11_classification_low.png | Classification P4 |
+| 12_security_validation_tests.png | Controles de securite |
+| 13_complete_classification_workflow.png | Architecture complete |
+| 14_classification_workflow_import.png | Importation du workflow |
+| 15_classification_workflow_persistence.png | Persistance du workflow |
+| RESILIXAI-58-validation.txt | Synthese des resultats de validation |
+
+### 18.12. Limites et securite
+
+Le workflow reste non publie et reserve aux tests locaux.
+
+Les douze scenarios valides ne constituent pas une preuve
+d'equivalence exhaustive entre le validateur JavaScript et JSON Schema.
+
+Le controle du service repose actuellement sur une liste statique.
+
+Les fonctionnalites suivantes restent a implementer :
+
+- Authentification du webhook.
+- Verification dynamique des identifiants GRC et BIA.
+- Deduplication persistante des evenements.
+- Enregistrement et journalisation des resultats metier.
+- Integration des recommandations OPA.
+- Approbation humaine effective et tracable.
+
+Les avertissements concernant le Python Task Runner interne
+n'empechent pas l'execution du workflow JavaScript.
+
+Aucune action PCA/PRA reelle n'est executee.
+
+### 18.13. Bilan de validation
+
+| Categorie | Tests reussis |
+|---|---|
+| Tests fonctionnels positifs | 4/4 |
+| Tests fonctionnels negatifs | 8/8 |
+| Tests HTTP apres importation | 2/2 |
+| Test HTTP apres recreation Docker | 1/1 |
+| Total | 15/15 |
+
+## 19. Prochaines etapes
+
+- RESILIXAI-59 : Enregistrer ou afficher le resultat du workflow.
+- RESILIXAI-60 : Mettre en place un point de validation humaine.
+- Integration progressive avec GRC, BIA, OPA et le backend.

@@ -1,0 +1,363 @@
+$evidence = @'
+============================================================
+RESILIX AI - RESILIXAI-58
+Incident Intake, Validation and Initial Classification
+============================================================
+
+Responsible: Ikram Laabouki
+Sprint: Sprint 1
+Branch: feature/n8n-pca-pra
+Validation date: 2026-12-08
+Environment: Local academic simulation
+
+============================================================
+1. TECHNICAL ENVIRONMENT
+============================================================
+
+Operating system: Windows 11
+Docker Engine: 29.9.3
+Docker Compose: 5.7.0
+n8n Community: 2.49.9
+SOAR contract version: 1.0
+
+Workflow: RESILIX AI - Incident Intake
+HTTP method: POST
+Webhook path: resilix/incident
+Workflow published: false
+Number of nodes: 7
+
+============================================================
+2. WORKFLOW ARCHITECTURE
+============================================================
+
+Webhook
+  -> Validate Incident
+  -> Is Incident Valid?
+      TRUE:
+        -> Classify Incident
+        -> Respond Accepted (HTTP 200)
+      FALSE:
+        -> Prepare Rejection
+        -> Respond Rejected (HTTP 400)
+
+============================================================
+3. FUNCTIONAL TEST RESULTS
+============================================================
+
+T01 - Critical incident
+HTTP Status: 200
+Status: accepted
+Priority: P1
+Requires escalation: true
+Result: PASS
+
+T02 - High incident
+HTTP Status: 200
+Status: accepted
+Priority: P2
+Requires escalation: true
+Result: PASS
+
+T03 - Medium incident
+HTTP Status: 200
+Status: accepted
+Priority: P3
+Requires escalation: false
+Result: PASS
+
+T04 - Low incident
+HTTP Status: 200
+Status: accepted
+Priority: P4
+Requires escalation: false
+Result: PASS
+
+T05 - Missing required field
+HTTP Status: 400
+Status: rejected
+Field: incident_id
+Error: MISSING_FIELD
+Result: PASS
+
+T06 - Unknown service
+HTTP Status: 400
+Status: rejected
+Field: service_id
+Error: UNKNOWN_SERVICE
+Rejected at: 2026-12-08T17:37:15.087Z
+Result: PASS
+
+T07 - Invalid severity
+HTTP Status: 400
+Status: rejected
+Field: severity
+Error: INVALID_SEVERITY
+Rejected at: 2026-12-08T17:37:27.870Z
+Result: PASS
+
+T08 - Simulation required
+HTTP Status: 400
+Status: rejected
+Field: simulation
+Error: SIMULATION_REQUIRED
+Rejected at: 2026-12-08T17:37:58.784Z
+Result: PASS
+
+T09 - Human approval required
+HTTP Status: 400
+Status: rejected
+Field: human_approval_required
+Error: HUMAN_APPROVAL_REQUIRED
+Rejected at: 2026-12-08T17:38:34.797Z
+Result: PASS
+
+T10 - Invalid timestamp
+HTTP Status: 400
+Status: rejected
+Field: timestamp
+Error: INVALID_TIMESTAMP
+Rejected at: 2026-12-08T17:38:49.522Z
+Result: PASS
+
+T11 - Forbidden action
+HTTP Status: 400
+Status: rejected
+Field: workflow_action
+Error: FORBIDDEN_ACTION
+Rejected at: 2026-12-08T17:38:59.421Z
+Result: PASS
+
+T12 - Unknown property
+HTTP Status: 400
+Status: rejected
+Field: unexpected_field
+Error: UNKNOWN_FIELD
+Rejected at: 2026-12-08T17:39:09.281Z
+Result: PASS
+
+Functional tests: 12/12 PASS
+
+============================================================
+4. CLASSIFICATION RULES
+============================================================
+
+critical -> P1 -> escalation recommended
+high     -> P2 -> escalation recommended
+medium   -> P3 -> no escalation recommended
+low      -> P4 -> no escalation recommended
+
+Classification method: severity_based
+Classification version: 1.0
+
+Classification is preliminary and does not replace GRC,
+BIA or OPA decisions.
+
+============================================================
+5. JSON EXPORT VALIDATION
+============================================================
+
+File: soar/workflows/incident-intake.json
+
+JSON syntax validation exit code: 0
+Workflow name: RESILIX AI - Incident Intake
+Node count: 7
+Active: false
+
+Removed root metadata:
+- meta
+- versionId
+- id
+
+Preserved properties:
+- name
+- nodes
+- pinData
+- connections
+- active
+- settings
+- nodeGroups
+- tags
+
+Result: PASS
+
+============================================================
+6. PORTABILITY TESTS
+============================================================
+
+Temporary workflow:
+TEST - RESILIXAI-58 - Import
+
+Temporary webhook path:
+resilix/incident-import-test
+
+PORT-01 - Valid incident after import
+
+HTTP Status: 200
+Status: accepted
+Severity: critical
+Priority: P1
+Requires escalation: true
+Approval status: pending
+Simulation: true
+Automatic activation: false
+Validated at: 2026-12-08T17:57:55.840Z
+Classified at: 2026-12-08T17:57:55.892Z
+Result: PASS
+
+PORT-02 - Invalid incident after import
+
+HTTP Status: 400
+Status: rejected
+Error: SIMULATION_REQUIRED
+Automatic activation: false
+Rejected at: 2026-12-08T17:58:26.339Z
+Result: PASS
+
+Portability HTTP tests: 2/2 PASS
+
+============================================================
+7. DOCKER PERSISTENCE TEST
+============================================================
+
+Commands executed:
+
+docker compose -f soar/compose.yaml down
+docker volume ls --filter name=resilix-soar
+docker compose -f soar/compose.yaml up -d
+docker compose -f soar/compose.yaml ps
+docker compose -f soar/compose.yaml logs --tail 50 n8n
+Invoke-RestMethod -Uri http://localhost:5678/healthz
+
+Observed results:
+
+Container removed successfully.
+Docker network removed successfully.
+Persistent volume retained: resilix-soar_n8n_data
+Docker network recreated.
+Container restarted successfully.
+
+Initial health check:
+Connection interrupted during initialization.
+
+Subsequent health check:
+status: ok
+
+JavaScript task runner registered successfully.
+
+PERSIST-01 - Critical incident after container recreation
+
+HTTP Status: 200
+Status: accepted
+Event ID: EVT-PERSISTENCE-001
+Incident ID: INC-001
+Risk ID: RISK-001
+Service ID: SVC-PORTAL-DEMO
+Attack type: DDoS
+Severity: critical
+Priority: P1
+Requires escalation: true
+Human approval required: true
+Approval status: pending
+Simulation: true
+Automatic activation: false
+Validated at: 2026-12-08T18:02:52.727Z
+Classified at: 2026-12-08T18:02:52.843Z
+Result: PASS
+
+Persistence HTTP tests: 1/1 PASS
+
+============================================================
+8. SAFETY CONTROLS
+============================================================
+
+Simulation-only processing: verified.
+Mandatory human approval flag: verified.
+Forbidden workflow action rejection: verified.
+Unknown property rejection: verified.
+UTC timestamp validation: verified.
+Automatic activation disabled: verified in tested responses.
+
+The pending approval status is a placeholder.
+Actual human approval is not implemented at this stage.
+
+In rejection responses, simulation and approval flags describe
+workflow constraints rather than the original input values.
+
+============================================================
+9. KNOWN LIMITATIONS
+============================================================
+
+Local academic environment only.
+Webhook authentication not implemented.
+Persistent event deduplication not implemented.
+Dynamic GRC/BIA correlation not implemented.
+OPA decision integration not implemented.
+Business result persistence not implemented.
+Effective human approval not implemented.
+
+The JavaScript validation tests do not establish exhaustive
+equivalence with JSON Schema.
+
+Internal Python task runner unavailable.
+Internal runner deprecation warnings observed.
+Sandbox disabled according to runtime logs.
+
+These warnings did not prevent the tested JavaScript workflow
+from operating successfully.
+
+============================================================
+10. SCREENSHOT EVIDENCE
+============================================================
+
+08_incident_validation_success.png
+09_critical_incident_accepted.png
+10_missing_field_rejected.png
+11_classification_low.png
+12_security_validation_tests.png
+13_complete_classification_workflow.png
+14_classification_workflow_import.png
+15_classification_workflow_persistence.png
+
+============================================================
+11. FINAL TEST SUMMARY
+============================================================
+
+Functional positive tests:  4/4 PASS
+Functional negative tests:  8/8 PASS
+Portability HTTP tests:     2/2 PASS
+Persistence HTTP tests:     1/1 PASS
+
+Total HTTP test scenarios: 15/15 PASS
+
+Validation scope:
+Incident reception, validation and initial classification.
+
+No real banking system was contacted.
+No real PCA/PRA action was executed.
+
+============================================================
+
+============================================================
+12. REGRESSION TESTS
+============================================================
+
+Command: python -m pytest -q
+
+Tests passed: 133
+Subtests passed: 27
+Execution time: 37.65 seconds
+Exit code: 0
+
+Result: PASS
+
+============================================================
+13. WORKFLOW INTEGRITY
+============================================================
+
+File: soar/workflows/incident-intake.json
+Algorithm: SHA256
+Workflow SHA256: B271FACA2549A5DB2B57C6169854F62490897718CAFB88127745C4790145C921
+
+============================================================
+END OF VALIDATION SUMMARY
+============================================================
