@@ -1,0 +1,100 @@
+﻿========== 1. HEALTH ==========
+HTTP: 200
+{'status': 'ok'}
+
+========== 2. SWAGGER ==========
+Swagger HTTP: 200
+Routes: ['/health', '/api/v1/detections', '/api/v1/alerts', '/api/v1/alerts/{alert_id}']
+
+========== 3. RANDOM FOREST E0 ==========
+Model: RandomForestClassifier
+Features: 78
+
+HTTP: 201
+{
+  "schema_version": "1.0",
+  "event_id": "EVT-HTTP-E0-0",
+  "detector": "random_forest",
+  "model_version": "rf-e0-v1",
+  "predicted_label": "BENIGN",
+  "attack_score": 0.0,
+  "service_id": "SVC-PORTAL-DEMO",
+  "timestamp": "2026-12-08T20:50:49Z",
+  "simulation": true,
+  "detection_id": "DET-d3c95281544e4c3b97cf14abb71215ec",
+  "alert": null
+}
+Direct RF comparison: OK
+JSON contract: OK
+
+HTTP: 201
+{
+  "schema_version": "1.0",
+  "event_id": "EVT-HTTP-E0-1",
+  "detector": "random_forest",
+  "model_version": "rf-e0-v1",
+  "predicted_label": "ATTACK",
+  "attack_score": 1.0,
+  "service_id": "SVC-PORTAL-DEMO",
+  "timestamp": "2026-12-08T20:50:50Z",
+  "simulation": true,
+  "detection_id": "DET-23643f4f1474417c88aae86ed382d33c",
+  "alert": {
+    "schema_version": "1.0",
+    "event_id": "EVT-HTTP-E0-1",
+    "detector": "random_forest",
+    "model_version": "rf-e0-v1",
+    "predicted_label": "ATTACK",
+    "attack_score": 1.0,
+    "service_id": "SVC-PORTAL-DEMO",
+    "timestamp": "2026-12-08T20:50:50Z",
+    "simulation": true,
+    "alert_id": "ALT-7e7297a0b2d8450a85550bc1c0362dfb",
+    "severity": "high",
+    "attack_type": "UNKNOWN",
+    "attack_type_source": "unknown"
+  }
+}
+Direct RF comparison: OK
+JSON contract: OK
+
+========== 4. GET ALERTS ==========
+HTTP: 200
+Number of alerts: 1
+[
+  {
+    "schema_version": "1.0",
+    "event_id": "EVT-HTTP-E0-1",
+    "service_id": "SVC-PORTAL-DEMO",
+    "severity": "high",
+    "attack_type": "UNKNOWN",
+    "attack_type_source": "unknown",
+    "timestamp": "2026-12-08T20:50:50Z",
+    "simulation": true,
+    "alert_id": "ALT-7e7297a0b2d8450a85550bc1c0362dfb",
+    "detector": "random_forest",
+    "model_version": "rf-e0-v1",
+    "predicted_label": "ATTACK",
+    "attack_score": 1.0
+  }
+]
+
+========== 5. DUPLICATE ==========
+Identical replay HTTP: 200
+Conflicting replay HTTP: 409
+
+========== 6. INVALID REQUEST ==========
+HTTP: 422
+{'error': {'code': 'VALIDATION_ERROR', 'message': 'Invalid request', 'details': [{'field': 'body', 'reason': 'value_error'}]}}
+
+========== 7. AUTHENTICATION ==========
+Without token HTTP: 401
+
+========== 8. SQLITE ==========
+Stored detections: 2
+Stored alerts: 1
+
+========== FINAL RESULT ==========
+ALL LIVE BACKEND CHECKS PASSED
+
+Exit code: 0

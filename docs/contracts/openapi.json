@@ -3,7 +3,7 @@
   "info": {
     "title": "RESILIX AI integration contract (proposal)",
     "version": "1.0.0",
-    "description": "Design contract only; no live FastAPI or n8n implementation is supplied."
+    "description": "Integration design contract. Detection and alert routes are implemented in RESILIXAI-69; OPA, incident and webhook routes remain design contracts until implemented."
   },
   "servers": [
     {
@@ -129,6 +129,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Service not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -179,6 +199,16 @@
           },
           "500": {
             "description": "Unexpected internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -237,6 +267,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -798,6 +838,115 @@
           "description": "Proposed local n8n server"
         }
       ]
+    },
+    "/api/v1/detections": {
+      "post": {
+        "operationId": "createDetection",
+        "summary": "Run Sprint 1 Random Forest and persist a detection",
+        "description": "Uses exactly 78 named E0 features. ATTACK creates a qualified alert using supplied SOC context; BENIGN has alert=null. Identical replay returns 200.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DetectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New detection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detection"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Identical replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Service not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identifier conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -955,6 +1104,12 @@
         "items": {
           "$ref": "#/components/schemas/Alert"
         }
+      },
+      "DetectionRequest": {
+        "$ref": "./detection-request.schema.json"
+      },
+      "Detection": {
+        "$ref": "./detection.schema.json"
       }
     }
   }

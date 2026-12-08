@@ -84,3 +84,8 @@ Depuis la racine : `python -m pytest tests/test_integration_contracts.py -v`, pu
 | Ikram | format SOAR, webhook, authentification, accusé et décision humaine | En attente |
 
 Consigner les validations réelles (nom, date, commentaire Jira ou PR, version) avant de clôturer RESILIXAI-61. Ne pas déduire une validation collective des tests automatiques.
+
+
+## Extension RESILIXAI-69 — backend E0
+
+`POST /api/v1/detections` uses `detection-request.schema.json` and `detection.schema.json`. It persists BENIGN and ATTACK; only ATTACK produces an alert using supplied SOC context. The existing qualified alert schema is unchanged. See `../backend-api.md`. Collective approval of the integration contract is not implied.
