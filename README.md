@@ -171,3 +171,19 @@ The API and webhook contracts define target interfaces.
 Complete runtime implementation is outside this story.
 
 Collective contract approval is required before final acceptance.
+
+## Dataset CICIDS2017
+
+Les datasets communs du projet sont disponibles ici :
+
+[Telecharger les datasets CICIDS2017](https://github.com/halima200431/cyberresilience-bp/releases/tag/cicids2017-data-v1)
+
+Fichiers disponibles :
+- Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv (sans timestamps).
+- Monday-WorkingHours.pcap_ISCX.csv (avec timestamps).
+
+Extraire les fichiers dans data/raw/.
+
+Source officielle :
+https://www.unb.ca/cic/datasets/ids-2017.html
+
