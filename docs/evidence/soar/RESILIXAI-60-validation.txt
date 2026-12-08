@@ -1,0 +1,208 @@
+============================================================
+RESILIX AI - RESILIXAI-60
+Human Approval and Decision Validation
+============================================================
+
+Responsible: Ikram Laabouki
+Sprint: Sprint 1
+Branch: feature/n8n-pca-pra
+Validation date: 2026-12-08
+Environment: Local academic simulation
+n8n Community: 2.49.9
+Baseline commit: 873b47c
+
+============================================================
+1. OBJECTIVE
+============================================================
+
+Introduce a mandatory human decision point before any
+simulated continuity or disaster recovery action.
+
+No real PCA/PRA activation is authorized.
+
+============================================================
+2. IMPLEMENTATION
+============================================================
+
+Workflow: RESILIX AI - Incident Intake
+Total nodes: 14
+Published: No
+
+New nodes:
+
+- Prepare Human Approval
+- Wait - Human Approval
+- Validate Human Decision
+- Route Human Decision
+- Record Approved Decision
+- Record Rejected Decision
+- Block Invalid Decision
+
+Human approval configuration:
+
+Resume: On Form Submitted
+Authentication: Basic Auth
+Decision: approved or rejected
+Justification: mandatory
+Maximum wait time: 5 minutes
+
+Invalid and fallback outputs are connected to the
+Block Invalid Decision node.
+
+============================================================
+3. FUNCTIONAL VALIDATION
+============================================================
+
+T60-01 - Human approval waiting state
+
+Incident: INC-60-001
+Status: accepted
+Approval status: pending
+Approval form URL available: true
+Automatic activation: false
+Result: PASS
+
+T60-02 - Human approval
+
+Incident: INC-60-001
+Decision: approved
+Final status: approved_simulation
+Justification: recorded
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T60-03 - Human rejection
+
+Incident: INC-60-002
+Decision: rejected
+Final status: rejected_by_human
+Justification: recorded
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T60-04 - Invalid justification
+
+Empty justification: blocked by form
+Whitespace-only justification: blocked by form
+
+Independent JavaScript validation:
+Incident: INC-60-UNIT-001
+Timestamp: 2026-12-08T20:43:19.472Z
+Valid: false
+Error: REASON_REQUIRED
+Decision: null
+Approval status: pending
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T60-05 - Approval timeout
+
+Incident: INC-60-003
+Wait duration: 5 minutes
+Decision: null
+Final status: blocked
+Errors: INVALID_DECISION, REASON_REQUIRED
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T60-06 - Basic Auth access control
+
+Unauthenticated GET request: HTTP 401
+Incorrect credentials: HTTP 401
+Correct credentials: HTTP 200
+Result: PASS
+
+T60-07 - Decision traceability
+
+Previous approved, rejected and blocked results remained
+available in the n8n execution history after refresh.
+
+Result: PASS - local operator confirmation
+
+============================================================
+4. WORKFLOW EXPORT AND PORTABILITY
+============================================================
+
+File: soar/workflows/incident-intake.json
+
+JSON syntax validation exit code: 0
+Node count: 14
+Active: false
+
+Local root metadata removed.
+Local credential reference removed.
+Basic Auth requirement preserved.
+Execution retention settings preserved.
+
+Import validation:
+
+Incident: INC-60-IMPORT-001
+Decision: approved
+Valid: true
+Final status: approved_simulation
+Timestamp: 2026-12-08T21:00:30.051Z
+Completed at: 2026-12-08T21:00:30.128Z
+Errors: []
+Execution allowed: false
+Automatic activation: false
+
+Result: PASS
+
+A local Basic Auth credential must be associated
+after importing the workflow.
+
+============================================================
+5. SCREENSHOT EVIDENCE
+============================================================
+
+21_human_approval_waiting.png
+22_human_approval_form.png
+23_approved_decision_result.png
+24_rejected_decision_result.png
+25_invalid_decision_blocked.png
+
+============================================================
+6. KNOWN LIMITATIONS
+============================================================
+
+Basic Auth protects access to the local approval form.
+
+Individual approver identity is not verified by a
+central authentication system.
+
+identity_verified remains false.
+
+Business decision persistence and audit integration
+with FastAPI remain to be implemented.
+
+Persistent event deduplication remains pending.
+BIA and GRC/OPA workflow integration remains pending.
+Final webhook contract alignment remains pending.
+
+The local approval form URL is not part of the
+final common WebhookAck contract.
+
+Execution history is not an immutable audit log.
+
+No real PCA/PRA action was executed.
+
+============================================================
+7. VALIDATION SUMMARY
+============================================================
+
+Functional validation scenarios: 7/7 passed
+Workflow portability test: PASS
+JSON syntax validation: PASS
+Local credential reference removal: PASS
+
+Final regression tests: PASS.
+222 passed, 1 skipped, 27 subtests passed.
+Execution time: 15.75 seconds.
+Exit code: 0.
+Known skipped test: OPA CLI unavailable.
+
+============================================================

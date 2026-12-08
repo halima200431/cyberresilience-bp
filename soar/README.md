@@ -722,3 +722,191 @@ Aucune action PCA/PRA reelle n'est executee.
 
 RESILIXAI-60 : Prevoir un point de validation humaine
 avant toute action de continuite ou de reprise.
+
+## 22. Validation humaine — RESILIXAI-60
+
+### 22.1. Objectif
+
+Introduire un point de validation humaine obligatoire avant
+toute action de continuite ou de reprise d'activite.
+
+Le prototype reste entierement simule.
+Aucune activation reelle du PCA/PRA n'est autorisee.
+
+### 22.2. Architecture du workflow
+
+Le workflow contient desormais 14 noeuds.
+
+Branche des incidents acceptes :
+
+- Classify Incident
+- Prepare Human Approval
+- Respond Accepted
+- Wait - Human Approval
+- Validate Human Decision
+- Route Human Decision
+
+Branches finales :
+
+- Record Approved Decision
+- Record Rejected Decision
+- Block Invalid Decision
+
+La sortie Fallback du Switch est egalement connectee
+au noeud Block Invalid Decision.
+
+La branche de rejet des incidents invalides est conservee.
+
+### 22.3. Formulaire de validation humaine
+
+Le noeud Wait suspend le workflow jusqu'a la soumission
+du formulaire ou l'expiration du delai.
+
+Configuration :
+
+| Parametre | Valeur |
+|---|---|
+| Resume | On Form Submitted |
+| Authentication | Basic Auth |
+| Form Title | RESILIX AI - Human Approval |
+| decision | Dropdown: approved, rejected |
+| reason | Textarea obligatoire |
+| Limit Wait Time | 5 minutes |
+
+Les deux champs sont obligatoires.
+
+Le delai de cinq minutes est reserve aux demonstrations
+et aux tests du prototype.
+
+### 22.4. Authentification et portabilite
+
+Le formulaire est protege par Basic Auth.
+
+Le credential local n'est pas inclus dans le fichier
+JSON versionne.
+
+Apres importation :
+
+1. Ouvrir Wait - Human Approval.
+2. Conserver Authentication: Basic Auth.
+3. Creer ou associer un credential local.
+4. Configurer un identifiant et un mot de passe robustes.
+5. Enregistrer le workflow sans le publier.
+
+Aucun mot de passe ne doit etre versionne.
+
+L'authentification locale ne constitue pas une verification
+individuelle de l'identite du decideur.
+
+Le champ identity_verified reste false.
+
+### 22.5. Validation de la decision
+
+Le noeud Validate Human Decision controle :
+
+- L'etat accepted de l'incident.
+- L'identifiant de correlation.
+- Le statut initial pending.
+- Le caractere obligatoire de la validation humaine.
+- Les valeurs approved et rejected.
+- La presence d'une justification non vide.
+- Le maintien du mode simulation.
+- L'absence d'activation automatique.
+
+Une justification composee uniquement d'espaces est refusee.
+
+Les horodatages sont generes en UTC.
+
+### 22.6. Resultats possibles
+
+| Situation | final_status | execution_allowed |
+|---|---|---|
+| Approbation valide | approved_simulation | false |
+| Refus humain | rejected_by_human | false |
+| Decision invalide ou absente | blocked | false |
+| Expiration du delai | blocked | false |
+
+Les resultats sont consultables dans l'historique n8n.
+
+L'approbation autorise uniquement une revue de crise simulee.
+Elle ne declenche aucune action reelle.
+
+### 22.7. Tests fonctionnels et de securite
+
+| Test | Scenario | Resultat |
+|---|---|---|
+| T60-01 | Mise en attente et acces au formulaire | PASS |
+| T60-02 | Approbation humaine | PASS |
+| T60-03 | Rejet humain | PASS |
+| T60-04 | Justification invalide | PASS |
+| T60-05 | Expiration du delai | PASS |
+| T60-06 | Protection Basic Auth | PASS |
+| T60-07 | Tracabilite des decisions | PASS |
+
+Le test T60-04 couvre le formulaire et la validation
+JavaScript independante avec des donnees fictives.
+
+Resultats du controle Basic Auth sur l'acces au formulaire :
+
+- Sans identifiants : HTTP 401.
+- Identifiants incorrects : HTTP 401.
+- Identifiants corrects : HTTP 200.
+
+La portabilite a ete validee par importation du JSON nettoye,
+association du credential et soumission d'une approbation.
+
+Incident de test : INC-60-IMPORT-001.
+Resultat : approved_simulation.
+Horodatage : 2026-12-08T21:00:30.051Z.
+
+### 22.8. Preuves de validation
+
+Dossier : docs/evidence/soar/
+
+| Fichier | Description |
+|---|---|
+| 21_human_approval_waiting.png | Attente de validation humaine |
+| 22_human_approval_form.png | Formulaire de decision |
+| 23_approved_decision_result.png | Approbation simulee |
+| 24_rejected_decision_result.png | Refus humain |
+| 25_invalid_decision_blocked.png | Blocage apres expiration |
+| RESILIXAI-60-validation.txt | Synthese des tests |
+
+### 22.9. Limites et integration future
+
+Le workflow est fonctionnel dans un environnement local
+et academique.
+
+Les adaptations suivantes restent necessaires :
+
+- Authentification individuelle du decideur par le backend.
+- Gestion des roles et autorisations.
+- Production du contrat HumanDecision complet.
+- Transmission des decisions au backend FastAPI.
+- Persistance metier et audit centralise.
+- Deduplication persistante des incidents.
+- Integration BIA et GRC/OPA dans le workflow.
+- Harmonisation du webhook et de son accuse de reception.
+
+Le champ approval_form_url ajoute a la reponse locale
+est reserve aux tests. Il ne fait pas partie du contrat
+commun definitif WebhookAck.
+
+Les URL de reprise du workflow ne doivent pas etre partagees
+ni exposees dans les preuves versionnees.
+
+L'historique n8n ne constitue pas un journal d'audit immuable.
+
+## 23. Bilan de la User Story RESILIXAI-54
+
+Les six sous-taches sont techniquement realisees :
+
+- RESILIXAI-55 : installation locale de n8n.
+- RESILIXAI-56 : reception des alertes par webhook.
+- RESILIXAI-57 : preparation du scenario DDoS.
+- RESILIXAI-58 : validation et classification initiale.
+- RESILIXAI-59 : conservation et consultation des resultats.
+- RESILIXAI-60 : point de validation humaine.
+
+La revue collective, la fusion dans main et l'integration
+avec les autres modules restent a confirmer.

@@ -95,7 +95,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        912,
+        1136,
         -144
       ],
       "id": "eab5365a-b845-4680-932f-28567b4c9b0f",
@@ -136,6 +136,210 @@
       ],
       "id": "3c4d853f-fc4d-427e-803a-de2e61892e9b",
       "name": "Prepare Rejection"
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "incomingAuthentication": "basicAuth",
+        "formTitle": "RESILIX AI - Human Approval",
+        "formDescription": "Review the simulated incident and provide your decision\nwith a mandatory justification.\n\nThis approval is for academic simulation only.\nNo real PCA/PRA activation is authorized.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "approved"
+                  },
+                  {
+                    "option": "rejected"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "reason",
+              "fieldType": "textarea",
+              "placeholder": "Explain the reason for your decision",
+              "requiredField": true
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "resumeAmount": 5,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        -144
+      ],
+      "id": "4269532d-5ae9-416f-a7df-6897b96b7c69",
+      "name": "Wait - Human Approval",
+      "webhookId": "d662059b-5207-4051-a985-44b43b61b87b"
+    },
+    {
+      "parameters": {
+        "jsCode": "const submission = $input.first().json;\nconst incident = $('Classify Incident').first().json;\n\nconst errors = [];\n\nconst decision = submission.decision;\nconst reason = typeof submission.reason === 'string'\n  ? submission.reason.trim()\n  : '';\n\nif (incident.status !== 'accepted') {\n  errors.push({\n    code: 'INCIDENT_NOT_ACCEPTED',\n    message: 'Incident must be accepted first'\n  });\n}\n\nif (\n  incident.simulation !== true ||\n  incident.human_approval_required !== true ||\n  incident.automatic_activation !== false ||\n  incident.approval_status !== 'pending'\n) {\n  errors.push({\n    code: 'INVALID_INCIDENT_STATE',\n    message: 'Incident safety conditions are not satisfied'\n  });\n}\n\nif (!['approved', 'rejected'].includes(decision)) {\n  errors.push({\n    code: 'INVALID_DECISION',\n    message: 'A valid human decision is required'\n  });\n}\n\nif (reason.length === 0) {\n  errors.push({\n    code: 'REASON_REQUIRED',\n    message: 'Decision justification is mandatory'\n  });\n}\n\nif (\n  typeof incident.incident_id !== 'string' ||\n  incident.incident_id.trim().length === 0\n) {\n  errors.push({\n    code: 'INCIDENT_ID_REQUIRED',\n    message: 'Incident correlation is mandatory'\n  });\n}\n\nconst valid = errors.length === 0;\n\nreturn [{\n  json: {\n    valid,\n    status: valid\n      ? 'decision_recorded'\n      : 'decision_invalid',\n\n    event_id: incident.event_id,\n    incident_id: incident.incident_id,\n    risk_id: incident.risk_id,\n    service_id: incident.service_id,\n\n    decision: valid ? decision : null,\n    reason: valid ? reason : null,\n\n    approval_status: valid ? decision : 'pending',\n\n    timestamp: new Date().toISOString(),\n\n    authentication_mode: 'local_basic_auth',\n    identity_verified: false,\n\n    errors,\n\n    human_approval_required: true,\n    simulation: true,\n    execution_allowed: false,\n    automatic_activation: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        -144
+      ],
+      "id": "58a9fe17-cea2-40fa-9e24-582d45b434e8",
+      "name": "Validate Human Decision"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.approval_status }}",
+                    "rightValue": "approved",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "26bb1f0c-155d-4962-9257-13e8aaddd8bf"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Approved"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "701e36c8-3054-4e92-b7ec-96cc90be8625",
+                    "leftValue": "={{ $json.approval_status }}",
+                    "rightValue": "rejected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Rejected"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "80e15d82-9e9e-41e2-aeef-b697866517a8",
+                    "leftValue": "={{ $json.approval_status }}",
+                    "rightValue": "pending",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Invalid"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1888,
+        -176
+      ],
+      "id": "04cfe82d-fc64-44fd-9d31-45f7c868fe0c",
+      "name": "Route Human Decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nif (data.valid !== true || data.decision !== 'approved') {\n  throw new Error('Invalid approval state');\n}\n\nreturn [{\n  json: {\n    ...data,\n    final_status: 'approved_simulation',\n    message: 'Human approval recorded successfully',\n    execution_allowed: false,\n    automatic_activation: false,\n    simulation: true,\n    completed_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        -320
+      ],
+      "id": "f5341882-5037-44f6-a9a0-ffb10b127ce4",
+      "name": "Record Approved Decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nif (data.valid !== true || data.decision !== 'rejected') {\n  throw new Error('Invalid rejection state');\n}\n\nreturn [{\n  json: {\n    ...data,\n    final_status: 'rejected_by_human',\n    message: 'Human rejection recorded. Action blocked.',\n    execution_allowed: false,\n    automatic_activation: false,\n    simulation: true,\n    completed_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        -160
+      ],
+      "id": "eacfaf1f-2a8d-44fc-9f40-90450d8f97d0",
+      "name": "Record Rejected Decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nreturn [{\n  json: {\n    ...data,\n    valid: false,\n    decision: null,\n    approval_status: 'pending',\n    final_status: 'blocked',\n    message: 'Missing, expired or invalid human decision',\n    execution_allowed: false,\n    automatic_activation: false,\n    simulation: true,\n    completed_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        0
+      ],
+      "id": "cc09f034-e6bc-44f5-8226-e789bcbcf32f",
+      "name": "Block Invalid Decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nreturn [{\n  json: {\n    ...data,\n    approval_form_url: $execution.resumeFormUrl\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        -144
+      ],
+      "id": "4c0410b8-6b1f-4096-82ee-ebccfeb1f0ff",
+      "name": "Prepare Human Approval"
     }
   ],
   "pinData": {},
@@ -184,7 +388,7 @@
       "main": [
         [
           {
-            "node": "Respond Accepted",
+            "node": "Prepare Human Approval",
             "type": "main",
             "index": 0
           }
@@ -196,6 +400,82 @@
         [
           {
             "node": "Respond Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Accepted": {
+      "main": [
+        [
+          {
+            "node": "Wait - Human Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait - Human Approval": {
+      "main": [
+        [
+          {
+            "node": "Validate Human Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Human Decision": {
+      "main": [
+        [
+          {
+            "node": "Route Human Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Human Decision": {
+      "main": [
+        [
+          {
+            "node": "Record Approved Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Rejected Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Block Invalid Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Block Invalid Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Human Approval": {
+      "main": [
+        [
+          {
+            "node": "Respond Accepted",
             "type": "main",
             "index": 0
           }
