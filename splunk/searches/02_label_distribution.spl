@@ -1,0 +1,6 @@
+index=resilix_ai sourcetype="cicids2017:flow"
+| stats count AS total BY label
+| eventstats sum(total) AS total_events
+| eval pourcentage=round(total*100/total_events,2)
+| fields label total pourcentage
+| sort - total
