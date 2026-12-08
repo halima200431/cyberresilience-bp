@@ -1,0 +1,10 @@
+index=resilix_ai sourcetype="cicids2017:flow"
+| stats
+    count AS total_flows
+    avg(flow_packets_per_sec) AS avg_packets
+    max(flow_packets_per_sec) AS max_packets
+    avg(flow_bytes_per_sec) AS avg_bytes
+    max(flow_bytes_per_sec) AS max_bytes
+    BY label
+| eval avg_packets=round(avg_packets,2)
+| eval avg_bytes=round(avg_bytes,2)

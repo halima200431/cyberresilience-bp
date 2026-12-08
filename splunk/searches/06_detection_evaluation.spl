@@ -1,0 +1,24 @@
+
+index=resilix_ai sourcetype="cicids2017:flow" source="splunk_events.csv"
+| eval packets_threshold=666666.66669999994
+| eval bytes_threshold=12000000
+| eval packets=tonumber(flow_packets_per_sec)
+| eval bytes=tonumber(flow_bytes_per_sec)
+| eval predicted_label=case(
+    isnull(packets) OR isnull(bytes), "INVALID",
+    packets > packets_threshold OR bytes > bytes_threshold, "ATTACK",
+    true(), "BENIGN"
+)
+| stats
+    count AS total_events
+    count(eval(label="BENIGN" AND predicted_label="BENIGN")) AS TN
+    count(eval(label="BENIGN" AND predicted_label="ATTACK")) AS FP
+    count(eval(label="DDoS" AND predicted_label="BENIGN")) AS FN
+    count(eval(label="DDoS" AND predicted_label="ATTACK")) AS TP
+| eval unclassified=total_events-(TN+FP+FN+TP)
+| eval accuracy=round((TP+TN)/total_events,6)
+| eval precision=if(TP+FP>0,round(TP/(TP+FP),6),0)
+| eval recall=if(TP+FN>0,round(TP/(TP+FN),6),0)
+| eval f1_score=if(2*TP+FP+FN>0,round(2*TP/(2*TP+FP+FN),6),0)
+| eval fpr=if(FP+TN>0,round(FP/(FP+TN),6),0)
+| table total_events TN FP FN TP unclassified accuracy precision recall f1_score fpr

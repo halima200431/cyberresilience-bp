@@ -1,0 +1,690 @@
+{
+  "title": "RESILIX AI - SOC Threat Monitoring",
+  "description": "CICIDS2017 | Academic banking simulation | Offline SPL baseline evaluation on the SOC sample; not an independent test set.",
+  "inputs": {},
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "0",
+            "latest": "now"
+          }
+        }
+      }
+    }
+  },
+  "visualizations": {
+    "viz_brand": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "# RESILIX AI | SOC THREAT MONITORING\n**NETWORK SECURITY  /  SPL BASELINE  /  CICIDS2017**",
+        "fontColor": "#22D3EE",
+        "fontSize": "large",
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_lab": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "### ACADEMIC SOC LAB\nOffline banking simulation",
+        "fontColor": "#34D399",
+        "fontSize": "default",
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_section1": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "**01  /  NETWORK TELEMETRY**",
+        "fontColor": "#A8BED3",
+        "fontSize": "default",
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_total": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#22D3EE",
+        "majorFontSize": 42,
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "Indexed events",
+        "underLabelFontSize": 12
+      },
+      "dataSources": {
+        "primary": "ds_total"
+      },
+      "title": "Total Network Flows"
+    },
+    "viz_benign": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#34D399",
+        "majorFontSize": 42,
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "Ground truth",
+        "underLabelFontSize": 12
+      },
+      "dataSources": {
+        "primary": "ds_benign"
+      },
+      "title": "Benign Traffic"
+    },
+    "viz_ddos": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#FB7185",
+        "majorFontSize": 42,
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "Ground truth",
+        "underLabelFontSize": 12
+      },
+      "dataSources": {
+        "primary": "ds_ddos"
+      },
+      "title": "DDoS Traffic"
+    },
+    "viz_suspicious": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#FBBF24",
+        "majorFontSize": 42,
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "SPL predictions",
+        "underLabelFontSize": 12
+      },
+      "dataSources": {
+        "primary": "ds_suspicious"
+      },
+      "title": "Suspicious Flows"
+    },
+    "viz_labels": {
+      "type": "splunk.pie",
+      "options": {
+        "backgroundColor": "#142235",
+        "showDonutHole": true,
+        "labelDisplay": "valuesAndPercentage",
+        "seriesColorsByField": {
+          "BENIGN": "#34D399",
+          "DDoS": "#FB7185"
+        }
+      },
+      "dataSources": {
+        "primary": "ds_labels"
+      },
+      "title": "Traffic Distribution",
+      "description": "Ground truth labels - not detections"
+    },
+    "viz_ports": {
+      "type": "splunk.bar",
+      "options": {
+        "backgroundColor": "#142235",
+        "seriesColorsByField": {
+          "BENIGN": "#34D399",
+          "DDoS": "#FB7185"
+        },
+        "stackMode": "stacked",
+        "legendDisplay": "bottom"
+      },
+      "dataSources": {
+        "primary": "ds_ports"
+      },
+      "title": "Top 10 Destination Ports",
+      "description": "Number of flows per port, by actual label"
+    },
+    "viz_section2": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "**02  /  SPL DETECTION PERFORMANCE**",
+        "fontColor": "#A8BED3",
+        "fontSize": "default",
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_accuracy": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#22D3EE",
+        "majorFontSize": 34,
+        "numberPrecision": 2,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "Correct / all flows",
+        "underLabelFontSize": 12,
+        "unit": "%",
+        "unitPosition": "after"
+      },
+      "dataSources": {
+        "primary": "ds_accuracy"
+      },
+      "title": "Accuracy"
+    },
+    "viz_precision": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#FBBF24",
+        "majorFontSize": 34,
+        "numberPrecision": 4,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "True / flagged flows",
+        "underLabelFontSize": 12,
+        "unit": "%",
+        "unitPosition": "after"
+      },
+      "dataSources": {
+        "primary": "ds_precision"
+      },
+      "title": "Precision"
+    },
+    "viz_recall": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#FB7185",
+        "majorFontSize": 34,
+        "numberPrecision": 4,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "Detected / actual DDoS",
+        "underLabelFontSize": 12,
+        "unit": "%",
+        "unitPosition": "after"
+      },
+      "dataSources": {
+        "primary": "ds_recall"
+      },
+      "title": "Recall"
+    },
+    "viz_f1": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#FB7185",
+        "majorFontSize": 34,
+        "numberPrecision": 4,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "Precision-recall balance",
+        "underLabelFontSize": 12,
+        "unit": "%",
+        "unitPosition": "after"
+      },
+      "dataSources": {
+        "primary": "ds_f1"
+      },
+      "title": "F1-score"
+    },
+    "viz_fpr": {
+      "type": "splunk.singlevalue",
+      "options": {
+        "backgroundColor": "#142235",
+        "majorColor": "#FBBF24",
+        "majorFontSize": 34,
+        "numberPrecision": 4,
+        "shouldUseThousandSeparators": true,
+        "shouldAbbreviateMajorValue": false,
+        "sparklineDisplay": "off",
+        "trendDisplay": "off",
+        "underLabel": "Flagged / actual BENIGN",
+        "underLabelFontSize": 12,
+        "unit": "%",
+        "unitPosition": "after"
+      },
+      "dataSources": {
+        "primary": "ds_fpr"
+      },
+      "title": "False Positive Rate"
+    },
+    "viz_confusion": {
+      "type": "splunk.table",
+      "options": {
+        "backgroundColor": "#142235",
+        "count": 5
+      },
+      "dataSources": {
+        "primary": "ds_confusion"
+      },
+      "title": "Confusion Matrix - Counts",
+      "description": "TN / FP / FN / TP / unclassified"
+    },
+    "viz_method": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "### Baseline methodology\nThresholds: **666666.66669999994 packets/s** OR **12000000 bytes/s** (strict >).\nCalibrated on BENIGN training flows only. SOC sample may overlap training data; no independent generalization claim.",
+        "fontColor": "#A8BED3",
+        "fontSize": "default",
+        "backgroundColor": "#142235"
+      }
+    },
+    "viz_section3": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "**03  /  EVENT INVESTIGATION**",
+        "fontColor": "#A8BED3",
+        "fontSize": "default",
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_traffic": {
+      "type": "splunk.table",
+      "options": {
+        "backgroundColor": "#142235",
+        "count": 5
+      },
+      "dataSources": {
+        "primary": "ds_traffic"
+      },
+      "title": "Traffic Characteristics by Class",
+      "description": "Packets/s and bytes/s - descriptive statistics"
+    },
+    "viz_events": {
+      "type": "splunk.table",
+      "options": {
+        "backgroundColor": "#142235",
+        "count": 10
+      },
+      "dataSources": {
+        "primary": "ds_events"
+      },
+      "title": "Suspicious Network Flows",
+      "description": "Flagged flows; TP/FP based on dataset ground truth. Ingestion time is not attack time."
+    },
+    "viz_footer": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "RESILIX AI  |  CICIDS2017  |  Historical batch import - no live bank telemetry  |  All time",
+        "fontColor": "#A8BED3",
+        "fontSize": "small",
+        "backgroundColor": "transparent"
+      }
+    }
+  },
+  "dataSources": {
+    "ds_summary": {
+      "type": "ds.search",
+      "name": "SPL baseline - aggregated sample statistics",
+      "options": {
+        "query": "index=resilix_ai sourcetype=\"cicids2017:flow\" source=\"splunk_events.csv\"\n| eval packets=tonumber(flow_packets_per_sec), bytes=tonumber(flow_bytes_per_sec)\n| eval predicted_label=case(isnull(packets) OR isnull(bytes), \"INVALID\", packets > 666666.66669999994 OR bytes > 12000000, \"ATTACK\", true(), \"BENIGN\")\n| stats count AS total_events count(eval(label=\"BENIGN\")) AS benign count(eval(label=\"DDoS\")) AS ddos count(eval(predicted_label=\"ATTACK\")) AS suspicious count(eval(label=\"BENIGN\" AND predicted_label=\"BENIGN\")) AS TN count(eval(label=\"BENIGN\" AND predicted_label=\"ATTACK\")) AS FP count(eval(label=\"DDoS\" AND predicted_label=\"BENIGN\")) AS FN count(eval(label=\"DDoS\" AND predicted_label=\"ATTACK\")) AS TP\n| eval unclassified=total_events-(TN+FP+FN+TP)\n| eval accuracy_pct=if(total_events>0,round(100*(TP+TN)/total_events,4),null()), precision_pct=if(TP+FP>0,round(100*TP/(TP+FP),4),0), recall_pct=if(TP+FN>0,round(100*TP/(TP+FN),4),0), f1_pct=if(2*TP+FP+FN>0,round(100*2*TP/(2*TP+FP+FN),4),0), fpr_pct=if(FP+TN>0,round(100*FP/(FP+TN),4),0)"
+      }
+    },
+    "ds_labels": {
+      "type": "ds.search",
+      "name": "Ground truth distribution",
+      "options": {
+        "query": "index=resilix_ai sourcetype=\"cicids2017:flow\" source=\"splunk_events.csv\"\n| stats count AS flows BY label\n| sort label\n| table label flows"
+      }
+    },
+    "ds_ports": {
+      "type": "ds.search",
+      "name": "Top destination ports",
+      "options": {
+        "query": "index=resilix_ai sourcetype=\"cicids2017:flow\" source=\"splunk_events.csv\"\n| stats count(eval(label=\"BENIGN\")) AS BENIGN count(eval(label=\"DDoS\")) AS DDoS BY destination_port\n| eval total=BENIGN+DDoS\n| sort - total\n| head 10\n| eval port=\"Port \".destination_port\n| table port BENIGN DDoS"
+      }
+    },
+    "ds_traffic": {
+      "type": "ds.search",
+      "name": "Traffic characteristics by class",
+      "options": {
+        "query": "index=resilix_ai sourcetype=\"cicids2017:flow\" source=\"splunk_events.csv\"\n| stats count AS flows avg(flow_packets_per_sec) AS avg_packets max(flow_packets_per_sec) AS max_packets avg(flow_bytes_per_sec) AS avg_bytes max(flow_bytes_per_sec) AS max_bytes BY label\n| eval avg_packets=round(avg_packets,2), avg_bytes=round(avg_bytes,2), max_packets=round(max_packets,2), max_bytes=round(max_bytes,2)\n| table label flows avg_packets max_packets avg_bytes max_bytes"
+      }
+    },
+    "ds_suspicious": {
+      "type": "ds.chain",
+      "name": "Suspicious Flows",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table suspicious"
+      }
+    },
+    "ds_confusion": {
+      "type": "ds.chain",
+      "name": "Confusion counts",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table TN FP FN TP unclassified"
+      }
+    },
+    "ds_total": {
+      "type": "ds.chain",
+      "name": "Total Network Flows",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table total_events"
+      }
+    },
+    "ds_benign": {
+      "type": "ds.chain",
+      "name": "Benign Traffic",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table benign"
+      }
+    },
+    "ds_ddos": {
+      "type": "ds.chain",
+      "name": "DDoS Traffic",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table ddos"
+      }
+    },
+    "ds_accuracy": {
+      "type": "ds.chain",
+      "name": "Accuracy",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table accuracy_pct"
+      }
+    },
+    "ds_precision": {
+      "type": "ds.chain",
+      "name": "Precision",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table precision_pct"
+      }
+    },
+    "ds_recall": {
+      "type": "ds.chain",
+      "name": "Recall",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table recall_pct"
+      }
+    },
+    "ds_f1": {
+      "type": "ds.chain",
+      "name": "F1-score",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table f1_pct"
+      }
+    },
+    "ds_fpr": {
+      "type": "ds.chain",
+      "name": "False Positive Rate",
+      "options": {
+        "extend": "ds_summary",
+        "query": "| table fpr_pct"
+      }
+    },
+    "ds_events": {
+      "type": "ds.search",
+      "name": "Suspicious network flow details",
+      "options": {
+        "query": "index=resilix_ai sourcetype=\"cicids2017:flow\" source=\"splunk_events.csv\"\n| eval packets=tonumber(flow_packets_per_sec), bytes=tonumber(flow_bytes_per_sec)\n| eval predicted_label=case(isnull(packets) OR isnull(bytes), \"INVALID\", packets > 666666.66669999994 OR bytes > 12000000, \"ATTACK\", true(), \"BENIGN\")\n| where predicted_label=\"ATTACK\"\n| eval ingestion_time=strftime(_time,\"%Y-%m-%d %H:%M:%S\"), outcome=case(label=\"DDoS\",\"TP\", label=\"BENIGN\",\"FP\", true(),\"UNKNOWN\")\n| sort 0 - packets\n| table ingestion_time source_row destination_port flow_packets_per_sec flow_bytes_per_sec label predicted_label outcome"
+      }
+    }
+  },
+  "layout": {
+    "globalInputs": [],
+    "options": {
+      "showTitleAndDescription": false
+    },
+    "tabs": {
+      "items": [
+        {
+          "layoutId": "layout_soc",
+          "label": "SOC Overview"
+        }
+      ],
+      "options": {
+        "showTabBar": false
+      }
+    },
+    "layoutDefinitions": {
+      "layout_soc": {
+        "type": "absolute",
+        "options": {
+          "width": 1440,
+          "height": 1630,
+          "display": "auto-scale",
+          "backgroundColor": "#080F1C"
+        },
+        "structure": [
+          {
+            "item": "viz_brand",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 12,
+              "w": 1000,
+              "h": 78
+            }
+          },
+          {
+            "item": "viz_lab",
+            "type": "block",
+            "position": {
+              "x": 1040,
+              "y": 18,
+              "w": 380,
+              "h": 68
+            }
+          },
+          {
+            "item": "viz_section1",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 97,
+              "w": 1400,
+              "h": 28
+            }
+          },
+          {
+            "item": "viz_total",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 130,
+              "w": 338,
+              "h": 134
+            }
+          },
+          {
+            "item": "viz_benign",
+            "type": "block",
+            "position": {
+              "x": 374,
+              "y": 130,
+              "w": 338,
+              "h": 134
+            }
+          },
+          {
+            "item": "viz_ddos",
+            "type": "block",
+            "position": {
+              "x": 728,
+              "y": 130,
+              "w": 338,
+              "h": 134
+            }
+          },
+          {
+            "item": "viz_suspicious",
+            "type": "block",
+            "position": {
+              "x": 1082,
+              "y": 130,
+              "w": 338,
+              "h": 134
+            }
+          },
+          {
+            "item": "viz_labels",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 280,
+              "w": 450,
+              "h": 310
+            }
+          },
+          {
+            "item": "viz_ports",
+            "type": "block",
+            "position": {
+              "x": 486,
+              "y": 280,
+              "w": 934,
+              "h": 310
+            }
+          },
+          {
+            "item": "viz_section2",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 604,
+              "w": 1400,
+              "h": 30
+            }
+          },
+          {
+            "item": "viz_accuracy",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 640,
+              "w": 268,
+              "h": 125
+            }
+          },
+          {
+            "item": "viz_precision",
+            "type": "block",
+            "position": {
+              "x": 303,
+              "y": 640,
+              "w": 268,
+              "h": 125
+            }
+          },
+          {
+            "item": "viz_recall",
+            "type": "block",
+            "position": {
+              "x": 586,
+              "y": 640,
+              "w": 268,
+              "h": 125
+            }
+          },
+          {
+            "item": "viz_f1",
+            "type": "block",
+            "position": {
+              "x": 869,
+              "y": 640,
+              "w": 268,
+              "h": 125
+            }
+          },
+          {
+            "item": "viz_fpr",
+            "type": "block",
+            "position": {
+              "x": 1152,
+              "y": 640,
+              "w": 268,
+              "h": 125
+            }
+          },
+          {
+            "item": "viz_confusion",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 781,
+              "w": 590,
+              "h": 135
+            }
+          },
+          {
+            "item": "viz_method",
+            "type": "block",
+            "position": {
+              "x": 626,
+              "y": 781,
+              "w": 794,
+              "h": 135
+            }
+          },
+          {
+            "item": "viz_section3",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 930,
+              "w": 1400,
+              "h": 30
+            }
+          },
+          {
+            "item": "viz_traffic",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 965,
+              "w": 1400,
+              "h": 180
+            }
+          },
+          {
+            "item": "viz_events",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 1161,
+              "w": 1400,
+              "h": 410
+            }
+          },
+          {
+            "item": "viz_footer",
+            "type": "block",
+            "position": {
+              "x": 20,
+              "y": 1585,
+              "w": 1400,
+              "h": 24
+            }
+          }
+        ]
+      }
+    }
+  }
+}
