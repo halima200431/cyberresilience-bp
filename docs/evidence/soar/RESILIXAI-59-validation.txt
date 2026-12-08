@@ -1,0 +1,170 @@
+============================================================
+RESILIX AI - RESILIXAI-59
+Execution Result Retention and Consultation
+============================================================
+
+Responsible: Ikram Laabouki
+Sprint: Sprint 1
+Branch: feature/n8n-pca-pra
+Validation date: 2026-12-08
+Environment: Local academic simulation
+n8n Community: 2.49.9
+
+============================================================
+1. OBJECTIVE
+============================================================
+
+Make incident processing results available for consultation
+through the native n8n execution history.
+
+No additional business database is introduced.
+The future central backend remains responsible for business
+data persistence.
+
+============================================================
+2. INTEGRATION BASELINE
+============================================================
+
+Main branch integrated: 214785a
+Merge commit: b05e3a9
+Merge conflicts: none
+
+Dependency check:
+No broken requirements found.
+
+Regression tests after merge:
+222 passed
+1 skipped
+27 subtests passed
+Execution time: 45.16 seconds
+Exit code: 0
+
+Integration contract tests:
+55 passed
+1 skipped
+Execution time: 1.95 seconds
+
+Skip reason:
+OPA CLI not installed or not on PATH.
+
+============================================================
+3. EXECUTION RETENTION SETTINGS
+============================================================
+
+saveDataErrorExecution: all
+saveDataSuccessExecution: all
+saveManualExecutions: true
+saveExecutionProgress: false
+
+Configuration verified in n8n and exported JSON.
+
+============================================================
+4. FUNCTIONAL VALIDATION
+============================================================
+
+T59-01 - Accepted result consultation
+
+Event ID: EVT-59-001
+Status: accepted
+Severity: critical
+Priority: P1
+Approval status: pending
+Automatic activation: false
+Result: PASS - visual JSON verification
+
+T59-02 - Rejected result consultation
+
+Status: rejected
+Error code: INVALID_INCIDENT
+Validation error: SIMULATION_REQUIRED
+Automatic activation: false
+Result: PASS - visual JSON verification
+
+T59-03 - Execution history after browser refresh
+
+Previous executions remained visible.
+Result: PASS - visual history verification
+
+T59-04 - Execution history after Docker recreation
+
+Health check after initialization: ok
+Previous execution retention: confirmed by local operator.
+Result: PASS - operator confirmation
+
+The HTTP status codes of T59-01 and T59-02 were not
+independently recorded in the terminal evidence.
+
+============================================================
+5. WORKFLOW EXPORT VALIDATION
+============================================================
+
+File: soar/workflows/incident-intake.json
+JSON syntax validation exit code: 0
+Workflow name: RESILIX AI - Incident Intake
+Node count: 7
+Active: false
+
+Semantic comparison with previous workflow:
+
+name: unchanged
+nodes: unchanged
+pinData: unchanged
+connections: unchanged
+active: unchanged
+settings: modified
+nodeGroups: unchanged
+tags: unchanged
+
+Root metadata removed:
+meta
+versionId
+id
+
+Result: PASS
+
+============================================================
+6. SCREENSHOT EVIDENCE
+============================================================
+
+Essential evidence:
+
+16_execution_retention_settings.png
+17_accepted_execution_history.png
+18_rejected_execution_history.png
+20_execution_history_persistence.png
+
+Complementary evidence:
+
+19_execution_history_after_refresh.png
+
+============================================================
+7. LIMITATIONS
+============================================================
+
+Execution history is subject to n8n retention policies.
+It is not an immutable business audit log.
+
+Central backend persistence is not implemented.
+Persistent event deduplication is not implemented.
+Webhook authentication remains to be integrated.
+Common integration contract alignment remains pending.
+Effective human approval remains to be implemented.
+
+No real PCA/PRA action was executed.
+
+============================================================
+8. VALIDATION SUMMARY
+============================================================
+
+Functional verification scenarios: 4/4
+Workflow configuration: verified
+JSON export: verified
+Existing workflow logic: preserved
+
+Final regression tests: PASS.
+222 passed, 1 skipped, 27 subtests passed.
+Execution time: 16.19 seconds.
+Exit code: 0.
+Skipped test: OPA CLI not installed or not on PATH.
+
+============================================================

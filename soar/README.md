@@ -593,3 +593,132 @@ Aucune action PCA/PRA reelle n'est executee.
 - RESILIXAI-59 : Enregistrer ou afficher le resultat du workflow.
 - RESILIXAI-60 : Mettre en place un point de validation humaine.
 - Integration progressive avec GRC, BIA, OPA et le backend.
+
+
+## 20. Conservation et restitution des resultats — RESILIXAI-59
+
+### 20.1. Objectif
+
+Rendre les resultats du traitement des incidents consultables
+apres leur execution dans n8n.
+
+La solution utilise l'historique natif des executions, sans
+introduire une seconde base de donnees metier.
+
+### 20.2. Choix architectural
+
+Le contrat d'integration commun prevoit que le backend central
+soit seul responsable des ecritures metier dans SQLite.
+
+Le backend FastAPI n'etant pas encore disponible a cette etape,
+la conservation technique repose sur les executions n8n et
+son volume Docker persistant.
+
+Cette solution ne remplace pas la future journalisation metier.
+
+### 20.3. Configuration
+
+| Parametre JSON | Valeur |
+|---|---|
+| saveDataErrorExecution | all |
+| saveDataSuccessExecution | all |
+| saveManualExecutions | true |
+| saveExecutionProgress | false |
+
+Les executions manuelles sont conservees afin de permettre
+la consultation des tests locaux du workflow non publie.
+
+Les sept noeuds, les codes JavaScript et les connexions de
+RESILIXAI-58 restent inchanges.
+
+### 20.4. Consultation des resultats
+
+Dans n8n, ouvrir le workflow puis l'onglet Executions.
+
+Pour un incident accepte, consulter la sortie JSON du noeud
+Classify Incident.
+
+Pour un incident rejete, consulter la sortie JSON du noeud
+Prepare Rejection.
+
+Les informations consultables comprennent :
+
+- Identifiants de correlation pour les incidents acceptes.
+- Severite, priorite et classification.
+- Statut du traitement.
+- Horodatages UTC.
+- Motifs de rejet.
+- Indicateurs de simulation et de validation humaine.
+- Absence d'activation automatique.
+
+Une execution Succeeded dans n8n ne signifie pas
+necessairement que l'incident a ete accepte.
+
+Un rejet controle constitue une execution technique reussie.
+
+### 20.5. Tests de validation
+
+| Test | Scenario | Resultat |
+|---|---|---|
+| T59-01 | Consultation du resultat accepte | Reussi |
+| T59-02 | Consultation du resultat rejete | Reussi |
+| T59-03 | Historique apres actualisation | Reussi |
+| T59-04 | Conservation apres recreation Docker | Confirmee par verification locale |
+
+Les anciennes executions restent consultables sans relancer
+le workflow.
+
+Le volume resilix-soar_n8n_data assure la persistance
+des donnees internes de n8n.
+
+### 20.6. Exportation du workflow
+
+Fichier : soar/workflows/incident-intake.json
+
+La syntaxe JSON a ete validee.
+
+Les metadonnees locales meta, versionId et id ont ete supprimees.
+
+La comparaison avec la version precedente a confirme que
+seule la propriete settings a change.
+
+### 20.7. Preuves essentielles
+
+Dossier : docs/evidence/soar/
+
+| Fichier | Description |
+|---|---|
+| 16_execution_retention_settings.png | Configuration de conservation |
+| 17_accepted_execution_history.png | Resultat accepte |
+| 18_rejected_execution_history.png | Resultat rejete |
+| 20_execution_history_persistence.png | Persistance Docker |
+| RESILIXAI-59-validation.txt | Synthese des validations |
+
+La capture 19_execution_history_after_refresh.png constitue
+une preuve complementaire.
+
+### 20.8. Limites
+
+L'historique n8n est soumis aux politiques de retention
+et de suppression des executions.
+
+Il ne constitue pas un journal d'audit metier permanent
+ou immuable.
+
+Les adaptations suivantes restent necessaires pour
+l'integration commune :
+
+- Authentification du webhook.
+- Harmonisation du chemin du webhook.
+- Harmonisation du format de l'accuse de reception.
+- Deduplication persistante.
+- Integration des decisions OPA.
+- Persistance metier via le backend central.
+- Approbation humaine effective et tracable.
+
+Aucune action PCA/PRA reelle n'est executee.
+
+## 21. Prochaine etape
+
+RESILIXAI-60 : Prevoir un point de validation humaine
+avant toute action de continuite ou de reprise.
