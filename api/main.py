@@ -1,0 +1,154 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+import csv
+import logging
+import os
+import secrets
+import sqlite3
+from uuid import uuid4
+from fastapi import FastAPI, Depends, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from jsonschema import ValidationError as SchemaError
+from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
+from .prediction import Predictor
+from .database import Database, Conflict
+
+logger = logging.getLogger(__name__)
+bearer = HTTPBearer(auto_error=False)
+
+
+class ApiError(Exception):
+    def __init__(self, status, code, message):
+        self.status, self.code, self.message = status, code, message
+
+
+def error(status, code, message, details=None):
+    body = {'error': {'code': code, 'message': message, 'details': details or []}}
+    return JSONResponse(status_code=status, content=body, headers={'WWW-Authenticate': 'Bearer'} if status == 401 else None)
+
+
+def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
+    @asynccontextmanager
+    async def lifespan(app):
+        if os.getenv('SIMULATION_MODE', 'true').lower() != 'true':
+            raise RuntimeError('Only simulation mode is supported')
+        app.state.token = token if token is not None else os.getenv('API_TOKEN', '')
+        if not app.state.token.strip():
+            raise RuntimeError('Set API_TOKEN before starting the backend')
+        app.state.predictor = Predictor(Path(model_path or ROOT / 'models' / 'random_forest.joblib'))
+        app.state.database = Database(db_path or os.getenv('API_DB_PATH') or ROOT / 'data' / 'resilix.sqlite3')
+        with Path(catalog_path or ROOT / 'grc' / 'services.csv').open(encoding='utf-8-sig', newline='') as handle:
+            reader = csv.DictReader(handle)
+            if 'service_id' not in (reader.fieldnames or []):
+                raise RuntimeError('Service catalog has no service_id column')
+            app.state.services = {row['service_id'].strip() for row in reader if row['service_id']}
+        if not app.state.services:
+            raise RuntimeError('Service catalog is empty')
+        app.state.database.initialize()
+        app.state.validators = {name: validator(name) for name in ('alert', 'detection-request', 'detection', 'error')}
+        yield
+
+    app = FastAPI(title='RESILIX AI — Detection API', version='1.0.0', lifespan=lifespan)
+
+    def authorized(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+        if credentials is None or not secrets.compare_digest(credentials.credentials.encode(), request.app.state.token.encode()):
+            raise ApiError(401, 'UNAUTHENTICATED', 'Missing or invalid service token')
+
+    def verify_service(request, service_id):
+        if service_id not in request.app.state.services:
+            raise ApiError(404, 'NOT_FOUND', 'Service not found in demo catalog')
+
+    @app.exception_handler(ApiError)
+    async def api_error(request, exc):
+        return error(exc.status, exc.code, exc.message)
+
+    @app.exception_handler(Conflict)
+    async def conflict_error(request, exc):
+        return error(409, 'CONFLICT', str(exc))
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        if any(item['type'] == 'json_invalid' for item in exc.errors()):
+            return error(400, 'BAD_REQUEST', 'Malformed JSON')
+        # Avoid reflecting user data or raw Pydantic input/context.
+        details = [{'field': str(item['loc'][0]) if item['loc'] else 'body', 'reason': item['type']} for item in exc.errors()]
+        return error(422, 'VALIDATION_ERROR', 'Invalid request', details)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, exc):
+        codes = {400: 'BAD_REQUEST', 401: 'UNAUTHENTICATED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 405: 'BAD_REQUEST', 422: 'VALIDATION_ERROR', 503: 'SERVICE_UNAVAILABLE'}
+        return error(exc.status_code, codes.get(exc.status_code, 'INTERNAL_ERROR'), 'Request could not be processed')
+
+    @app.exception_handler(sqlite3.OperationalError)
+    async def database_error(request, exc):
+        logger.error('SQLite unavailable', exc_info=exc)
+        return error(503, 'SERVICE_UNAVAILABLE', 'Storage unavailable')
+
+    @app.exception_handler(Exception)
+    async def internal_error(request, exc):
+        logger.error('Backend failure', exc_info=exc)
+        return error(500, 'INTERNAL_ERROR', 'Internal backend error')
+
+    error_content = {'application/json': {'schema': validator('error').schema}}
+    def documented_errors(*codes):
+        return {code: {'description': 'Common API error', 'content': error_content} for code in codes}
+
+    @app.get('/health', response_model=Health, responses=documented_errors(503))
+    def health(request: Request):
+        with request.app.state.database.connection() as conn:
+            conn.execute('SELECT 1 FROM detections LIMIT 1')
+        return {'status': 'ok'}
+
+    @app.post('/api/v1/detections', status_code=201, response_model=DetectionResult, dependencies=[Depends(authorized)], responses={200: {'model': DetectionResult, 'description': 'Identical replay'}, **documented_errors(400,401,404,409,422,500,503)})
+    def detect(payload: DetectionRequest, request: Request, response: Response):
+        data = payload.model_dump(mode='json')
+        try:
+            request.app.state.validators['detection-request'].validate(data)
+        except SchemaError:
+            raise ApiError(422, 'VALIDATION_ERROR', 'Invalid detection contract') from None
+        verify_service(request, payload.service_id)
+        def make_result():
+            label, score = request.app.state.predictor.predict(payload.features)
+            common = {'schema_version': '1.0', 'event_id': payload.event_id, 'detector': 'random_forest', 'model_version': request.app.state.predictor.version, 'predicted_label': label, 'attack_score': score, 'service_id': payload.service_id, 'timestamp': payload.timestamp, 'simulation': True}
+            alert = None
+            if label == 'ATTACK':
+                alert = {**common, 'alert_id': 'ALT-' + uuid4().hex, 'severity': payload.severity, 'attack_type': payload.attack_type, 'attack_type_source': payload.attack_type_source}
+                request.app.state.validators['alert'].validate(alert)
+            result = {**common, 'detection_id': 'DET-' + uuid4().hex, 'alert': alert}
+            request.app.state.validators['detection'].validate(result)
+            return result
+        result, created = request.app.state.database.record_detection(data, make_result)
+        response.status_code = 201 if created else 200
+        # Return the exact persisted payload; do not inject optional null fields.
+        return JSONResponse(status_code=response.status_code, content=result)
+
+    @app.post('/api/v1/alerts', status_code=201, response_model=Alert, response_model_exclude_none=True, dependencies=[Depends(authorized)], responses={200: {'model': Alert, 'description': 'Identical replay'}, **documented_errors(400,401,404,409,422,500,503)})
+    def create_alert(payload: Alert, request: Request, response: Response):
+        data = payload.model_dump(mode='json', exclude_none=True)
+        try:
+            request.app.state.validators['alert'].validate(data)
+        except SchemaError:
+            raise ApiError(422, 'VALIDATION_ERROR', 'Invalid alert contract') from None
+        verify_service(request, payload.service_id)
+        result, created = request.app.state.database.record_alert(data)
+        response.status_code = 201 if created else 200
+        return result
+
+    @app.get('/api/v1/alerts', response_model=list[Alert], response_model_exclude_none=True, dependencies=[Depends(authorized)], responses=documented_errors(401,500,503))
+    def list_alerts(request: Request):
+        return request.app.state.database.list_alerts()
+
+    @app.get('/api/v1/alerts/{alert_id}', response_model=Alert, response_model_exclude_none=True, dependencies=[Depends(authorized)], responses=documented_errors(401,404,500,503))
+    def get_alert(alert_id: str, request: Request):
+        result = request.app.state.database.get_alert(alert_id)
+        if result is None:
+            raise ApiError(404, 'NOT_FOUND', 'Alert not found')
+        return result
+
+    return app
+
+
+app = create_app()

@@ -187,3 +187,8 @@ Extraire les fichiers dans data/raw/.
 Source officielle :
 https://www.unb.ca/cic/datasets/ids-2017.html
 
+
+
+## Backend FastAPI — Random Forest E0
+
+See [backend setup and endpoints](docs/backend-api.md). The local model and SQLite database remain excluded from Git.

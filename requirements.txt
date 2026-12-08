@@ -1,4 +1,4 @@
-﻿streamlit
+streamlit
 pandas
 numpy
 scikit-learn
@@ -9,3 +9,7 @@ mlflow==3.18.0
 jsonschema[format]==4.26.0
 shap==0.54.1
 matplotlib==3.11.2
+fastapi==0.165.1
+pydantic==2.14.4
+uvicorn==0.55.0
+httpx==0.28.1

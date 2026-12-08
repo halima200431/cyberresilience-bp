@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RESILIX AI - detection result v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "detector",
+    "model_version",
+    "predicted_label",
+    "attack_score",
+    "service_id",
+    "timestamp",
+    "simulation",
+    "detection_id",
+    "alert"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "detector": {
+      "const": "random_forest"
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "predicted_label": {
+      "enum": [
+        "BENIGN",
+        "ATTACK"
+      ]
+    },
+    "attack_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "service_id": {
+      "type": "string",
+      "enum": [
+        "SVC-PORTAL-DEMO",
+        "SVC-TRANSFER-DEMO",
+        "SVC-REPORTING-DEMO"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "simulation": {
+      "type": "boolean",
+      "const": true
+    },
+    "detection_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "alert": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/Alert"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Alert": {
+      "title": "RESILIX AI - Qualified SOC alert v1.0",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "event_id",
+        "alert_id",
+        "detector",
+        "model_version",
+        "predicted_label",
+        "attack_score",
+        "severity",
+        "service_id",
+        "attack_type",
+        "attack_type_source",
+        "timestamp",
+        "simulation"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "1.0"
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "alert_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "detector": {
+          "type": "string",
+          "enum": [
+            "random_forest",
+            "lstm",
+            "baseline"
+          ]
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "predicted_label": {
+          "type": "string",
+          "const": "ATTACK"
+        },
+        "attack_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "service_id": {
+          "type": "string",
+          "enum": [
+            "SVC-PORTAL-DEMO",
+            "SVC-TRANSFER-DEMO",
+            "SVC-REPORTING-DEMO"
+          ]
+        },
+        "attack_type": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "attack_type_source": {
+          "type": "string",
+          "enum": [
+            "simulation_context",
+            "soc_qualification",
+            "unknown"
+          ]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "simulation": {
+          "type": "boolean",
+          "const": true
+        },
+        "explanation_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "attack_type_source": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "attack_type_source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attack_type": {
+                "const": "UNKNOWN"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "attack_type": {
+                "not": {
+                  "const": "UNKNOWN"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "predicted_label": {
+            "const": "ATTACK"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "alert": {
+            "$ref": "#/$defs/Alert"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "alert": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}
