@@ -29,12 +29,20 @@ simulé.
 
 ## 4. Interface entrante proposée
 
-- Producteur : backend FastAPI.
+- Producteur cible : backend FastAPI.
 - Consommateur : workflow n8n.
 - Méthode HTTP : POST.
-- Endpoint : /webhook/resilix-incident
+- Chemin du webhook : resilix/incident.
+- Endpoint de test : /webhook-test/resilix/incident.
+- Endpoint prévu après publication : /webhook/resilix/incident.
 - Content-Type : application/json.
-- Authentification : à définir avec l'équipe.
+- Authentification : aucune pour les tests locaux uniquement ; mécanisme à définir avec l'équipe avant l'intégration.
+
+Le webhook local a été configuré et testé dans le cadre de RESILIXAI-56.
+
+Le workflow reste volontairement non publié. L'intégration effective avec le backend FastAPI reste à réaliser.
+
+Le chemin définitif et le mécanisme d'authentification devront être validés collectivement.
 
 ## 5. Champs du contrat
 
@@ -178,3 +186,56 @@ implémentés dans cette contribution.
 
 Les formats de réponse et de décision humaine
 restent des propositions à valider collectivement.
+
+## 15. Validation du scénario DDoS — RESILIXAI-57
+
+Le fichier `examples/incident-ddos.json` constitue l'événement de référence pour les tests du workflow SOAR.
+
+### Contexte du scénario
+
+- Événement : EVT-001.
+- Incident : INC-001.
+- Alerte SOC : ALT-001.
+- Type d'attaque : DDoS.
+- Service : SVC-PORTAL-DEMO.
+- Risque GRC : RISK-001.
+- Actif : AST-001.
+- Sévérité de l'incident : critical.
+- Score de risque GRC : 16/25.
+- Criticité métier BIA : 4/5.
+- RTO hypothétique : 240 minutes.
+- RPO hypothétique : 60 minutes.
+
+### Résultats de validation
+
+Les vérifications réalisées le 7 décembre 2026 confirment :
+
+- La conformité de l'événement au contrat JSON version 1.0.
+- La présence des douze champs obligatoires.
+- La cohérence avec les référentiels BIA et GRC.
+- La réception des douze champs dans le webhook n8n.
+- Le retour d'une réponse HTTP 200 au format JSON.
+- La réussite des 30 tests du contrat SOAR.
+- La réussite des 35 tests d'intégration BIA/GRC.
+
+Total : 65 tests réussis, aucun échec.
+
+### Références
+
+- `docs/contracts/examples/incident-ddos.json`
+- `docs/contracts/incident.schema.json`
+- `tests/test_soar_contracts.py`
+- `tests/test_bia_risk_link.py`
+- `grc/bia.csv`
+- `grc/risk_register.csv`
+- `soar/workflows/incident-intake.json`
+- `docs/evidence/soar/05_webhook_received_payload.png`
+- `docs/evidence/soar/RESILIXAI-56-validation.txt`
+
+### Limites
+
+L'événement est entièrement fictif. Son horodatage et ses identifiants sont des valeurs de test reproductibles.
+
+La validation du contrat est actuellement réalisée par les tests Python. La validation automatique dans n8n, la déduplication persistante, la classification et l'approbation humaine effective restent à implémenter.
+
+Aucune attaque DDoS réelle ni activation réelle du PCA/PRA n'est exécutée.

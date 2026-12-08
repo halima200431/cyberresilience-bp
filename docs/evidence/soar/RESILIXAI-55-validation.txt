@@ -1,0 +1,88 @@
+RESILIX AI - RESILIXAI-55
+Validation de l'installation n8n Community
+Date : 2026-12-07 18:23:14 +00:00
+
+=== 1. DOCKER VERSION ===
+Docker version 29.9.3, build 5457199
+
+=== 2. DOCKER COMPOSE VERSION ===
+Docker Compose version v5.7.0
+
+=== 3. CONFIGURATION ===
+name: resilix-soar
+services:
+  n8n:
+    restart: unless-stopped
+    environment:
+      GENERIC_TIMEZONE: Africa/Casablanca
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_HOST: localhost
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_WEBHOOK_URL: http://localhost:5678/
+      TZ: Africa/Casablanca
+    image: n8nio/n8n:2.49.9
+    networks:
+      default: null
+    volumes:
+      - type: volume
+        source: n8n_data
+        target: /home/node/.n8n
+        volume: {}
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 5678
+        published: "5678"
+        protocol: tcp
+networks:
+  default:
+    name: resilix-soar_default
+volumes:
+  n8n_data:
+    name: resilix-soar_n8n_data
+
+=== 4. CONTAINER STATUS ===
+NAME                 IMAGE              COMMAND                  SERVICE   CREATED         STATUS         PORTS
+resilix-soar-n8n-1   n8nio/n8n:2.49.9   "tini -- /docker-ent..."   n8n       4 minutes ago   Up 4 minutes   127.0.0.1:5678->5678/tcp
+
+=== 5. N8N VERSION ===
+2.49.9
+
+=== 6. HEALTH CHECK ===
+{
+    "status":  "ok"
+}
+
+=== 7. PERSISTENT VOLUME ===
+DRIVER    VOLUME NAME
+local     resilix-soar_n8n_data
+
+=== 8. STARTUP LOGS ===
+n8n-1  | Initializing n8n process
+n8n-1  | n8n ready on ::, port 5678
+n8n-1  | n8n Task Broker ready on 127.0.0.1, port 5679
+n8n-1  | Failed to start Python task runner in internal mode. because Python 3 is missing from this system. Launching a Python runner in internal mode is intended only for debugging and is not recommended for production. Users are encouraged to deploy in external mode. See: https://docs.n8n.io/hosting/configuration/task-runners/#setting-up-external-mode
+n8n-1  |
+n8n-1  | There are deprecations related to your n8n setup. Please take the recommended actions to update your configuration:
+n8n-1  |  - N8N_UNVERIFIED_PACKAGES_ENABLED -> The default for this variable will change to `false` in a future version. Set it to `true` explicitly to keep installing unverified community packages.
+n8n-1  |  - N8N_RUNNERS_MODE -> Internal task runner mode is deprecated and will be removed in a future version. For isolation and scaling, run the task runner launcher as a separate process, set this variable to `external` and share `N8N_RUNNERS_AUTH_TOKEN` with the launcher. See https://docs.n8n.io/deploy/host-n8n/configure-n8n/set-up-task-runners
+n8n-1  |  - N8N_RUNNERS_TASK_TIMEOUT -> The default for this variable will be reduced from 300 (5 minutes) to 60 (1 minute) in a future version. Set it explicitly to keep your current task timeout.
+n8n-1  |  - N8N_COMPRESSION_NODE_MAX_DECOMPRESSED_SIZE_BYTES -> The default for this variable will be reduced from 2 GiB to 256 MiB in a future version. Set it explicitly to keep your current limit.
+n8n-1  |  - N8N_COMPRESSION_NODE_MAX_ZIP_ENTRIES -> The default for this variable will be reduced from 5000 to 1000 in a future version. Set it explicitly to keep your current limit.
+n8n-1  |
+n8n-1  | [license SDK] Skipping renewal on init: license cert is not initialized
+n8n-1  | Registered runner "JS Task Runner" (0SDgxhafRAVhhOPSnOlfo)
+n8n-1  | Instance registered
+n8n-1  | Cluster aligned on version 2.49.9
+n8n-1  | Discovered 4 cluster checks
+n8n-1  | Sandbox: enabled=false provider=n8n-sandbox (from env)
+n8n-1  | Version: 2.49.9
+n8n-1  | Building workflow dependency index...
+n8n-1  | Scheduler started
+n8n-1  |
+n8n-1  | Editor is now accessible via:
+n8n-1  | http://localhost:5678
+n8n-1  | Finished building workflow dependency index. Processed 0 draft workflows, 0 published workflows, 0 unpublished workflows.
