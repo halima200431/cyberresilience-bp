@@ -1,0 +1,216 @@
+﻿RESILIX AI - Sprint 2
+RESILIXAI-121 - Standardized workflow acknowledgement
+Validation date: 2026-12-09
+Branch: feature/soar-escalation-pca-pra
+
+==================================================
+1. OBJECTIVE
+==================================================
+
+Standardize n8n HTTP responses according to the shared
+OpenAPI integration contract.
+
+Separate incident acknowledgement from human approval
+while preserving internal SOC, GRC, BIA and OPA context.
+
+==================================================
+2. IMPLEMENTATION
+==================================================
+
+Modified workflow:
+soar/workflows/incident-intake.json
+
+Modified nodes:
+- Respond Accepted
+- Respond No Escalation
+- Prepare Rejection
+- Respond Rejected
+
+Successful acknowledgement:
+HTTP 200
+Content-Type: application/json
+
+Required fields:
+- event_id
+- incident_id
+- status: accepted
+- simulation: true
+
+No additional properties are returned.
+
+Invalid payload:
+HTTP 422
+Error code: VALIDATION_ERROR
+
+The error response follows error.schema.json.
+
+==================================================
+3. FUNCTIONAL AND CONTRACT TESTS
+==================================================
+
+T121-01 - Critical incident acknowledgement
+Incident: INC-121-001
+HTTP 200
+Exactly four response fields.
+Internal SOC/GRC/BIA/OPA context preserved.
+Result: PASS
+
+T121-02 - Human approval continuity
+Incident: INC-121-001
+Decision: approved
+Final status: approved_simulation
+Mandatory justification preserved.
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T121-03 - Critical WebhookAck schema validation
+JSON Schema validation successful.
+Event and incident identifiers match.
+No additional properties.
+Result: PASS
+
+T121-04 - Non-critical behavior before normalization
+Incident: INC-121-004
+Severity: high
+Internal status: not_escalated
+Escalation required: false
+Approval status: not_requested
+Result: PASS for functional behavior.
+Initial response was not WebhookAck compliant.
+
+T121-05 - Non-critical acknowledgement
+Incident: INC-121-005
+HTTP 200
+Exactly four response fields.
+External status: accepted
+Internal status: not_escalated
+Final status: no_crisis_escalation
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T121-06 - Non-critical WebhookAck schema validation
+JSON Schema validation successful.
+Correlation identifiers verified.
+Exactly four fields.
+Result: PASS
+
+T121-07 - Invalid incident rejection
+Event: EVT-121-007
+Missing required incident_id.
+Initial HTTP 400 and INVALID_INCIDENT response.
+Result: PASS for functional rejection.
+Initial response was not contract compliant.
+
+T121-08 - Standardized invalid payload response
+Event: EVT-121-008-RETRY
+HTTP 422
+Error code: VALIDATION_ERROR
+Missing incident_id correctly identified.
+Result: PASS after retry.
+First attempt returned HTTP 400.
+Exact cause of initial HTTP status not confirmed.
+
+T121-09 - Error schema validation
+Validation against error.schema.json successful.
+HTTP 422 verified.
+Error code and missing field verified.
+No additional properties.
+Result: PASS
+
+Summary:
+9/9 test objectives validated within their defined scope.
+Includes baseline checks and schema validations.
+Not nine independent end-to-end executions.
+
+==================================================
+4. SAFETY CONTROLS
+==================================================
+
+Human approval remains separate from acknowledgement.
+Acknowledgement does not authorize PCA/PRA activation.
+OPA escalation conditions remain unchanged.
+Simulation-only processing is preserved.
+No real recovery action is authorized.
+Signed approval URL excluded from HTTP acknowledgement.
+
+==================================================
+5. EXPORT VALIDATION
+==================================================
+
+Source export:
+RESILIX AI - Incident Intake (7).json
+
+Export timestamp: 2026-12-09 19:42:16
+
+Workflow nodes: 21
+Credential references removed: 4
+Workflow active: false
+
+Static checks:
+Respond Accepted: PASS
+Respond No Escalation: PASS
+Prepare Rejection: PASS
+Respond Rejected: PASS
+
+Known webhook token check: PASS
+Known API token check: PASS
+Credential references check: PASS
+Git diff check: PASS
+
+Execution retention settings:
+saveDataErrorExecution: none
+saveDataSuccessExecution: none
+saveExecutionProgress: false
+saveManualExecutions: false
+
+==================================================
+6. REGRESSION TESTS
+==================================================
+
+323 passed, 2 skipped, 2 warnings, 27 subtests passed in 25.99s.
+
+==================================================
+7. LIMITATIONS AND INTEGRATION RESERVATIONS
+==================================================
+
+- Persistent event idempotency is not implemented.
+- Identical replay and HTTP 409 conflict behavior
+  remain unvalidated.
+- Backend pre-dispatch filtering remains pending.
+- Non-critical acknowledgement is a defensive
+  extension requiring team agreement.
+- Authentication, malformed JSON and dependency
+  error responses are not fully normalized.
+- Whitespace-only incident identifiers remain a
+  known input validation gap.
+- Full rejection branch execution was not visually
+  confirmed during the final HTTP 422 test.
+- Human decisions are not centrally persisted.
+- Individual approver identity is not verified.
+- Local Basic Auth is used for academic testing.
+- Approval form access remains local to n8n.
+- Runtime webhook token confidentiality remains
+  an unresolved security limitation.
+- Disabled execution retention reduces traceability.
+- Known-token checks are not exhaustive secret scans.
+- Cleaned export has not been re-imported and tested.
+- Local credentials must be configured after import.
+- Integration tests use the local synthetic model.
+- No production readiness or full API compliance
+  is claimed.
+
+==================================================
+8. CONCLUSION
+==================================================
+
+Standardized successful acknowledgements and
+invalid-payload error responses are implemented
+and validated within the tested academic scope.
+
+Internal workflow context and human approval
+continuity are preserved.
+
+No real PCA/PRA activation is authorized.
+

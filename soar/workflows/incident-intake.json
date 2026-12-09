@@ -81,6 +81,8 @@
     },
     {
       "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n    event_id: $json.event_id,\n    incident_id: $json.incident_id,\n    status: 'accepted',\n    simulation: true\n} }}",
         "options": {
           "responseCode": 200,
           "responseHeaders": {
@@ -105,7 +107,7 @@
     {
       "parameters": {
         "options": {
-          "responseCode": 400,
+          "responseCode": 422,
           "responseHeaders": {
             "entries": [
               {
@@ -127,7 +129,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\n// RESILIX AI - RESILIXAI-58\n// Prepare controlled rejection response\n\nreturn $input.all().map((item, index) => {\n  const data = item.json;\n\n  if (data.valid !== false) {\n    throw new Error(\n      \"Rejection requires an invalid incident\"\n    );\n  }\n\n  return {\n    json: {\n      status: \"rejected\",\n      error_code: \"INVALID_INCIDENT\",\n      message: \"Incident does not comply with SOAR contract v1.0\",\n      schema_version: \"1.0\",\n      errors: data.errors,\n      rejected_at: data.validated_at,\n      human_approval_required: true,\n      simulation: true,\n      automatic_activation: false\n    },\n    pairedItem: {\n      item: index\n    }\n  };\n});\n"
+        "jsCode": "// RESILIX AI - RESILIXAI-121\n// Prepare contract-compliant rejection response\n\nreturn $input.all().map((item, index) => {\n    const data = item.json;\n\n    if (data.valid !== false) {\n        throw new Error(\n            \"Rejection requires an invalid incident\"\n        );\n    }\n\n    const details = Array.isArray(data.errors)\n        ? data.errors.map(error => ({\n            field:\n                typeof error.field === \"string\" &&\n                error.field.trim().length > 0\n                    ? error.field\n                    : \"payload\",\n\n            reason:\n                typeof error.message === \"string\" &&\n                error.message.trim().length > 0\n                    ? error.message\n                    : \"Invalid field value\"\n        }))\n        : [];\n\n    return {\n        json: {\n            error: {\n                code: \"VALIDATION_ERROR\",\n                message: \"Incident does not comply with SOAR contract v1.0\",\n                details: details\n            }\n        },\n        pairedItem: {\n            item: index\n        }\n    };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -453,6 +455,8 @@
     },
     {
       "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n    event_id: $json.event_id,\n    incident_id: $json.incident_id,\n    status: 'accepted',\n    simulation: true\n} }}",
         "options": {
           "responseCode": 200,
           "responseHeaders": {
