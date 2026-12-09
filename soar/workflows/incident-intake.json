@@ -4,7 +4,8 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "resilix/incident",
+        "path": "resilix-incident",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -488,10 +489,10 @@
     "executionOrder": "v1",
     "binaryMode": "separate",
     "timeSavedMode": "fixed",
-    "saveDataErrorExecution": "all",
-    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
     "saveExecutionProgress": false,
-    "saveManualExecutions": true,
+    "saveManualExecutions": false,
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },

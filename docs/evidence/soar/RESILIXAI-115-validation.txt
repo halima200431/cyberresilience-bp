@@ -1,0 +1,54 @@
+﻿RESILIXAI-115 - Webhook configuration validation
+
+Environment:
+- Local n8n Docker environment
+- Academic simulation only
+- Workflow: RESILIX AI - Incident Intake
+- HTTP method: POST
+- Webhook path: resilix-incident
+- Authentication: Header Auth
+- Header name: X-Webhook-Token
+
+Validation results:
+PASS - Missing token rejected (HTTP 403)
+PASS - Invalid token rejected (HTTP 403)
+PASS - Valid token accepted (HTTP 200)
+PASS - Workflow export and import portability
+PASS - Previous token rejected after rotation
+PASS - New token accepted after rotation
+FAIL - Token confidentiality during waiting execution
+PASS - Execution no longer visible after completion
+       and UI refresh
+
+Final regression test:
+Event ID: EVT-115-FINAL-001
+Incident ID: INC-115-FINAL-001
+HTTP status: 200
+Status: accepted
+Priority: P1
+Approval status: pending
+Human approval required: true
+Simulation: true
+Automatic activation: false
+
+Security measures:
+- Previously exposed token rotated.
+- Credentials excluded from versioned workflow.
+- Successful, failed and manual execution retention disabled.
+- Execution progress saving disabled.
+- Local-only deployment.
+
+Known limitations:
+- Authentication header remains visible during waiting execution.
+- Execution disappearance does not prove physical deletion.
+- Disabled execution retention reduces technical traceability.
+- Persistent business audit logging is not yet implemented.
+
+Deferred improvement:
+Separate incident intake and human approval into two workflows
+with explicit data filtering and asynchronous execution.
+
+Conclusion:
+Webhook functional validation completed.
+Security limitation remains open and requires team acceptance.
+Not approved for production deployment.
