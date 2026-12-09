@@ -96,7 +96,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1136,
+        1584,
         -144
       ],
       "id": "eab5365a-b845-4680-932f-28567b4c9b0f",
@@ -177,7 +177,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1360,
+        1808,
         -144
       ],
       "id": "4269532d-5ae9-416f-a7df-6897b96b7c69",
@@ -191,7 +191,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1616,
+        2064,
         -144
       ],
       "id": "58a9fe17-cea2-40fa-9e24-582d45b434e8",
@@ -284,7 +284,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        1888,
+        2336,
         -176
       ],
       "id": "04cfe82d-fc64-44fd-9d31-45f7c868fe0c",
@@ -297,7 +297,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2112,
+        2560,
         -320
       ],
       "id": "f5341882-5037-44f6-a9a0-ffb10b127ce4",
@@ -310,7 +310,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2112,
+        2560,
         -160
       ],
       "id": "eacfaf1f-2a8d-44fc-9f40-90450d8f97d0",
@@ -323,7 +323,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2112,
+        2560,
         0
       ],
       "id": "cc09f034-e6bc-44f5-8226-e789bcbcf32f",
@@ -336,14 +336,42 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        912,
+        1360,
         -144
       ],
       "id": "4c0410b8-6b1f-4096-82ee-ebccfeb1f0ff",
       "name": "Prepare Human Approval"
+    },
+    {
+      "parameters": {
+        "url": "={{ \"http://host.docker.internal:8000/api/v1/grc/risks/\" + encodeURIComponent($json.risk_id) + \"/context\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        912,
+        -144
+      ],
+      "id": "5c049b91-38d8-4966-9936-63ddb13a03e9",
+      "name": "Identify Business Service"
+    },
+    {
+      "parameters": {
+        "jsCode": "// RESILIX AI - RESILIXAI-117\n// Verify business service association\n\nconst incident = $('Classify Incident').first().json;\nconst context = $input.first().json;\n\nif (context.risk_id !== incident.risk_id) {\n  throw new Error(\"Risk identifier mismatch\");\n}\n\nif (context.service_id !== incident.service_id) {\n  throw new Error(\"Business service mismatch\");\n}\n\nif (\n  typeof context.service_name !== \"string\" ||\n  context.service_name.trim().length === 0\n) {\n  throw new Error(\"Missing business service name\");\n}\n\nif (\n  incident.simulation !== true ||\n  context.simulation !== true ||\n  incident.human_approval_required !== true ||\n  context.human_approval_required !== true ||\n  incident.automatic_activation !== false\n) {\n  throw new Error(\"Invalid safety conditions\");\n}\n\nreturn [{\n  json: {\n    ...incident,\n    service_name: context.service_name,\n    service_identified: true,\n    service_context_source: \"grc_backend\",\n    service_verified_at: new Date().toISOString(),\n    simulation: true,\n    human_approval_required: true,\n    automatic_activation: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        -144
+      ],
+      "id": "4411b01e-3367-4d5b-bcab-499c08009524",
+      "name": "Verify Service Context"
     }
   ],
-  "pinData": {},
   "connections": {
     "Webhook": {
       "main": [
@@ -389,7 +417,7 @@
       "main": [
         [
           {
-            "node": "Prepare Human Approval",
+            "node": "Identify Business Service",
             "type": "main",
             "index": 0
           }
@@ -477,6 +505,28 @@
         [
           {
             "node": "Respond Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify Business Service": {
+      "main": [
+        [
+          {
+            "node": "Verify Service Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Service Context": {
+      "main": [
+        [
+          {
+            "node": "Prepare Human Approval",
             "type": "main",
             "index": 0
           }
