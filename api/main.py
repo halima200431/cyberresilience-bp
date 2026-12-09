@@ -15,6 +15,12 @@ from jsonschema import ValidationError as SchemaError
 from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
 from .prediction import Predictor
 from .database import Database, Conflict
+from .grc_schemas import RiskContext
+from grc.bia_risk_link import (
+    get_risk_context,
+    IntegrationError,
+    UnknownRiskError,
+)
 
 logger = logging.getLogger(__name__)
 bearer = HTTPBearer(auto_error=False)
@@ -147,6 +153,32 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         if result is None:
             raise ApiError(404, 'NOT_FOUND', 'Alert not found')
         return result
+
+    @app.get(
+        '/api/v1/grc/risks/{risk_id}/context',
+        response_model=RiskContext,
+        dependencies=[Depends(authorized)],
+        responses=documented_errors(401, 404, 500, 503),
+    )
+    def read_risk_context(risk_id: str, request: Request):
+        try:
+            context = RiskContext.model_validate(
+                get_risk_context(risk_id)
+            )
+        except UnknownRiskError:
+            raise ApiError(
+                404, 'NOT_FOUND', 'Risk not found'
+            ) from None
+        except (IntegrationError, OSError, csv.Error, ValueError):
+            raise ApiError(
+                503,
+                'SERVICE_UNAVAILABLE',
+                'GRC/BIA context unavailable',
+            ) from None
+
+        verify_service(request, context.service_id)
+
+        return context
 
     return app
 
