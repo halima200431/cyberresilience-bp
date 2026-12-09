@@ -151,4 +151,3 @@ No real PCA/PRA activation authorized.
 8. REGRESSION TESTS
 -------------------
 323 passed, 2 skipped, 2 warnings, 27 subtests passed in 39.90s.
-

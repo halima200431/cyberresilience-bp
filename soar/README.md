@@ -1387,3 +1387,25 @@ La revue collective et la fusion de la branche Sprint 2
 dans main restent a confirmer.
 
 Aucune activation reelle du PCA/PRA n'est autorisee.
+
+### 24.15. Preuves visuelles du Sprint 2
+
+Les captures suivantes completent les preuves techniques
+des tickets RESILIXAI-114 a RESILIXAI-123.
+
+| Capture | Description |
+|---|---|
+| [26 - Architecture finale](../docs/evidence/soar/26_sprint2_complete_workflow.png) | Workflow complet de 21 noeuds |
+| [27 - Escalade critique](../docs/evidence/soar/27_critical_incident_escalation.png) | Enrichissement GRC/BIA et decision OPA critique |
+| [28 - Formulaire de revue de crise](../docs/evidence/soar/28_crisis_review_form.png) | Contexte metier et validation humaine |
+| [29 - Approbation simulee](../docs/evidence/soar/29_approved_simulation.png) | Decision approuvee sans activation reelle |
+| [30 - Absence d'escalade](../docs/evidence/soar/30_non_critical_no_escalation.png) | Incident non critique oriente vers une revue analyste |
+
+Ces captures ont ete realisees dans un environnement
+academique local, en mode simulation.
+
+Elles illustrent les principaux resultats fonctionnels
+sans constituer une validation de securite en production.
+
+Aucun secret ni URL privee de reprise ne doit apparaitre
+dans les preuves visuelles.
