@@ -1,0 +1,78 @@
+﻿RESILIXAI-118 - Retrieve GRC business criticality
+Date: 2026-12-09
+Branch: feature/soar-escalation-pca-pra
+
+OBJECTIVE
+Retrieve and validate business criticality, GRC risk score,
+risk level and hypothetical recovery objectives through
+the existing authenticated backend API.
+
+IMPLEMENTATION
+- Extended the Verify Service Context node.
+- Reused the existing GRC backend endpoint.
+- Added validation of business criticality, risk score,
+  risk level, RTO, RPO and business workaround.
+- Preserved simulation and mandatory human approval.
+- No automatic PCA/PRA activation.
+- Workflow remains composed of 16 nodes.
+
+INTEGRATION TESTS
+
+T118-01 - Banking portal
+HTTP 200
+Incident: INC-118-001
+Business criticality: 4/5
+Risk score: 16
+Risk level: critical
+RTO: 240 minutes
+RPO: 60 minutes
+Result: PASS
+
+T118-02 - Simulated transfer API
+HTTP 200
+Incident: INC-118-002
+Business criticality: 5/5
+Risk score: 15
+Risk level: high
+RTO: 60 minutes
+RPO: 15 minutes
+Result: PASS
+
+T118-03 - Internal reporting
+HTTP 200
+Incident: INC-118-003
+Business criticality: 2/5
+Risk score: 9
+Risk level: moderate
+RTO: 1440 minutes
+RPO: 480 minutes
+Result: PASS
+
+T118-04 - Inconsistent risk/service association
+HTTP 500
+Error: Business service mismatch
+Result: PASS
+
+EXPORT AND SECURITY CHECKS
+- Workflow JSON exported and cleaned.
+- Node count: 16.
+- Credential references removed: 3.
+- Workflow active: false.
+- Known webhook token absent from export: PASS.
+- Entered backend API token absent from export: PASS.
+- Git diff check: PASS.
+
+SUMMARY
+Integration scenarios passed: 4/4.
+GRC context enrichment validated for all three services.
+Simulation and human approval flags preserved.
+
+LIMITATIONS
+- Academic simulation only.
+- Integration backend uses a synthetic test model.
+- Individual invalid GRC field values were not tested.
+- Generic HTTP 500 error handling remains to be improved.
+- Runtime webhook token confidentiality limitation remains open.
+- Cleaned export has not been re-imported for this task.
+- Escalation logic will be implemented in RESILIXAI-119.
+- No real PCA/PRA activation is authorized.

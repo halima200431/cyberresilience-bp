@@ -461,3 +461,23 @@ def test_new_risk_linked_dynamically(temporary_registers):
 
     assert context["service_id"] == new_risk["service_id"]
     assert context["rto_minutes"] == 240
+
+
+def test_unknown_risk_specific_exception():
+    from grc.bia_risk_link import UnknownRiskError
+
+    with pytest.raises(UnknownRiskError, match="Unknown risk_id"):
+        get_risk_context("RISK-UNKNOWN-TEST")
+
+
+def test_missing_register_is_not_unknown_risk(tmp_path):
+    from grc.bia_risk_link import UnknownRiskError
+
+    with pytest.raises(IntegrationError) as exc:
+        get_risk_context(
+            "RISK-001",
+            bia_path=tmp_path / "missing.csv",
+            risk_path=RISK_PATH,
+        )
+
+    assert not isinstance(exc.value, UnknownRiskError)

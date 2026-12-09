@@ -1,9 +1,19 @@
 # RESILIX AI — Module SOAR et PCA/PRA
 
 **Responsable :** Ikram Laabouki
-**Tickets Jira :** RESILIXAI-55, RESILIXAI-56, RESILIXAI-57, RESILIXAI-58
-**Sprint :** Sprint 1
-**Branche :** feature/n8n-pca-pra
+**User Stories Jira :** RESILIXAI-54 et RESILIXAI-113
+**Tickets Jira :** RESILIXAI-55 a RESILIXAI-60 et RESILIXAI-114 a RESILIXAI-123
+**Sprints :** Sprint 1 et Sprint 2
+**Branche Sprint 1 :** feature/n8n-pca-pra
+**Branche Sprint 2 :** feature/soar-escalation-pca-pra
+
+> **Guide de lecture :**
+> Les sections 1 a 23 documentent principalement les travaux historiques du Sprint 1.
+> La section 24 decrit la configuration actuelle du workflow apres le Sprint 2.
+> En cas de difference, les instructions de la section 24 sont prioritaires.
+>
+> Ce module est un prototype academique local entierement simule.
+> Aucune activation reelle du PCA/PRA n'est autorisee.
 
 ## 1. Objectif
 
@@ -910,3 +920,492 @@ Les six sous-taches sont techniquement realisees :
 
 La revue collective, la fusion dans main et l'integration
 avec les autres modules restent a confirmer.
+
+---
+
+## 24. Workflow d'escalade PCA/PRA - Sprint 2 - RESILIXAI-113
+
+### 24.1. Objectif
+
+Le workflow assure le traitement des incidents cyber simules,
+leur enrichissement par les donnees GRC/BIA, la verification
+des recommandations OPA et la validation humaine des demandes
+de revue de crise PCA/PRA.
+
+Le prototype fonctionne exclusivement en mode simulation.
+Aucune action reelle de continuite ou de reprise d'activite
+n'est declenchee.
+
+### 24.2. Architecture actuelle
+
+Le workflow RESILIX AI - Incident Intake contient 21 noeuds.
+
+```mermaid
+flowchart TD
+    A[Webhook] --> B[Validate Incident]
+    B --> C{Is Incident Valid?}
+    C -->|Non| D[Prepare Rejection]
+    D --> E[Respond Rejected]
+    C -->|Oui| F[Classify Incident]
+    F --> G[Identify Business Service]
+    G --> H[Verify Service Context]
+    H --> I[Evaluate OPA Policy]
+    I --> J[Verify OPA Decision]
+    J --> K{Is Escalation Required?}
+    K -->|Non| L[No Crisis Escalation]
+    L --> M[Respond No Escalation]
+    K -->|Oui| N[Prepare Human Approval]
+    N --> O[Respond Accepted]
+    O --> P[Wait - Human Approval]
+    P --> Q[Validate Human Decision]
+    Q --> R{Route Human Decision}
+    R -->|Approved| S[Record Approved Decision]
+    R -->|Rejected| T[Record Rejected Decision]
+    R -->|Invalid or expired| U[Block Invalid Decision]
+```
+
+### 24.3. Prerequis et demarrage
+
+Composants necessaires :
+
+- Docker et Docker Compose.
+- n8n Community 2.49.9.
+- Backend FastAPI et environnement Python du projet.
+- OPA 1.23.0.
+- Catalogue des services, registre des risques et BIA.
+- Credentials locaux pour les communications authentifiees.
+
+Demarrer n8n depuis la racine du depot :
+
+```powershell
+docker compose -f soar/compose.yaml up -d
+```
+
+Pour une premiere creation du conteneur OPA :
+
+```powershell
+docker run -d --name resilix-opa -p 127.0.0.1:8181:8181 --mount "type=bind,source=$($PWD.Path)/grc/policies,target=/policies,readonly" openpolicyagent/opa:1.23.0 run --server --addr=0.0.0.0:8181 /policies/classification.rego /policies/escalation.rego
+```
+
+Si le conteneur existe deja et est arrete :
+
+```powershell
+docker start resilix-opa
+```
+
+Demarrer le backend selon sa configuration documentee,
+avec un modele disponible, une base SQLite et un API_TOKEN
+configure localement.
+
+Les tests d'integration SOAR ont utilise un modele Random
+Forest synthetique de test. Ils ne constituent pas une
+validation des performances du modele ML final.
+
+Verifier les composants :
+
+```powershell
+docker ps
+Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8181/health
+```
+
+### 24.4. Importation et configuration des credentials
+
+Fichier versionne :
+
+`soar/workflows/incident-intake.json`
+
+Procedure :
+
+1. Ouvrir http://localhost:5678.
+2. Creer un nouveau workflow.
+3. Importer le fichier JSON depuis le menu de l'editeur.
+4. Verifier la presence des 21 noeuds.
+5. Configurer les credentials locaux.
+6. Enregistrer le workflow sans le publier.
+
+| Noeud | Type de credential | Configuration |
+|---|---|---|
+| Webhook | Header Auth | X-Webhook-Token |
+| Identify Business Service | Bearer Auth | API_TOKEN du backend |
+| Evaluate OPA Policy | Bearer Auth | API_TOKEN du backend |
+| Wait - Human Approval | Basic Auth | Identifiants locaux du decideur |
+
+Les deux noeuds HTTP Request peuvent utiliser le meme
+credential Bearer Auth.
+
+Les secrets doivent etre generes et conserves localement.
+Aucun token, mot de passe ou identifiant de credential
+propre a une instance ne doit etre versionne.
+
+Pour tester une copie temporaire, utiliser un chemin
+de webhook distinct afin de ne pas modifier le workflow
+principal.
+
+### 24.5. Webhook et contrat JSON
+
+| Parametre | Valeur |
+|---|---|
+| HTTP Method | POST |
+| Path | resilix-incident |
+| Authentication | Header Auth |
+| Header | X-Webhook-Token |
+| Response Mode | Respond to Webhook |
+| Publication | Non publie |
+
+URL de test :
+
+`http://localhost:5678/webhook-test/resilix-incident`
+
+URL nominale apres publication :
+
+`http://localhost:5678/webhook/resilix-incident`
+
+La publication n'est pas necessaire pour les tests locaux.
+
+Contrat d'entree :
+
+`docs/contracts/incident.schema.json`
+
+Exemple de payload :
+
+`docs/contracts/examples/incident-ddos.json`
+
+Les 12 champs obligatoires sont verifies.
+Les proprietes inconnues, versions non supportees,
+services inconnus et horodatages invalides sont rejetes.
+
+Contraintes obligatoires :
+
+- schema_version = "1.0"
+- workflow_action = "request_crisis_review"
+- simulation = true
+- human_approval_required = true
+
+### 24.6. Integration Backend, GRC, BIA et OPA
+
+Le workflow consulte le backend pour recuperer le contexte
+metier associe au risque.
+
+Endpoint GRC/BIA :
+
+`GET /api/v1/grc/risks/{risk_id}/context`
+
+Endpoint d'evaluation OPA :
+
+`POST /api/v1/policies/evaluate`
+
+Depuis le conteneur n8n, le backend local est accessible
+via `http://host.docker.internal:8000` dans l'environnement
+Docker Desktop utilise pour les tests.
+
+Les URL doivent etre adaptees si la topologie de
+deploiement change.
+
+Le contexte metier comprend notamment :
+
+- Identifiant et nom du service.
+- Criticite metier.
+- Score et niveau de risque.
+- RTO et RPO.
+- Solution de contournement.
+- Indicateurs de simulation.
+
+Les objectifs de reprise sont hypothetiques.
+
+| Service | Criticite | RTO | RPO |
+|---|---|---|---|
+| SVC-PORTAL-DEMO | 4/5 | 240 min | 60 min |
+| SVC-TRANSFER-DEMO | 5/5 | 60 min | 15 min |
+| SVC-REPORTING-DEMO | 2/5 | 1440 min | 480 min |
+
+Le workflow verifie la coherence des identifiants et des
+indicateurs de securite avant de poursuivre le traitement.
+
+Une incoherence ou une indisponibilite du contexte
+GRC/BIA ou OPA bloque la poursuite du workflow.
+
+### 24.7. Regles d'escalade
+
+L'escalade repose sur la decision OPA version 1.0.0.
+
+| Severite SOC | Classification OPA | Escalade | Recommandation |
+|---|---|---|---|
+| low | normal | false | continue_monitoring |
+| medium | high | false | request_analyst_review |
+| high | high | false | request_analyst_review |
+| critical | critical | true | request_crisis_review |
+
+La criticite metier et le score de risque enrichissent
+la demande de decision humaine. Ils ne remplacent pas
+la regle d'escalade OPA.
+
+Les incidents non critiques ne declenchent pas de revue
+de crise PCA/PRA.
+
+Leur traitement direct dans n8n constitue un controle
+defensif supplementaire. Le flux nominal commun prevoit
+que le backend filtre les incidents avant leur envoi.
+
+### 24.8. Validation humaine PCA/PRA
+
+Le formulaire RESILIX AI - Crisis Review presente :
+
+- Les informations de l'incident.
+- La severite SOC.
+- Le service metier concerne.
+- La criticite et le niveau de risque.
+- Les objectifs RTO et RPO.
+- La solution de contournement.
+- La recommandation et la justification OPA.
+
+Le formulaire est protege par Basic Auth.
+
+Le decideur doit selectionner approved ou rejected et
+fournir une justification non vide.
+
+Le delai de validation est fixe a cinq minutes pour
+les besoins de la demonstration.
+
+Les horodatages de demande, d'expiration, de soumission
+et de fin de traitement sont exprimes en UTC.
+
+Une decision absente, invalide ou hors delai ne permet
+aucune activation.
+
+L'authentification locale ne garantit pas l'identification
+individuelle du decideur : identity_verified reste false.
+
+### 24.9. Accuses de reception HTTP
+
+Les branches Respond Accepted et Respond No Escalation
+retournent un accuse de reception HTTP 200 conforme
+a la structure WebhookAck :
+
+```json
+{
+  "event_id": "EVT-001",
+  "incident_id": "INC-001",
+  "status": "accepted",
+  "simulation": true
+}
+```
+
+Cet accuse confirme la reception et le traitement initial.
+Il ne constitue ni une approbation humaine ni une
+autorisation d'execution du PCA/PRA.
+
+| Situation | HTTP observe |
+|---|---|
+| Incident valide | 200 |
+| Payload non conforme | 422 |
+| Token webhook absent ou invalide | 403 |
+| Certaines erreurs de dependance | 500 |
+
+Les erreurs 422 utilisent la structure ErrorResponse
+du contrat commun.
+
+La normalisation complete des erreurs techniques et
+la gestion des conflits d'idempotence restent a integrer.
+
+### 24.10. Statuts de traitement
+
+| Situation | processing_status | approval_status | final_status |
+|---|---|---|---|
+| Payload valide | validated | not_requested | - |
+| Payload invalide | invalid_payload | not_requested | - |
+| Classification initiale | classified | not_requested | - |
+| Attente humaine | awaiting_approval | pending | - |
+| Decision valide | decision_validated | approved ou rejected | - |
+| Approbation | approved_simulation | approved | approved_simulation |
+| Refus | rejected_by_human | rejected | rejected_by_human |
+| Expiration | expired | expired | expired |
+| Decision invalide | blocked | invalid | blocked |
+| Absence d'escalade | not_escalated | not_requested | no_crisis_escalation |
+
+Ces statuts sont internes au workflow.
+Ils ne modifient pas le contrat externe WebhookAck.
+
+Les resultats finaux maintiennent les contraintes :
+
+- simulation = true
+- human_approval_required = true
+- execution_allowed = false
+- automatic_activation = false
+
+### 24.11. Procedure de test local
+
+Configurer le token webhook dans une variable PowerShell
+locale sans l'afficher ni le partager.
+
+```powershell
+$secureToken = Read-Host "Webhook token" -AsSecureString
+$webhookToken = [System.Net.NetworkCredential]::new("", $secureToken).Password
+
+$incident = Get-Content docs/contracts/examples/incident-ddos.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$incident.event_id = "EVT-" + [Guid]::NewGuid().ToString()
+$incident.incident_id = "INC-" + [Guid]::NewGuid().ToString()
+$incident.timestamp = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+```
+
+Dans n8n, cliquer sur Execute workflow pour activer
+temporairement l'ecoute du webhook de test.
+
+```powershell
+$result = Invoke-WebRequest `
+    -Uri "http://localhost:5678/webhook-test/resilix-incident" `
+    -Method POST `
+    -Headers @{"X-Webhook-Token" = $webhookToken} `
+    -ContentType "application/json" `
+    -Body ($incident | ConvertTo-Json -Depth 10) `
+    -UseBasicParsing `
+    -TimeoutSec 30
+
+$result.StatusCode
+$result.Content
+```
+
+Pour un incident critique, consulter la sortie du noeud
+Prepare Human Approval dans l'editeur n8n afin d'acceder
+au formulaire local de validation.
+
+Ne jamais partager les URL de reprise ni les donnees
+brutes du noeud Webhook contenant les headers.
+
+Pour tester un incident non critique, utiliser severity
+= "high" tout en conservant workflow_action =
+"request_crisis_review", conformement au contrat d'entree.
+
+Apres les tests :
+
+```powershell
+Remove-Variable webhookToken, secureToken -ErrorAction SilentlyContinue
+```
+
+### 24.12. Validation de la reimportation - RESILIXAI-123
+
+Le JSON nettoye a ete importe dans un workflow temporaire
+sur la meme instance n8n.
+
+Chemin temporaire : resilix-incident-import-123.
+
+| Test | Scenario | Resultat |
+|---|---|---|
+| T123-01 | Importation JSON | PASS |
+| T123-02 | Configuration des credentials | PASS |
+| T123-03 | Incident critique approuve | PASS |
+| T123-04 | Incident critique rejete | PASS |
+| T123-05 | Expiration du delai | PASS |
+| T123-06 | Incident non critique | PASS apres correction du payload |
+| T123-07 | Payload invalide | PASS |
+| T123-08 | Token invalide | PASS |
+| T123-09 | Preservation du workflow principal | PASS apres restauration du JSON |
+
+Les neuf objectifs de test ont ete verifies.
+
+Pour T123-06, un premier payload contenait une valeur
+workflow_action non conforme. Le rejet HTTP 422 etait
+attendu au regard du contrat. Le test corrige a reussi.
+
+Pour T123-09, un export brut avait remplace le fichier
+JSON local. La version nettoyee du commit 5886399 a ete
+restauree et son integrite verifiee avec Git.
+
+Les resultats internes des scenarios de rejet humain
+et d'expiration ont ete observes, sans releve explicite
+du code HTTP correspondant.
+
+La portabilite a ete validee localement sur la meme
+instance n8n, pas sur un environnement independant.
+
+### 24.13. Securite et limites actuelles
+
+Configuration actuelle de conservation :
+
+| Parametre | Valeur |
+|---|---|
+| saveDataErrorExecution | none |
+| saveDataSuccessExecution | none |
+| saveManualExecutions | false |
+| saveExecutionProgress | false |
+
+Cette configuration remplace celle de la section 20.3.
+
+Elle reduit la conservation des donnees d'execution,
+mais egalement la tracabilite disponible dans n8n.
+
+Limites restantes :
+
+- Le token webhook peut rester visible dans les donnees
+  d'une execution active, notamment pendant le Wait.
+- La disparition d'une execution dans l'interface ne
+  prouve pas sa suppression physique.
+- L'authentification individuelle du decideur et la
+  gestion des roles restent a integrer.
+- La transmission et la persistance des decisions
+  humaines dans le backend restent a implementer.
+- L'audit metier centralise reste a implementer.
+- La deduplication persistante reste a implementer.
+- L'envoi automatique des incidents qualifies depuis
+  le backend vers n8n reste a integrer.
+- Certaines erreurs techniques retournent HTTP 500.
+- Les controles OPA du workflow doivent rester
+  synchronises avec la version des politiques.
+- Les tests locaux ne constituent pas une validation
+  de securite ou de disponibilite en production.
+
+Le prototype ne doit pas etre expose publiquement
+ni connecte a un systeme bancaire reel.
+
+### 24.14. Bilan technique de RESILIXAI-113
+
+| Ticket | Realisation |
+|---|---|
+| RESILIXAI-114 | Finalisation du workflow de reception |
+| RESILIXAI-115 | Configuration du webhook authentifie |
+| RESILIXAI-116 | Validation du contrat JSON |
+| RESILIXAI-117 | Identification du service metier |
+| RESILIXAI-118 | Enrichissement GRC/BIA |
+| RESILIXAI-119 | Evaluation OPA et escalade conditionnelle |
+| RESILIXAI-120 | Demande de validation humaine |
+| RESILIXAI-121 | Accuse de reception conforme |
+| RESILIXAI-122 | Statuts du cycle de traitement |
+| RESILIXAI-123 | Exportation et reimportation du workflow |
+
+Les preuves techniques sont conservees dans :
+
+`docs/evidence/soar/`
+
+Derniere regression automatisee avant la documentation :
+
+- 323 tests reussis.
+- 2 tests ignores.
+- 27 sous-tests reussis.
+- 2 avertissements.
+
+La revue collective et la fusion de la branche Sprint 2
+dans main restent a confirmer.
+
+Aucune activation reelle du PCA/PRA n'est autorisee.
+
+### 24.15. Preuves visuelles du Sprint 2
+
+Les captures suivantes completent les preuves techniques
+des tickets RESILIXAI-114 a RESILIXAI-123.
+
+| Capture | Description |
+|---|---|
+| [26 - Architecture finale](../docs/evidence/soar/26_sprint2_complete_workflow.png) | Workflow complet de 21 noeuds |
+| [27 - Escalade critique](../docs/evidence/soar/27_critical_incident_escalation.png) | Enrichissement GRC/BIA et decision OPA critique |
+| [28 - Formulaire de revue de crise](../docs/evidence/soar/28_crisis_review_form.png) | Contexte metier et validation humaine |
+| [29 - Approbation simulee](../docs/evidence/soar/29_approved_simulation.png) | Decision approuvee sans activation reelle |
+| [30 - Absence d'escalade](../docs/evidence/soar/30_non_critical_no_escalation.png) | Incident non critique oriente vers une revue analyste |
+
+Ces captures ont ete realisees dans un environnement
+academique local, en mode simulation.
+
+Elles illustrent les principaux resultats fonctionnels
+sans constituer une validation de securite en production.
+
+Aucun secret ni URL privee de reprise ne doit apparaitre
+dans les preuves visuelles.

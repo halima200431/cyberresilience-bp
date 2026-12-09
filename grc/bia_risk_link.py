@@ -38,6 +38,8 @@ RISK_FIELDS = {
 class IntegrationError(ValueError):
     """Raised when BIA and GRC data are inconsistent."""
 
+class UnknownRiskError(IntegrationError):
+    """Raised when a risk identifier is not found."""
 
 def load_records(path, required_fields):
     """Load and validate required CSV fields."""
@@ -213,7 +215,7 @@ def get_risk_context(
         if context["risk_id"] == risk_id:
             return context
 
-    raise IntegrationError(f"Unknown risk_id: {risk_id}")
+    raise UnknownRiskError(f"Unknown risk_id: {risk_id}")
 
 
 def main():

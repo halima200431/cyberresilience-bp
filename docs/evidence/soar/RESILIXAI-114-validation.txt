@@ -1,0 +1,60 @@
+﻿RESILIX AI - RESILIXAI-114
+Sprint 2 - Sprint 1 workflow revalidation
+Date: 2026-12-09
+Branch: feature/soar-escalation-pca-pra
+Baseline: 620ee18 (Pull Request #8)
+
+1. ENVIRONMENT
+Docker container: resilix-soar-n8n-1
+n8n version: 2.49.9
+Health endpoint: OK
+Workflow: RESILIX AI - Incident Intake
+Node count: 14
+Exported active status: false
+
+2. REGRESSION TESTS
+243 passed
+27 subtests passed
+2 skipped
+2 warnings
+Duration: 22.34 seconds
+No test failures
+
+Skipped tests:
+- Local E0 model/test.csv not versioned
+- OPA CLI not installed or not on PATH
+
+3. T114-01 - VALID INCIDENT
+Event: EVT-114-001
+Incident: INC-114-001
+Status: accepted
+Severity: critical
+Priority: P1
+Approval status: pending
+Human approval required: true
+Simulation: true
+Automatic activation: false
+Functional result: PASS
+HTTP status not captured in provided output.
+
+4. T114-02 - INVALID INCIDENT
+Event: EVT-114-002
+Incident: INC-114-002
+Input simulation: false
+HTTP status: 400
+Status: rejected
+Error code: INVALID_INCIDENT
+Validation error: SIMULATION_REQUIRED
+Rejected at: 2026-12-09T00:06:22.515Z
+Automatic activation: false
+Result: PASS
+
+5. CONCLUSION
+Sprint 1 incident intake workflow successfully revalidated
+after integration into main.
+
+No workflow modifications required for this task.
+No real or automatic PCA/PRA activation authorized.
+
+Full backend integration and escalation logic remain
+within the scope of the following Sprint 2 tasks.

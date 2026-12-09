@@ -15,6 +15,18 @@ from jsonschema import ValidationError as SchemaError
 from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
 from .prediction import Predictor
 from .database import Database, Conflict
+from .grc_schemas import RiskContext
+from grc.bia_risk_link import (
+    get_risk_context,
+    IntegrationError,
+    UnknownRiskError,
+)
+from .opa_client import (
+    OPAClient,
+    OPAInvalidInput,
+    OPAInvalidDecision,
+    OPAUnavailable,
+)
 
 logger = logging.getLogger(__name__)
 bearer = HTTPBearer(auto_error=False)
@@ -48,6 +60,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         if not app.state.services:
             raise RuntimeError('Service catalog is empty')
         app.state.database.initialize()
+        app.state.opa_client = OPAClient()
         app.state.validators = {name: validator(name) for name in ('alert', 'detection-request', 'detection', 'error')}
         yield
 
@@ -147,6 +160,107 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         if result is None:
             raise ApiError(404, 'NOT_FOUND', 'Alert not found')
         return result
+
+    @app.get(
+        '/api/v1/grc/risks/{risk_id}/context',
+        response_model=RiskContext,
+        dependencies=[Depends(authorized)],
+        responses=documented_errors(401, 404, 500, 503),
+    )
+    def read_risk_context(risk_id: str, request: Request):
+        try:
+            context = RiskContext.model_validate(
+                get_risk_context(risk_id)
+            )
+        except UnknownRiskError:
+            raise ApiError(
+                404, 'NOT_FOUND', 'Risk not found'
+            ) from None
+        except (IntegrationError, OSError, csv.Error, ValueError):
+            raise ApiError(
+                503,
+                'SERVICE_UNAVAILABLE',
+                'GRC/BIA context unavailable',
+            ) from None
+
+        verify_service(request, context.service_id)
+
+        return context
+
+    @app.post(
+        '/api/v1/policies/evaluate',
+        dependencies=[Depends(authorized)],
+        responses=documented_errors(
+            400, 401, 404, 422, 500, 502, 503
+        ),
+    )
+    def evaluate_policy(payload: dict, request: Request):
+        try:
+            validator('opa-input').validate(payload)
+        except SchemaError:
+            raise ApiError(
+                422,
+                'VALIDATION_ERROR',
+                'Invalid OPA input contract',
+            ) from None
+
+        verify_service(request, payload['service_id'])
+
+        try:
+            context = RiskContext.model_validate(
+                get_risk_context(payload['risk_id'])
+            )
+        except UnknownRiskError:
+            raise ApiError(
+                404,
+                'NOT_FOUND',
+                'Risk not found',
+            ) from None
+        except (IntegrationError, OSError, csv.Error, ValueError):
+            raise ApiError(
+                503,
+                'SERVICE_UNAVAILABLE',
+                'GRC/BIA context unavailable',
+            ) from None
+
+        if context.service_id != payload['service_id']:
+            raise ApiError(
+                422,
+                'VALIDATION_ERROR',
+                'Risk and business service mismatch',
+            )
+
+        if context.attack_type != payload['attack_type']:
+            raise ApiError(
+                422,
+                'VALIDATION_ERROR',
+                'Risk and attack type mismatch',
+            )
+
+        try:
+            decision = request.app.state.opa_client.evaluate(
+                payload
+            )
+        except OPAInvalidInput:
+            raise ApiError(
+                422,
+                'VALIDATION_ERROR',
+                'Invalid OPA input',
+            ) from None
+        except OPAInvalidDecision:
+            raise ApiError(
+                502,
+                'UPSTREAM_ERROR',
+                'Invalid OPA decision',
+            ) from None
+        except OPAUnavailable:
+            raise ApiError(
+                503,
+                'SERVICE_UNAVAILABLE',
+                'OPA service unavailable',
+            ) from None
+
+        return decision
 
     return app
 

@@ -1,0 +1,253 @@
+RESILIX AI - VALIDATION TECHNIQUE
+================================
+
+Ticket : RESILIXAI-123
+User Story : RESILIXAI-113
+Responsable : Ikram Laabouki
+Sprint : Sprint 2
+Date : 2026-12-09
+Branche : feature/soar-escalation-pca-pra
+
+1. OBJECTIF
+-----------
+
+Verifier l'exportation, la portabilite locale et le fonctionnement
+du workflow d'escalade PCA/PRA apres reimportation.
+
+2. ENVIRONNEMENT
+----------------
+
+- Windows 11 / WSL 2
+- Docker Desktop
+- n8n Community 2.49.9
+- Backend FastAPI
+- OPA 1.23.0
+- Mode simulation exclusivement
+
+Fichier : soar/workflows/incident-intake.json
+Commit de reference : 5886399
+Nombre de noeuds : 21
+Workflow actif : false
+References locales de credentials : 0
+
+3. PROCEDURE
+------------
+
+Importation du JSON dans un workflow temporaire :
+
+TEST - RESILIXAI-123 - Import
+
+Chemin du webhook temporaire :
+
+resilix-incident-import-123
+
+Configuration locale des quatre associations de credentials :
+
+- Webhook : Header Auth
+- Identify Business Service : Bearer Auth
+- Evaluate OPA Policy : Bearer Auth
+- Wait - Human Approval : Basic Auth
+
+Disponibilite du backend et d'OPA verifiee avant les tests.
+
+4. RESULTATS DES TESTS
+---------------------
+
+T123-01 - Importation du workflow
+Resultat : PASS
+Importation du fichier JSON confirmee.
+Workflow temporaire non publie.
+
+T123-02 - Configuration des credentials
+Resultat : PASS
+Les quatre associations ont ete configurees.
+Le fonctionnement des communications authentifiees a ete
+verifie lors des scenarios d'integration.
+
+T123-03 - Approbation humaine
+Resultat : PASS
+Incident : INC-123-003
+Service : SVC-PORTAL-DEMO
+HTTP : 200
+Accuse de reception : WebhookAck
+Criticite metier : 4/5
+RTO : 240 minutes
+RPO : 60 minutes
+Decision : approved
+Processing status : approved_simulation
+Final status : approved_simulation
+Delai de soumission : 23.349 secondes
+Simulation : true
+Execution allowed : false
+Automatic activation : false
+
+T123-04 - Refus humain
+Resultat : PASS
+Incident : INC-123-004
+Service : SVC-TRANSFER-DEMO
+Criticite metier : 5/5
+RTO : 60 minutes
+RPO : 15 minutes
+Decision : rejected
+Processing status : rejected_by_human
+Final status : rejected_by_human
+Delai de soumission : 14.728 secondes
+Simulation : true
+Execution allowed : false
+Automatic activation : false
+Code HTTP non releve explicitement.
+
+T123-05 - Expiration du delai
+Resultat : PASS
+Incident : INC-123-005
+Approval status : expired
+Processing status : expired
+Final status : expired
+Decision : null
+Reason : null
+Duree observee : 300.471 secondes
+Erreur principale : APPROVAL_EXPIRED
+Simulation : true
+Execution allowed : false
+Automatic activation : false
+Code HTTP non releve explicitement.
+
+T123-06 - Incident non critique
+Resultat : PASS apres correction du payload
+Incident : INC-123-006-RETEST
+Severite SOC : high
+Classification OPA : high
+HTTP : 200
+Escalation required : false
+Crisis review required : false
+Recommended action : request_analyst_review
+Approval status : not_requested
+Processing status : not_escalated
+Final status : no_crisis_escalation
+Simulation : true
+Execution allowed : false
+Automatic activation : false
+
+Le premier essai utilisait une valeur workflow_action
+non conforme au contrat et a retourne HTTP 422.
+Le payload a ete corrige en conservant
+workflow_action = request_crisis_review.
+Aucune modification du workflow n'a ete necessaire.
+
+T123-07 - Payload invalide
+Resultat : PASS
+Champ obligatoire incident_id absent.
+HTTP : 422
+Error code : VALIDATION_ERROR
+Processing status : invalid_payload
+Valid : false
+Incident : null
+
+T123-08 - Token webhook invalide
+Resultat : PASS
+HTTP : 403
+Acces refuse.
+
+T123-09 - Preservation du workflow principal
+Resultat : PASS apres restauration
+
+Un export brut avait remplace le JSON nettoye localement.
+La version du commit 5886399 a ete restauree.
+Git diff n'a ensuite affiche aucune difference sur ce fichier.
+Aucun export brut n'a ete ajoute au commit ni pousse.
+
+Le workflow principal a ete verifie dans n8n :
+- 21 noeuds
+- Chemin resilix-incident
+- Methode POST
+- Header Auth
+- Workflow inactif
+
+5. BILAN
+--------
+
+Objectifs de test verifies : 9/9
+Objectifs non satisfaits apres correction : 0/9
+
+Ce bilan porte sur les objectifs fonctionnels de reimportation.
+Il ne constitue pas une certification globale de securite.
+
+6. DOCUMENTATION
+----------------
+
+Le fichier soar/README.md a ete actualise :
+
+- En-tete couvrant les deux sprints.
+- Conservation des sections historiques.
+- Ajout de la section 24 et de ses 14 sous-sections.
+- Architecture actuelle des 21 noeuds.
+- Instructions d'installation et de configuration.
+- Contrats, regles OPA et statuts de traitement.
+- Procedure de test et limites techniques.
+
+Git diff --check : PASS
+Les commandes du nouveau guide n'ont pas toutes ete
+reexecutees pendant cette mise a jour documentaire.
+
+7. NETTOYAGE
+------------
+
+Suppression du workflow temporaire confirmee par
+la responsable des tests.
+
+Le workflow principal et les credentials partages
+ont ete conserves selon la procedure de nettoyage.
+
+La suppression dans l'interface ne constitue pas
+une preuve d'effacement physique des donnees.
+
+8. LIMITES ET RISQUES RESIDUELS
+------------------------------
+
+- Reimportation testee sur la meme instance n8n.
+- Absence de validation sur un environnement independant.
+- Modele Random Forest synthetique utilise pour les tests
+  d'integration du backend.
+- Confidentialite du token pendant une execution active
+  non garantie, notamment pendant le Wait.
+- Conservation des executions desactivee, ce qui limite
+  la tracabilite locale.
+- Absence de preuve de suppression physique des donnees.
+- Authentification locale du decideur sans verification
+  individuelle de son identite.
+- Persistance des decisions humaines et audit centralise
+  restant a implementer.
+- Deduplication persistante restant a implementer.
+- Envoi automatique des incidents qualifies du backend
+  vers n8n restant a integrer.
+- Certaines erreurs techniques retournent HTTP 500.
+- Traitement direct des incidents non critiques utilise
+  comme controle defensif supplementaire.
+- Absence de verification visuelle independante de toutes
+  les branches non executees.
+- Revue collective et fusion dans main encore necessaires.
+
+9. CONCLUSION
+-------------
+
+Le workflow exporte a ete reimporte et teste avec succes
+dans l'environnement academique local.
+
+Les objectifs fonctionnels de RESILIXAI-123 sont satisfaits
+dans le perimetre des tests realises.
+
+Aucune activation reelle du PCA/PRA n'est autorisee.
+Le prototype ne constitue pas un systeme de production.
+
+
+10. CONTROLE FINAL
+-----------------
+
+Integrite du workflow JSON : 7/7 controles reussis.
+
+Regression automatisee finale :
+
+323 passed, 2 skipped, 2 warnings, 27 subtests passed in 25.24s
+
+Aucun echec ni regression detectee.
+Les limites de securite et d'integration restent applicables.

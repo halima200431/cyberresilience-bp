@@ -1,0 +1,60 @@
+﻿RESILIXAI-117 - Business service identification
+
+Validation date: 2026-12-09
+
+Implementation:
+- Reused the existing BIA/GRC integration module.
+- Added the validated RiskContext response model.
+- Added UnknownRiskError for specific error handling.
+- Implemented authenticated read-only FastAPI endpoint:
+  GET /api/v1/grc/risks/{risk_id}/context
+- Added Identify Business Service HTTP Request node.
+- Added Verify Service Context JavaScript node.
+- Verified risk_id and service_id consistency.
+
+Automated tests:
+- BIA/GRC integration: 37 passed.
+- RiskContext schema: 17 passed.
+- Existing backend: 21 passed, 1 skipped.
+- GRC API endpoint: 7 passed.
+- Total: 82 passed, 1 skipped.
+
+Integration tests:
+PASS T117-01 - Portal service identification - HTTP 200
+PASS T117-02 - Transfer service identification - HTTP 200
+PASS T117-03 - Reporting service identification - HTTP 200
+PASS T117-04 - Risk/service mismatch blocked
+PASS T117-05 - Unknown risk blocked
+PASS T117-06 - Backend unavailable, processing blocked
+
+Workflow export:
+- 16 nodes.
+- Connections reviewed.
+- 3 credential references removed.
+- No remaining credential references.
+- Webhook and backend API tokens not detected.
+- Workflow inactive.
+- Execution retention disabled.
+
+Safety:
+- Simulation-only processing.
+- Human approval remains mandatory.
+- Automatic activation disabled.
+- GRC lookup failures stop processing.
+
+Known limitations:
+- Synthetic Random Forest model used for backend testing.
+- Generic HTTP 500 responses for integration failures.
+- Runtime token confidentiality limitation remains open.
+- Credentials must be configured again after import.
+- Cleaned export has not been re-imported and tested.
+- Persistent business audit logging remains pending.
+
+Related commits:
+af537f2 - GRC risk context schema
+bc84ca2 - Specific GRC error handling
+ff40225 - Authenticated GRC API endpoint
+
+Conclusion:
+Business service identification validated in local simulation.
+Business criticality integration will be addressed in RESILIXAI-118.

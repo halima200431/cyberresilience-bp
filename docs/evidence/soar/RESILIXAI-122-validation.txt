@@ -1,0 +1,203 @@
+﻿RESILIXAI-122 - Processing lifecycle status validation
+=====================================================
+
+Project: RESILIX AI - CyberResilience BP
+Scope: Academic simulation only
+Workflow: RESILIX AI - Incident Intake
+Date: 2026-12-09
+
+1. Objective
+------------
+Implement explicit processing statuses for incident intake,
+classification, human approval, rejection, expiration,
+invalid decisions and non-critical incidents.
+
+2. Implemented processing statuses
+----------------------------------
+- validated
+- invalid_payload
+- classified
+- awaiting_approval
+- decision_validated
+- approved_simulation
+- rejected_by_human
+- expired
+- blocked
+- not_escalated
+
+Approval statuses:
+- not_requested
+- pending
+- approved
+- rejected
+- expired
+- invalid
+
+3. Validation scenarios
+-----------------------
+T122-01 - Timeout behavior observation: COMPLETED
+T122-02 - Human submission observation: COMPLETED
+T122-03 - Awaiting approval status: PASS
+T122-04 - Human approval: PASS
+T122-05 - Human rejection: PASS
+T122-06 - Approval expiration: PASS
+T122-07 - Invalid human decision: PASS
+T122-08 - Non-critical incident: PASS
+T122-09 - Invalid incident payload: PASS
+T122-10 - Temporal boundary cases: PASS
+
+All 10 validation objectives completed.
+
+4. Functional evidence
+----------------------
+INC-122-003:
+- HTTP 200
+- Human decision: approved
+- Processing status: approved_simulation
+- Submission within the 300-second approval window
+- Automatic activation: false
+
+INC-122-005:
+- HTTP 200
+- Human decision: rejected
+- Processing status: rejected_by_human
+- Submission within the approval window
+- Automatic activation: false
+
+INC-122-006:
+- HTTP 200 acknowledgement
+- No human submission
+- Approval status: expired
+- Processing status: expired
+- Final status: expired
+- Error: APPROVAL_EXPIRED
+- Configured timeout: 300 seconds
+- Completion after approximately 300.256 seconds
+- Execution allowed: false
+
+INC-122-007:
+- Processing status: awaiting_approval
+- Approval status: pending
+- Whitespace-only justification rejected by the form
+
+INC-122-008 and INC-122-008-RETEST:
+- Severity: high
+- Processing status: not_escalated
+- Approval status: not_requested
+- Final status: no_crisis_escalation
+- Recommended action: request_analyst_review
+- HTTP 200 acknowledgement confirmed on retest
+- Human approval branch not executed
+
+EVT-122-009:
+- Missing incident_id
+- HTTP 422
+- Error: VALIDATION_ERROR
+- Processing status: invalid_payload
+- Internal HTTP status corrected from 400 to 422
+- External and internal status consistency confirmed
+
+5. Isolated JavaScript tests
+----------------------------
+Actual JavaScript extracted from the exported workflow
+and executed using simulated n8n inputs.
+
+- Valid approval and rejection: 2/2
+- Invalid decisions and reasons: 4/4
+- Temporal validation: 10/10
+- Safety conditions: 2/2
+
+Total: 18 passed, 0 failed.
+
+6. Regression tests
+-------------------
+Command: python -m pytest -q
+
+323 passed
+2 skipped
+2 warnings
+27 subtests passed
+Duration: 31.39 seconds
+
+No regression detected by the executed test suite.
+
+7. Export security checks
+-------------------------
+- No credential references: PASS
+- No pinned execution data: PASS
+- Known webhook token absent: PASS
+- Known API token absent: PASS
+- Workflow inactive: PASS
+- All 21 nodes preserved: PASS
+
+Execution retention settings:
+- saveDataErrorExecution: none
+- saveDataSuccessExecution: none
+- saveExecutionProgress: false
+- saveManualExecutions: false
+
+8. Semantic comparison
+----------------------
+Added nodes: 0
+Removed nodes: 0
+Modified nodes: 9
+
+- Block Invalid Decision
+- Classify Incident
+- No Crisis Escalation
+- Prepare Human Approval
+- Record Approved Decision
+- Record Rejected Decision
+- Route Human Decision
+- Validate Human Decision
+- Validate Incident
+
+Connections unchanged: true
+Settings unchanged: true
+Only the root nodes field changed.
+
+Route Human Decision also has a visual position change.
+
+9. Safety guarantees verified in tested scenarios
+-------------------------------------------------
+- Simulation mode preserved.
+- Human approval required for crisis review.
+- No automatic PCA/PRA activation.
+- Invalid or expired decisions blocked.
+- Non-critical incidents do not trigger crisis approval.
+- External webhook acknowledgement contract preserved.
+
+10. Known limitations
+---------------------
+- Academic prototype, not production-ready.
+- JavaScript tests use simulated n8n contexts.
+- Isolated tests were executed locally and are not yet
+  versioned as a reusable automated test suite.
+- Individual approver identity is not verified.
+- Central decision persistence and audit integration
+  remain pending.
+- Backend pre-dispatch integration remains pending.
+- Technical dependency failures do not yet have a
+  dedicated persistent processing status.
+- Timeout detection relies on the observed n8n resume
+  behavior, timestamps and incident correlation.
+- The approval deadline starts before the Wait node,
+  which may affect submissions near the deadline.
+- Timeout results also contain redundant missing-decision
+  and missing-reason validation errors.
+- Known-token checks are not an exhaustive secret scan.
+- Runtime webhook token confidentiality remains unresolved.
+- Disabled execution retention reduces audit traceability
+  and does not prove physical deletion of execution data.
+- Cleaned workflow reimport validation remains pending
+  for RESILIXAI-123.
+- Two existing regression tests remain skipped.
+- Two existing dependency deprecation warnings remain.
+
+Conclusion
+----------
+All planned RESILIXAI-122 validation objectives were
+completed using functional observations and isolated tests.
+The workflow distinguishes waiting, approved, rejected,
+expired, blocked and non-escalated processing states.
+No real recovery action is authorized or executed.
