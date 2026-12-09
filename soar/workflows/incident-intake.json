@@ -96,8 +96,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1584,
-        -144
+        2256,
+        -240
       ],
       "id": "eab5365a-b845-4680-932f-28567b4c9b0f",
       "name": "Respond Accepted"
@@ -177,8 +177,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1808,
-        -144
+        2480,
+        -240
       ],
       "id": "4269532d-5ae9-416f-a7df-6897b96b7c69",
       "name": "Wait - Human Approval",
@@ -191,8 +191,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2064,
-        -144
+        2720,
+        -240
       ],
       "id": "58a9fe17-cea2-40fa-9e24-582d45b434e8",
       "name": "Validate Human Decision"
@@ -284,8 +284,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        2336,
-        -176
+        3008,
+        -272
       ],
       "id": "04cfe82d-fc64-44fd-9d31-45f7c868fe0c",
       "name": "Route Human Decision"
@@ -297,8 +297,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2560,
-        -320
+        3280,
+        -448
       ],
       "id": "f5341882-5037-44f6-a9a0-ffb10b127ce4",
       "name": "Record Approved Decision"
@@ -310,8 +310,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2560,
-        -160
+        3280,
+        -272
       ],
       "id": "eacfaf1f-2a8d-44fc-9f40-90450d8f97d0",
       "name": "Record Rejected Decision"
@@ -323,21 +323,21 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2560,
-        0
+        3280,
+        -96
       ],
       "id": "cc09f034-e6bc-44f5-8226-e789bcbcf32f",
       "name": "Block Invalid Decision"
     },
     {
       "parameters": {
-        "jsCode": "const data = $input.first().json;\n\nreturn [{\n  json: {\n    ...data,\n    approval_form_url: $execution.resumeFormUrl\n  }\n}];"
+        "jsCode": "const incident = $input.first().json;\n\nif (\n    incident.opa_decision_verified !== true ||\n    incident.grc_context_verified !== true ||\n    incident.severity !== 'critical' ||\n    incident.opa_classification !== 'critical' ||\n    incident.escalation_required !== true ||\n    incident.recommended_action !== 'request_crisis_review' ||\n    incident.simulation !== true ||\n    incident.human_approval_required !== true ||\n    incident.execution_allowed !== false ||\n    incident.automatic_activation !== false\n) {\n    throw new Error('Crisis review safety conditions not satisfied');\n}\n\nreturn [{\n    json: {\n        ...incident,\n        status: 'accepted',\n        requires_escalation: true,\n        crisis_review_required: true,\n        approval_status: 'pending',\n        approval_form_url: $execution.resumeFormUrl,\n        simulation: true,\n        human_approval_required: true,\n        execution_allowed: false,\n        automatic_activation: false\n    }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1360,
-        -144
+        2032,
+        -240
       ],
       "id": "4c0410b8-6b1f-4096-82ee-ebccfeb1f0ff",
       "name": "Prepare Human Approval"
@@ -346,7 +346,7 @@
       "parameters": {
         "url": "={{ \"http://host.docker.internal:8000/api/v1/grc/risks/\" + encodeURIComponent($json.risk_id) + \"/context\" }}",
         "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "genericAuthType": "httpBearerAuth",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -370,6 +370,109 @@
       ],
       "id": "4411b01e-3367-4d5b-bcab-499c08009524",
       "name": "Verify Service Context"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/policies/evaluate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n    incident_id: $json.incident_id,\n    risk_id: $json.risk_id,\n    service_id: $json.service_id,\n    attack_type: $json.attack_type,\n    severity: $json.severity,\n    simulation: $json.simulation\n} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1360,
+        -144
+      ],
+      "id": "71808454-74fb-45b0-b83e-838f1c8795e6",
+      "name": "Evaluate OPA Policy"
+    },
+    {
+      "parameters": {
+        "jsCode": "const incident = $('Verify Service Context').first().json;\nconst decision = $input.first().json;\n\n// Verify incident correlation\nfor (const field of [\n    'incident_id',\n    'risk_id',\n    'service_id',\n    'attack_type'\n]) {\n    if (decision[field] !== incident[field]) {\n        throw new Error(`OPA correlation mismatch: ${field}`);\n    }\n}\n\nif (decision.source_severity !== incident.severity) {\n    throw new Error('OPA severity mismatch');\n}\n\n// Verify safety conditions\nif (\n    incident.grc_context_verified !== true ||\n    incident.simulation !== true ||\n    incident.human_approval_required !== true ||\n    incident.automatic_activation !== false ||\n    decision.input_valid !== true ||\n    decision.simulation !== true ||\n    decision.human_approval_required !== true ||\n    decision.execution_allowed !== false ||\n    decision.policy_version !== '1.0.0'\n) {\n    throw new Error('Unsafe or invalid OPA decision');\n}\n\n// Verify policy consistency\nconst expected = {\n    low: ['normal', false, 'continue_monitoring'],\n    medium: ['high', false, 'request_analyst_review'],\n    high: ['high', false, 'request_analyst_review'],\n    critical: ['critical', true, 'request_crisis_review']\n};\n\nconst rule = expected[incident.severity];\n\nif (\n    !rule ||\n    decision.classification !== rule[0] ||\n    decision.escalation_required !== rule[1] ||\n    decision.recommended_action !== rule[2]\n) {\n    throw new Error('Inconsistent OPA recommendation');\n}\n\nif (\n    typeof decision.reason !== 'string' ||\n    decision.reason.trim().length === 0\n) {\n    throw new Error('Missing OPA decision reason');\n}\n\nreturn [{\n    json: {\n        ...incident,\n        opa_decision_verified: true,\n        opa_policy_version: decision.policy_version,\n        opa_classification: decision.classification,\n        escalation_required: decision.escalation_required,\n        recommended_action: decision.recommended_action,\n        opa_reason: decision.reason,\n        opa_verified_at: new Date().toISOString(),\n        simulation: true,\n        human_approval_required: true,\n        execution_allowed: false,\n        automatic_activation: false\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        -144
+      ],
+      "id": "5bc4f586-a97c-4bbd-a83f-7c1200ea9d96",
+      "name": "Verify OPA Decision"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3ac5f860-1f9f-468b-9e2b-f66b3759f3ed",
+              "leftValue": "={{ $json.escalation_required }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1808,
+        -144
+      ],
+      "id": "56b865c3-f2e5-4a50-b09d-82b81809f0e7",
+      "name": "Is Escalation Required?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const incident = $input.first().json;\n\nif (\n    incident.opa_decision_verified !== true ||\n    incident.escalation_required !== false ||\n    incident.simulation !== true ||\n    incident.human_approval_required !== true ||\n    incident.execution_allowed !== false ||\n    incident.automatic_activation !== false ||\n    !['low', 'medium', 'high'].includes(incident.severity) ||\n    ![\n        'continue_monitoring',\n        'request_analyst_review'\n    ].includes(incident.recommended_action)\n) {\n    throw new Error('Invalid non-escalation decision');\n}\n\nreturn [{\n    json: {\n        ...incident,\n        status: 'not_escalated',\n        final_status: 'no_crisis_escalation',\n        requires_escalation: false,\n        escalation_required: false,\n        crisis_review_required: false,\n        approval_status: 'not_requested',\n        message: 'No PCA/PRA crisis review required',\n        completed_at: new Date().toISOString(),\n        human_approval_required: true,\n        simulation: true,\n        execution_allowed: false,\n        automatic_activation: false\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        -32
+      ],
+      "id": "a9af76ca-5f68-4fe0-9d35-cfd7fa4768d0",
+      "name": "No Crisis Escalation"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2256,
+        -32
+      ],
+      "id": "3f0f2a2d-2816-446a-91dd-12f14a38f10d",
+      "name": "Respond No Escalation"
     }
   ],
   "connections": {
@@ -526,7 +629,58 @@
       "main": [
         [
           {
+            "node": "Evaluate OPA Policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate OPA Policy": {
+      "main": [
+        [
+          {
+            "node": "Verify OPA Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify OPA Decision": {
+      "main": [
+        [
+          {
+            "node": "Is Escalation Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Escalation Required?": {
+      "main": [
+        [
+          {
             "node": "Prepare Human Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Crisis Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Crisis Escalation": {
+      "main": [
+        [
+          {
+            "node": "Respond No Escalation",
             "type": "main",
             "index": 0
           }
