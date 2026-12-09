@@ -1,0 +1,56 @@
+﻿RESILIXAI-116 - Backend JSON payload validation
+
+Validation date: 2026-12-09
+Environment: Local n8n Docker
+Contract version: 1.0
+
+Reviewed files:
+- docs/contracts/incident.schema.json
+- docs/contracts/examples/incident-ddos.json
+- soar/workflows/incident-intake.json
+
+Existing JavaScript validator reviewed:
+- Required fields
+- JSON object structure
+- Unknown properties
+- Field types
+- Schema version
+- Service identifiers
+- Severity values
+- Authorized workflow action
+- UTC timestamp and calendar consistency
+- Mandatory human approval
+- Simulation-only processing
+
+Unit tests:
+Command: python -m pytest tests/test_soar_contracts.py -q
+Result: 30 passed in 1.37s
+
+Webhook validation tests:
+PASS T116-01 - Missing incident_id - HTTP 400
+PASS T116-02 - Invalid schema version - HTTP 400
+PASS T116-03 - Numeric severity - HTTP 400
+PASS T116-04 - Unknown property - HTTP 400
+PASS T116-05 - Invalid calendar date - HTTP 400
+
+Positive regression reference:
+RESILIXAI-115 - EVT-115-FINAL-001
+Valid payload accepted - HTTP 200
+
+Safety:
+All tested invalid payloads were rejected.
+Simulation and human approval safeguards preserved.
+Automatic activation disabled.
+
+Known limitations:
+- Tests use simulated backend payloads.
+- Live backend integration is not yet validated.
+- HTTP 400 is currently used for schema violations.
+- Proposed HTTP 422 convention requires team confirmation.
+- Whitespace-only identifiers are accepted by contract v1.0.
+- Security limitation documented in RESILIXAI-115 remains open.
+
+Conclusion:
+All 35 targeted tests passed.
+Existing validator reused without code changes.
+Live integration validation remains pending.
