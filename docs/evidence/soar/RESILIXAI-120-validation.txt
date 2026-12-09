@@ -1,0 +1,154 @@
+﻿RESILIXAI-120 - HUMAN CRISIS REVIEW VALIDATION
+==============================================
+Date: 2026-12-09
+Branch: feature/soar-escalation-pca-pra
+Environment: local academic simulation
+
+1. IMPLEMENTATION
+-----------------
+- Dynamic human approval form.
+- SOC, GRC, BIA and OPA context displayed.
+- Mandatory human decision and justification.
+- Basic Auth protection.
+- Five-minute approval timeout.
+- Validation based on Prepare Human Approval context.
+- Incident correlation checks.
+- Preservation of business and policy context.
+- Explicit prohibition of real PCA/PRA activation.
+
+2. FUNCTIONAL VALIDATION
+------------------------
+
+T120-01 - Dynamic approval form
+Incident: INC-120-001
+SOC, GRC, BIA and OPA information displayed.
+Result: PASS
+
+T120-02 - Valid human approval
+Incident: INC-120-002
+Service: SVC-PORTAL-DEMO
+Business criticality: 4/5
+Risk score: 16/25
+RTO: 240 minutes
+RPO: 60 minutes
+Decision: approved
+Final status: approved_simulation
+GRC and OPA context preserved.
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T120-03 - Valid human rejection
+Incident: INC-120-003
+Service: SVC-TRANSFER-DEMO
+Business criticality: 5/5
+Risk score: 15/25
+RTO: 60 minutes
+RPO: 15 minutes
+Decision: rejected
+Final status: rejected_by_human
+GRC and OPA context preserved.
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+T120-04 - Invalid justification
+Incident: INC-120-004
+Empty justification: blocked by form.
+Whitespace-only justification: blocked by form.
+JavaScript validation: independently tested.
+Result: PASS
+
+T120-05 - Invalid decision
+Unknown and missing decisions tested using
+the exported JavaScript validation node.
+Invalid decisions rejected.
+Result: PASS (isolated unit test)
+
+T120-06 - Approval timeout
+Incident: INC-120-004
+Incident timestamp: 2026-12-09T19:01:54Z
+Completion: 2026-12-09T19:06:58.439Z
+Decision: null
+Final status: blocked
+Errors: INVALID_DECISION, REASON_REQUIRED
+Execution allowed: false
+Automatic activation: false
+Result: PASS
+
+Functional validation objectives: 6/6 PASS.
+Includes live n8n and isolated JavaScript tests.
+
+3. JAVASCRIPT UNIT TESTS
+-----------------------
+Node.js version: v22.16.0
+
+PASS - Valid approval
+PASS - Valid rejection
+PASS - Empty reason
+PASS - Whitespace reason
+PASS - Missing reason
+PASS - Unknown decision
+PASS - Missing decision
+PASS - Unverified OPA context
+PASS - Unverified GRC context
+PASS - Simulation disabled
+PASS - Missing correlation identifier
+PASS - Unsafe execution permission
+
+Result: 12/12 PASS.
+
+Tests executed against the actual exported
+Validate Human Decision JavaScript code,
+using simulated n8n input and node access.
+
+4. WORKFLOW EXPORT
+------------------
+File: soar/workflows/incident-intake.json
+Nodes: 21
+Credential references removed: 4
+Instance-specific metadata removed.
+Workflow active: false
+Execution retention disabled.
+Dynamic form verification: PASS
+Human decision validation verification: PASS
+Git diff check: PASS
+
+5. EXPORT SECURITY CHECKS
+-------------------------
+Known backend API token: PASS
+Known webhook token: PASS
+Credential references: PASS
+
+No known tokens or credential references
+detected by the performed checks.
+
+6. SAFETY CONSTRAINTS
+---------------------
+Human approval required: true
+Simulation: true
+Execution allowed: false
+Automatic activation: false
+
+No real PCA/PRA activation authorized.
+
+7. KNOWN LIMITATIONS
+--------------------
+- Basic Auth does not establish individual identity.
+- identity_verified remains false.
+- Decisions are not persisted in the central database.
+- Timeout leaves approval_status as pending,
+  while final_status is blocked.
+- Status consistency will be addressed in RESILIXAI-122.
+- Runtime webhook token confidentiality remains unresolved.
+- Disabled execution retention limits technical traceability.
+- Known-token checks are not an exhaustive secret audit.
+- Export requires credential reconfiguration after import.
+- Updated export portability has not been retested.
+- JavaScript unit tests do not replace live integration tests.
+- Academic simulation only, not production-ready.
+
+8. REGRESSION TESTS
+-------------------
+323 passed, 2 skipped, 2 warnings, 27 subtests passed in 39.90s.
+
