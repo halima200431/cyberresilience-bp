@@ -1,0 +1,5 @@
+index=resilix_alerts sourcetype="resilix:alert"
+| table _time timestamp alert_id event_id detector
+    model_version predicted_label attack_type
+    severity attack_score service_id simulation
+| sort 0 - _time

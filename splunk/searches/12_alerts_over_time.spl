@@ -1,0 +1,2 @@
+index=resilix_alerts sourcetype="resilix:alert"
+| timechart span=5m count by detector

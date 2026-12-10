@@ -1,0 +1,3 @@
+index=resilix_alerts sourcetype="resilix:alert"
+| stats count AS alert_count by severity
+| sort - alert_count

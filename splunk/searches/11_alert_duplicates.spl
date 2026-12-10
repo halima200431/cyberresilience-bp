@@ -1,0 +1,6 @@
+index=resilix_alerts sourcetype="resilix:alert"
+| stats count AS occurrences
+    values(event_id) AS event_ids
+    values(detector) AS detectors
+    by alert_id
+| where occurrences > 1
