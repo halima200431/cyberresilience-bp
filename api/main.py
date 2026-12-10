@@ -17,6 +17,8 @@ from .prediction import Predictor
 from .database import Database, Conflict
 from .services.splunk_service import send_alert, SplunkError
 from .grc_schemas import RiskContext
+from .risk_evaluation_schemas import RiskEvaluationRequest, RiskEvaluationResponse
+from grc.risk_engine import evaluate_risk, RiskMappingError
 from grc.bia_risk_link import (
     get_risk_context,
     IntegrationError,
@@ -270,6 +272,9 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
                 'Risk and attack type mismatch',
             )
 
+        return evaluate_opa(payload, request)
+
+    def evaluate_opa(payload, request):
         try:
             decision = request.app.state.opa_client.evaluate(
                 payload
@@ -294,6 +299,33 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
             ) from None
 
         return decision
+
+    @app.post(
+        '/api/v1/risks/evaluate',
+        response_model=RiskEvaluationResponse,
+        dependencies=[Depends(authorized)],
+        responses=documented_errors(400, 401, 404, 422, 500, 502, 503),
+    )
+    def evaluate_registered_risk(payload: RiskEvaluationRequest, request: Request):
+        verify_service(request, payload.service_id)
+        try:
+            result = evaluate_risk(
+                payload.service_id, payload.attack_type, payload.risk_id
+            )
+        except UnknownRiskError:
+            raise ApiError(404, 'NOT_FOUND', 'Risk not found') from None
+        except RiskMappingError:
+            raise ApiError(422, 'VALIDATION_ERROR', 'Risk and incident context mismatch') from None
+        except (IntegrationError, OSError, csv.Error, ValueError, KeyError):
+            raise ApiError(503, 'SERVICE_UNAVAILABLE', 'GRC/BIA assessment unavailable') from None
+
+        # Project precisely the six fields required by the existing OPA contract.
+        opa_input = payload.model_dump(mode='json')
+        opa_input['risk_id'] = result['context']['risk_id']
+        decision = evaluate_opa(opa_input, request)
+        return RiskEvaluationResponse.model_validate({
+            **result, 'opa_decision': decision,
+        })
 
     return app
 

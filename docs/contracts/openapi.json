@@ -947,6 +947,115 @@
           }
         }
       }
+    },
+    "/api/v1/risks/evaluate": {
+      "post": {
+        "operationId": "evaluateRegisteredRisk",
+        "summary": "Evaluate a registered inherent risk and incident policy",
+        "responses": {
+          "200": {
+            "description": "Inherent assessment and validated policy recommendation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskEvaluationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload invalid or unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Invalid upstream response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiskEvaluationRequest"
+              }
+            }
+          }
+        },
+        "description": "Read-only GRC/BIA assessment and existing OPA decision. Optional risk_id is resolved by exact service_id and attack_type. No SOAR dispatch or execution."
+      }
     }
   },
   "components": {
@@ -1110,6 +1219,296 @@
       },
       "Detection": {
         "$ref": "./detection.schema.json"
+      },
+      "RiskAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "probability": {
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Probability",
+            "type": "integer"
+          },
+          "impact": {
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Impact",
+            "type": "integer"
+          },
+          "risk_score": {
+            "maximum": 25,
+            "minimum": 1,
+            "title": "Risk Score",
+            "type": "integer"
+          },
+          "risk_level": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "assessment_basis": {
+            "const": "inherent",
+            "title": "Assessment Basis",
+            "type": "string"
+          },
+          "probability_rationale": {
+            "pattern": "\\S",
+            "title": "Probability Rationale",
+            "type": "string"
+          },
+          "impact_rationale": {
+            "pattern": "\\S",
+            "title": "Impact Rationale",
+            "type": "string"
+          },
+          "security_controls": {
+            "pattern": "\\S",
+            "title": "Security Controls",
+            "type": "string"
+          },
+          "risk_owner": {
+            "pattern": "\\S",
+            "title": "Risk Owner",
+            "type": "string"
+          },
+          "treatment_strategy": {
+            "enum": [
+              "mitigate",
+              "avoid",
+              "transfer",
+              "accept"
+            ],
+            "title": "Treatment Strategy",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_treatment",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "probability",
+          "impact",
+          "risk_score",
+          "risk_level",
+          "assessment_basis",
+          "probability_rationale",
+          "impact_rationale",
+          "security_controls",
+          "risk_owner",
+          "treatment_strategy",
+          "status"
+        ],
+        "title": "RiskAssessment",
+        "type": "object"
+      },
+      "RiskContext": {
+        "additionalProperties": false,
+        "properties": {
+          "risk_id": {
+            "pattern": "\\S",
+            "title": "Risk Id",
+            "type": "string"
+          },
+          "risk_name": {
+            "pattern": "\\S",
+            "title": "Risk Name",
+            "type": "string"
+          },
+          "service_id": {
+            "enum": [
+              "SVC-PORTAL-DEMO",
+              "SVC-TRANSFER-DEMO",
+              "SVC-REPORTING-DEMO"
+            ],
+            "title": "Service Id",
+            "type": "string"
+          },
+          "service_name": {
+            "pattern": "\\S",
+            "title": "Service Name",
+            "type": "string"
+          },
+          "asset_id": {
+            "pattern": "\\S",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "attack_type": {
+            "pattern": "\\S",
+            "title": "Attack Type",
+            "type": "string"
+          },
+          "risk_score": {
+            "maximum": 25,
+            "minimum": 1,
+            "title": "Risk Score",
+            "type": "integer"
+          },
+          "risk_level": {
+            "enum": [
+              "low",
+              "moderate",
+              "high",
+              "critical"
+            ],
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "business_criticality": {
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Business Criticality",
+            "type": "integer"
+          },
+          "rto_minutes": {
+            "minimum": 1,
+            "title": "Rto Minutes",
+            "type": "integer"
+          },
+          "rpo_minutes": {
+            "minimum": 0,
+            "title": "Rpo Minutes",
+            "type": "integer"
+          },
+          "workaround": {
+            "pattern": "\\S",
+            "title": "Workaround",
+            "type": "string"
+          },
+          "recovery_objectives_hypothetical": {
+            "const": true,
+            "title": "Recovery Objectives Hypothetical",
+            "type": "boolean"
+          },
+          "human_approval_required": {
+            "const": true,
+            "title": "Human Approval Required",
+            "type": "boolean"
+          },
+          "simulation": {
+            "const": true,
+            "title": "Simulation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "risk_id",
+          "risk_name",
+          "service_id",
+          "service_name",
+          "asset_id",
+          "attack_type",
+          "risk_score",
+          "risk_level",
+          "business_criticality",
+          "rto_minutes",
+          "rpo_minutes",
+          "workaround",
+          "recovery_objectives_hypothetical",
+          "human_approval_required",
+          "simulation"
+        ],
+        "title": "RiskContext",
+        "type": "object"
+      },
+      "RiskEvaluationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "incident_id": {
+            "pattern": "\\S",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "risk_id": {
+            "anyOf": [
+              {
+                "pattern": "^RISK-[0-9]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Risk Id"
+          },
+          "service_id": {
+            "enum": [
+              "SVC-PORTAL-DEMO",
+              "SVC-TRANSFER-DEMO",
+              "SVC-REPORTING-DEMO"
+            ],
+            "title": "Service Id",
+            "type": "string"
+          },
+          "attack_type": {
+            "pattern": "\\S",
+            "title": "Attack Type",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "simulation": {
+            "const": true,
+            "title": "Simulation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "incident_id",
+          "service_id",
+          "attack_type",
+          "severity",
+          "simulation"
+        ],
+        "title": "RiskEvaluationRequest",
+        "type": "object"
+      },
+      "RiskEvaluationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/RiskContext"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/RiskAssessment"
+          },
+          "opa_decision": {
+            "$ref": "#/components/schemas/OpaDecision"
+          }
+        },
+        "required": [
+          "context",
+          "assessment",
+          "opa_decision"
+        ],
+        "title": "RiskEvaluationResponse",
+        "type": "object"
       }
     }
   }
