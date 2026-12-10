@@ -1,0 +1,4 @@
+index=resilix_alerts sourcetype="resilix:alert"
+| search alert_id="ALT-E2E-265d186454f7-EXTERNAL"
+| table _time timestamp alert_id event_id detector
+    attack_type severity attack_score service_id simulation
