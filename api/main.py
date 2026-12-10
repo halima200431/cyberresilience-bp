@@ -15,6 +15,7 @@ from jsonschema import ValidationError as SchemaError
 from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
 from .prediction import Predictor
 from .database import Database, Conflict
+from .services.splunk_service import send_alert, SplunkError
 from .grc_schemas import RiskContext
 from grc.bia_risk_link import (
     get_risk_context,
@@ -30,6 +31,32 @@ from .opa_client import (
 
 logger = logging.getLogger(__name__)
 bearer = HTTPBearer(auto_error=False)
+
+
+def publish_alert_to_splunk(alert: dict) -> None:
+    """Publish a newly persisted alert to Splunk HEC."""
+
+    enabled = os.getenv(
+        "SPLUNK_ENABLED", "false"
+    ).strip().lower() == "true"
+
+    if not enabled:
+        return
+
+    try:
+        send_alert(alert)
+
+        logger.info(
+            "Alert %s accepted by Splunk HEC",
+            alert["alert_id"]
+        )
+
+    except SplunkError as exc:
+        logger.warning(
+            "Splunk delivery not confirmed for alert %s: %s",
+            alert["alert_id"],
+            exc
+        )
 
 
 class ApiError(Exception):
@@ -134,10 +161,13 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
             request.app.state.validators['detection'].validate(result)
             return result
         result, created = request.app.state.database.record_detection(data, make_result)
+        if created and result["alert"] is not None:
+            publish_alert_to_splunk(result["alert"])
+
         response.status_code = 201 if created else 200
+
         # Return the exact persisted payload; do not inject optional null fields.
         return JSONResponse(status_code=response.status_code, content=result)
-
     @app.post('/api/v1/alerts', status_code=201, response_model=Alert, response_model_exclude_none=True, dependencies=[Depends(authorized)], responses={200: {'model': Alert, 'description': 'Identical replay'}, **documented_errors(400,401,404,409,422,500,503)})
     def create_alert(payload: Alert, request: Request, response: Response):
         data = payload.model_dump(mode='json', exclude_none=True)
@@ -147,6 +177,9 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
             raise ApiError(422, 'VALIDATION_ERROR', 'Invalid alert contract') from None
         verify_service(request, payload.service_id)
         result, created = request.app.state.database.record_alert(data)
+        if created:
+            publish_alert_to_splunk(result)
+
         response.status_code = 201 if created else 200
         return result
 
