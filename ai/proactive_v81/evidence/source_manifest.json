@@ -1,0 +1,42 @@
+{
+  "AIT-Alerts/ait_ads.zip": {
+    "sha256": "9f0595c4ebe56ac9223763881f55369dd4f249a8108064e4ae108eb3309aeeb9",
+    "bytes": 96202946
+  },
+  "AIT-Alerts/labels.csv": {
+    "sha256": "633e09b42772eabbbe5b48598220860eead60b7352efb01973fc45a5034290c0",
+    "bytes": 3703
+  },
+  "AIT-Netflow/fox_netflows.zip": {
+    "sha256": "e2bfacdfe9822109c807300f941d0a0c9fa1b370bcf2822fd12f27ed23928381",
+    "bytes": 25870023
+  },
+  "AIT-Netflow/harrison_netflows.zip": {
+    "sha256": "3b4a0cbe9355b65890a8364a6309c5ac9da50b88095dee9d608dd91c13398834",
+    "bytes": 31245912
+  },
+  "AIT-Netflow/russellmitchell_netflows.zip": {
+    "sha256": "760e37d2c862c72604920cc1334768d8e582056b6979a3b160923b73525b0186",
+    "bytes": 20849591
+  },
+  "AIT-Netflow/santos_netflows.zip": {
+    "sha256": "72a37bb3e69a4e17103bacdd75d50817427bdfb6deaf06430ba3b942d462e328",
+    "bytes": 25726503
+  },
+  "AIT-Netflow/shaw_netflows.zip": {
+    "sha256": "c9c432b6eb64b89ba6c941dcd2cd3b13a7d57236fd92cc9c5c1d1bbab5cdeacb",
+    "bytes": 37791047
+  },
+  "AIT-Netflow/wardbeck_netflows.zip": {
+    "sha256": "9269999153f6a08522045d3f9102e6005ce719e7b1cd51ff4034455930d19a52",
+    "bytes": 34616579
+  },
+  "AIT-Netflow/wheeler_netflows.zip": {
+    "sha256": "d328705dbd6df28e225274624b830e6be2589a2339929daaa0f7154ba33859c8",
+    "bytes": 41199118
+  },
+  "AIT-Netflow/wilson_netflows.zip": {
+    "sha256": "130d9c0cdafc5a958db38ce05ebf8965618e5936c0a604af71dfa32639812749",
+    "bytes": 56386626
+  }
+}

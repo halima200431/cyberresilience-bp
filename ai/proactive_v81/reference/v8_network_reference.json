@@ -1,0 +1,288 @@
+{
+  "cv": {
+    "method": "boosting",
+    "alpha": 0.0001,
+    "metrics": {
+      "tp": 149,
+      "fp": 21,
+      "fn": 167,
+      "tn": 79307,
+      "precision": 0.8764705882352941,
+      "recall": 0.47151898734177217,
+      "f1": 0.6131687242798354,
+      "fpr_target": 0.0002647236789027834,
+      "workload": 0.031766841468334,
+      "outside_annotated_attack_priorities": 21,
+      "other_attack_priorities": 0,
+      "excluded_windows": 6,
+      "excluded_priorities": 3,
+      "coverage": 1.0,
+      "hits": 6,
+      "eligible": 6,
+      "mttd_seconds": 125.0,
+      "opportunities": [
+        {
+          "scenario": "fox",
+          "eligible": true,
+          "observed_target_windows": 77,
+          "first_decision": 1642507170,
+          "early_start": 1642507140.0,
+          "critical_start": 1642509480.0,
+          "latency_seconds": 30.0,
+          "margin_seconds": 2310.0
+        },
+        {
+          "scenario": "harrison",
+          "eligible": true,
+          "observed_target_windows": 101,
+          "first_decision": 1644304050,
+          "early_start": 1644303900.0,
+          "critical_start": 1644306959.0,
+          "latency_seconds": 150.0,
+          "margin_seconds": 2909.0
+        },
+        {
+          "scenario": "russellmitchell",
+          "eligible": true,
+          "observed_target_windows": 114,
+          "first_decision": 1642993380,
+          "early_start": 1642993260.0,
+          "critical_start": 1642996699.0,
+          "latency_seconds": 120.0,
+          "margin_seconds": 3319.0
+        },
+        {
+          "scenario": "santos",
+          "eligible": true,
+          "observed_target_windows": 15,
+          "first_decision": 1642418490,
+          "early_start": 1642418100.0,
+          "critical_start": 1642418578.0,
+          "latency_seconds": 390.0,
+          "margin_seconds": 88.0
+        },
+        {
+          "scenario": "shaw",
+          "eligible": true,
+          "observed_target_windows": 5,
+          "first_decision": 1643467050,
+          "early_start": 1643467020.0,
+          "critical_start": 1643467180.0,
+          "latency_seconds": 30.0,
+          "margin_seconds": 130.0
+        },
+        {
+          "scenario": "wardbeck",
+          "eligible": true,
+          "observed_target_windows": 4,
+          "first_decision": 1642939830,
+          "early_start": 1642939800.0,
+          "critical_start": 1642939937.0,
+          "latency_seconds": 30.0,
+          "margin_seconds": 107.0
+        }
+      ]
+    },
+    "timing": {
+      "pairs": [
+        {
+          "scenario": "fox",
+          "ai": 30.0,
+          "baseline": 1110.0,
+          "gain": 1080.0,
+          "status": "both"
+        },
+        {
+          "scenario": "harrison",
+          "ai": 150.0,
+          "baseline": 690.0,
+          "gain": 540.0,
+          "status": "both"
+        },
+        {
+          "scenario": "russellmitchell",
+          "ai": 120.0,
+          "baseline": 3360.0,
+          "gain": 3240.0,
+          "status": "both"
+        },
+        {
+          "scenario": "santos",
+          "ai": 390.0,
+          "baseline": 420.0,
+          "gain": 30.0,
+          "status": "both"
+        },
+        {
+          "scenario": "shaw",
+          "ai": 30.0,
+          "baseline": 120.0,
+          "gain": 90.0,
+          "status": "both"
+        },
+        {
+          "scenario": "wardbeck",
+          "ai": 30.0,
+          "baseline": 90.0,
+          "gain": 60.0,
+          "status": "both"
+        }
+      ],
+      "both": 6,
+      "eligible": 6,
+      "paired_ai_mttd": 125.0,
+      "paired_rule_mttd": 965.0,
+      "mean_gain_seconds": 840.0,
+      "reduction": 0.8704663212435233
+    },
+    "checks": {
+      "precision": true,
+      "recall": false,
+      "f1": false,
+      "workload": true,
+      "coverage": true,
+      "reduction": true,
+      "paired_all": true
+    }
+  },
+  "test": {
+    "metrics": {
+      "tp": 82,
+      "fp": 0,
+      "fn": 5,
+      "tn": 31023,
+      "precision": 1.0,
+      "recall": 0.9425287356321839,
+      "f1": 0.9704142011834319,
+      "fpr_target": 0.0,
+      "workload": 0.0,
+      "outside_annotated_attack_priorities": 0,
+      "other_attack_priorities": 0,
+      "excluded_windows": 4,
+      "excluded_priorities": 3,
+      "coverage": 1.0,
+      "hits": 2,
+      "eligible": 2,
+      "mttd_seconds": 60.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "observed_target_windows": 42,
+          "first_decision": 1643528160,
+          "early_start": 1643528113.0,
+          "critical_start": 1643529406.0,
+          "latency_seconds": 47.0,
+          "margin_seconds": 1246.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "observed_target_windows": 45,
+          "first_decision": 1644231510,
+          "early_start": 1644231437.0,
+          "critical_start": 1644232827.0,
+          "latency_seconds": 73.0,
+          "margin_seconds": 1317.0
+        }
+      ]
+    },
+    "timing": {
+      "pairs": [
+        {
+          "scenario": "wheeler",
+          "ai": 47.0,
+          "baseline": 257.0,
+          "gain": 210.0,
+          "status": "both"
+        },
+        {
+          "scenario": "wilson",
+          "ai": 73.0,
+          "baseline": 133.0,
+          "gain": 60.0,
+          "status": "both"
+        }
+      ],
+      "both": 2,
+      "eligible": 2,
+      "paired_ai_mttd": 60.0,
+      "paired_rule_mttd": 195.0,
+      "mean_gain_seconds": 135.0,
+      "reduction": 0.6923076923076923
+    },
+    "checks": {
+      "precision": true,
+      "recall": true,
+      "f1": true,
+      "workload": true,
+      "coverage": true,
+      "reduction": true,
+      "paired_all": true
+    },
+    "watch_or_review_metrics": {
+      "tp": 86,
+      "fp": 903,
+      "fn": 1,
+      "tn": 30120,
+      "precision": 0.08695652173913043,
+      "recall": 0.9885057471264368,
+      "f1": 0.15985130111524162,
+      "fpr_target": 0.02910743641814138,
+      "workload": 3.492892370176966,
+      "outside_annotated_attack_priorities": 893,
+      "other_attack_priorities": 10,
+      "excluded_windows": 4,
+      "excluded_priorities": 3,
+      "coverage": 1.0,
+      "hits": 2,
+      "eligible": 2,
+      "mttd_seconds": 60.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "observed_target_windows": 42,
+          "first_decision": 1643528160,
+          "early_start": 1643528113.0,
+          "critical_start": 1643529406.0,
+          "latency_seconds": 47.0,
+          "margin_seconds": 1246.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "observed_target_windows": 45,
+          "first_decision": 1644231510,
+          "early_start": 1644231437.0,
+          "critical_start": 1644232827.0,
+          "latency_seconds": 73.0,
+          "margin_seconds": 1317.0
+        }
+      ]
+    }
+  },
+  "selection": {
+    "branch": "network",
+    "winner": "boosting",
+    "alphas": {
+      "random_forest": 0.0001,
+      "lstm": 0.00025,
+      "boosting": 0.0001
+    },
+    "train": [
+      "fox",
+      "harrison",
+      "russellmitchell",
+      "santos",
+      "shaw"
+    ],
+    "calibration": "wardbeck",
+    "test": [
+      "wheeler",
+      "wilson"
+    ],
+    "policy": "coverage, all gates, workload, count of gates, F1, recall, workload; dev only",
+    "cv_selection_optimistic": true
+  }
+}
