@@ -1,0 +1,20 @@
+index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run="REMPLACER_RUN_ID" v81_scenario="*"
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| eval heure_ok=if(_time=v81_end,1,0)
+| stats count as events dc(v81_id) as unique_scores sum(v81_ai) as priority_windows sum(v81_rule) as rule_windows sum(heure_ok) as matching_times
+| eval duplicates=events-unique_scores
