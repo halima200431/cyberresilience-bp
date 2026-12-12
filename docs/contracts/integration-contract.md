@@ -56,7 +56,7 @@ Rego accepte aussi normal et moderate, mais le contrat commun v1 utilise uniquem
 
 ## FastAPI et n8n
 
-Le document `openapi.json` spécifie les routes, méthodes, entrées/sorties et erreurs prévues. Les routes /api/v1/predict, /api/v1/explain et /api/v1/risks/evaluate pourront être ajoutées après accord sur le format des 78 variables et sur l'interface du calcul GRC; elles ne sont pas nécessaires à l'échange de l'alerte qualifiée dans cette version. Le serveur FastAPI n'est pas livré par cette story de définition.
+Le document `openapi.json` spécifie les routes, méthodes, entrées/sorties et erreurs prévues. Les routes /api/v1/predict et /api/v1/explain pourront être ajoutées après accord sur le format des variables. Le Sprint 2 propose POST /api/v1/risks/evaluate, décrit dans openapi.json et docs/grc/risk-evaluation-api.md; son format reste soumis à revue collective. Cette route ne transmet aucune décision à n8n. Le serveur FastAPI n'est pas livré par cette story de définition.
 
 n8n : `POST /webhook/resilix-incident`, JSON conforme à `incident.schema.json` existant (12 champs obligatoires). Aucun champ OPA supplémentaire n'est ajouté. Le backend n'envoie un incident que si une décision OPA valide et correspondante recommande request_crisis_review, avec escalation_required=true; le workflow_action du contrat SOAR reste request_crisis_review. L'accusé de réception reprend event_id, incident_id, status=accepted, simulation=true; il signifie uniquement prise en charge. Voir le contrat SOAR pour les champs détaillés. L'identité du décideur provient d'une authentification vérifiée, jamais d'un champ libre envoyé par le client. L'approbation humaine ne permet aucune exécution réelle.
 
