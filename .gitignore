@@ -17,3 +17,6 @@ models/*.keras
 mlruns/
 mlartifacts/
 mlflow.db-*
+
+# Shared Random Forest E0 reference model
+!models/random_forest.joblib
