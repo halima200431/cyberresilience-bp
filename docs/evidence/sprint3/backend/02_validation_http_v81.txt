@@ -1,0 +1,124 @@
+﻿========== 1. FASTAPI STARTUP ==========
+Health: 200 {'status': 'ok'}
+
+========== 2. OPENAPI ==========
+/api/v1/detections OK
+/api/v1/alerts OK
+/api/v1/surveillance OK
+/api/v1/policies/evaluate OK
+
+========== 3. V8.1 SCORES ==========
+Priority: False
+HTTP: 201
+{
+  "score": {
+    "schema_version": "1.0",
+    "event_kind": "surveillance_score",
+    "event_id": "v81-d5720280c5c483a587a3201f6080c01ae74d2eccdf1080f2abc2578794b4b945",
+    "score_id": "v81-d5720280c5c483a587a3201f6080c01ae74d2eccdf1080f2abc2578794b4b945",
+    "correlation_id": "v81-d5720280c5c483a587a3201f6080c01ae74d2eccdf1080f2abc2578794b4b945",
+    "run_id": "smoke-f4479f7c0b7b4a5695ec6dd3708b29ae",
+    "scenario": "synthetic-smoke",
+    "detector": "gradient_boosting",
+    "model_version": "8.1",
+    "service_id": "SVC-PORTAL-DEMO",
+    "window_start": "2026-12-12T19:49:00Z",
+    "window_end": "2026-12-12T19:49:30Z",
+    "decision_timestamp": "2026-12-12T19:49:30Z",
+    "score": 0.1,
+    "threshold": 0.8223336775570512,
+    "hold_seconds": 120,
+    "raw_priority": false,
+    "priority": false,
+    "rule": false,
+    "qualification_status": "not_required",
+    "action_mode": "human_review",
+    "simulation": true,
+    "replay": true,
+    "test_only": true
+  },
+  "ingested_at": "2026-12-12T19:50:15.387224Z"
+}
+Priority: True
+HTTP: 201
+{
+  "score": {
+    "schema_version": "1.0",
+    "event_kind": "surveillance_score",
+    "event_id": "v81-32870150245069535907c10e3c1102d1a139d052117b1a1de4bfc8549537802d",
+    "score_id": "v81-32870150245069535907c10e3c1102d1a139d052117b1a1de4bfc8549537802d",
+    "correlation_id": "v81-32870150245069535907c10e3c1102d1a139d052117b1a1de4bfc8549537802d",
+    "run_id": "smoke-f4479f7c0b7b4a5695ec6dd3708b29ae",
+    "scenario": "synthetic-smoke",
+    "detector": "gradient_boosting",
+    "model_version": "8.1",
+    "service_id": "SVC-PORTAL-DEMO",
+    "window_start": "2026-12-12T19:49:30Z",
+    "window_end": "2026-12-12T19:50:00Z",
+    "decision_timestamp": "2026-12-12T19:50:00Z",
+    "score": 0.9,
+    "threshold": 0.8223336775570512,
+    "hold_seconds": 120,
+    "raw_priority": true,
+    "priority": true,
+    "rule": false,
+    "qualification_status": "pending_review",
+    "action_mode": "human_review",
+    "simulation": true,
+    "replay": true,
+    "test_only": true
+  },
+  "ingested_at": "2026-12-12T19:50:15.410387Z"
+}
+
+========== 4. IDENTICAL REPLAY ==========
+HTTP: 200
+
+========== 5. CONFLICT ==========
+HTTP: 409
+
+========== 6. INVALID SCORE ==========
+HTTP: 422
+
+========== 7. CONSULTATION ==========
+Stored scores: 2
+Priority scores: 1
+
+========== 8. AUTHENTICATION ==========
+Without token: 401
+
+========== 9. NO AUTOMATIC ALERT ==========
+SOC alerts: 0
+
+========== 10. SQLITE ==========
+surveillance_v81 : 2
+alerts : 0
+detections : 0
+SQLite connection closed: OK
+
+Server stopped: OK
+
+========== SERVER LOG ==========
+INFO:     Started server process [5916]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:48166 (Press CTRL+C to quit)
+INFO:     127.0.0.1:36151 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36151 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36151 - "POST /api/v1/surveillance HTTP/1.1" 201 Created
+INFO:     127.0.0.1:36151 - "POST /api/v1/surveillance HTTP/1.1" 201 Created
+INFO:     127.0.0.1:36151 - "POST /api/v1/surveillance HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36151 - "POST /api/v1/surveillance HTTP/1.1" 409 Conflict
+INFO:     127.0.0.1:36151 - "POST /api/v1/surveillance HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:36151 - "GET /api/v1/surveillance?run_id=smoke-f4479f7c0b7b4a5695ec6dd3708b29ae HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36151 - "GET /api/v1/surveillance?run_id=smoke-f4479f7c0b7b4a5695ec6dd3708b29ae&priority=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36151 - "GET /api/v1/surveillance HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:36151 - "GET /api/v1/alerts HTTP/1.1" 200 OK
+
+
+Temporary directory cleaned: OK
+
+========== FINAL RESULT ==========
+ALL V8.1 LIVE HTTP CHECKS PASSED
+
+Exit code: 0

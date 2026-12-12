@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "ticket": "RESILIXAI-144",
+  "model_sha256": "71d0cf081ea3f2fe20e7ca6bfc541a61f527ae4b4dcc586d66b7b03edba1d8f9",
+  "versions": {
+    "numpy": "2.3.5",
+    "scikit-learn": "1.8.0",
+    "scipy": "1.17.0",
+    "joblib": "1.5.3",
+    "threadpoolctl": "3.6.0",
+    "torch": "2.10.0+cpu"
+  },
+  "algorithm": "HistGradientBoostingClassifier",
+  "features": 56,
+  "base_features": 12,
+  "window_seconds": 30,
+  "threshold": 0.8223336775570512,
+  "hold_seconds": 120,
+  "synthetic_windows": 20,
+  "synthetic_priorities": 0,
+  "validation_scope": "synthetic replay and unit tests; not independent performance, live collection, or backend integration"
+}

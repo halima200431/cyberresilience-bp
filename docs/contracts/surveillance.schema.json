@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RESILIX AI - V8.1 surveillance score v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_kind",
+    "event_id",
+    "score_id",
+    "correlation_id",
+    "run_id",
+    "scenario",
+    "detector",
+    "model_version",
+    "service_id",
+    "window_start",
+    "window_end",
+    "decision_timestamp",
+    "score",
+    "threshold",
+    "hold_seconds",
+    "raw_priority",
+    "priority",
+    "rule",
+    "qualification_status",
+    "action_mode",
+    "simulation",
+    "replay",
+    "test_only"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_kind": {
+      "const": "surveillance_score"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^v81-[0-9a-f]{64}$"
+    },
+    "score_id": {
+      "type": "string",
+      "pattern": "^v81-[0-9a-f]{64}$"
+    },
+    "correlation_id": {
+      "type": "string",
+      "pattern": "^v81-[0-9a-f]{64}$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "scenario": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "detector": {
+      "const": "gradient_boosting"
+    },
+    "model_version": {
+      "const": "8.1"
+    },
+    "service_id": {
+      "enum": [
+        "SVC-PORTAL-DEMO",
+        "SVC-TRANSFER-DEMO",
+        "SVC-REPORTING-DEMO"
+      ]
+    },
+    "window_start": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "window_end": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "decision_timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "threshold": {
+      "const": 0.8223336775570512
+    },
+    "hold_seconds": {
+      "const": 120
+    },
+    "raw_priority": {
+      "type": "boolean"
+    },
+    "priority": {
+      "type": "boolean"
+    },
+    "rule": {
+      "type": "boolean"
+    },
+    "qualification_status": {
+      "enum": [
+        "pending_review",
+        "not_required"
+      ]
+    },
+    "action_mode": {
+      "const": "human_review"
+    },
+    "simulation": {
+      "const": true
+    },
+    "replay": {
+      "const": true
+    },
+    "test_only": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "priority": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "qualification_status": {
+            "const": "pending_review"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "qualification_status": {
+            "const": "not_required"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "raw_priority": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "priority": {
+            "const": true
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "run_id": "replay146-20261212-182955-51a5af9b",
+  "source_sha256": "13e79c976774cda09d4f74035e1b4f9b184754165828c341e879c678746786d5",
+  "scope": "historical test-only; read-only API and exported Splunk IDs; not live detection or GRC/SOAR",
+  "scenario_counts": {
+    "wheeler": 13855,
+    "wilson": 17259
+  },
+  "persisted": 31114,
+  "priorities": 117,
+  "nonpriorities": 30997,
+  "auth_rejection": 401,
+  "pagination_rejection": 422,
+  "all_payloads_match": true,
+  "prior_retransmissions": 119,
+  "prior_qualified_alerts_unchanged": true,
+  "api_count": 31114,
+  "splunk_count": 31114,
+  "api_duplicates": 0,
+  "splunk_duplicates": 0,
+  "missing_in_splunk": 0,
+  "missing_in_api": 0,
+  "splunk_csv_sha256": "2872bdaf98214a074b417dd64fe8a6278e7eab7a7e9f89dde2dbd2831a929c06"
+}

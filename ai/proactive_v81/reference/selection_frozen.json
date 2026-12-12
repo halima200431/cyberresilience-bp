@@ -1,0 +1,26 @@
+{
+  "winner": "boosting",
+  "alphas": {
+    "random_forest": 0.001,
+    "lstm": 0.001,
+    "boosting": 0.001
+  },
+  "policy": "coverage, workload<=0.5/hour, F1, recall, lower workload (development only)",
+  "test_reused": true,
+  "primary_rule": "rules_scan_web",
+  "v6_reference_alpha": 0.001,
+  "training": [
+    "fox",
+    "harrison",
+    "russellmitchell",
+    "santos",
+    "shaw"
+  ],
+  "calibration": [
+    "wardbeck"
+  ],
+  "test": [
+    "wheeler",
+    "wilson"
+  ]
+}

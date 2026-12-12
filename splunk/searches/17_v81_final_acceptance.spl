@@ -1,0 +1,11 @@
+index=resilix_alerts sourcetype="resilix:v81:score"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| search v81_run="replay146-20261212-182955-51a5af9b"
+| eval time_ok=if(_time=tonumber(v81_end),1,0), source_bad=if(source="resilix:proactive_v81",0,1)
+| stats count as events dc(v81_id) as unique_scores sum(time_ok) as matching_times sum(v81_ai) as priorities sum(v81_rule) as rules sum(source_bad) as unexpected_sources
+| eval duplicates_or_missing_ids=events-unique_scores

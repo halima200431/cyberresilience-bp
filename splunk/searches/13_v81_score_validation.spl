@@ -1,0 +1,9 @@
+index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=priority output=v81_priority
+| search v81_run="REPLACE_WITH_RUN_ID"
+| eval time_match=if(_time=tonumber(v81_end),1,0)
+| stats count as events dc(v81_id) as unique_scores sum(v81_priority) as priority_windows sum(time_match) as matching_times
+| eval duplicates=events-unique_scores

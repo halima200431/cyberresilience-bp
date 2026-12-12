@@ -89,3 +89,7 @@ Consigner les validations réelles (nom, date, commentaire Jira ou PR, version) 
 ## Extension RESILIXAI-69 — backend E0
 
 `POST /api/v1/detections` uses `detection-request.schema.json` and `detection.schema.json`. It persists BENIGN and ATTACK; only ATTACK produces an alert using supplied SOC context. The existing qualified alert schema is unchanged. See `../backend-api.md`. Collective approval of the integration contract is not implied.
+
+## Extension proposée RESILIXAI-145 — V8.1 surveillance
+
+Contrat additif `surveillance.schema.json`, séparé des alertes qualifiées et des résultats RF. `POST /api/v1/surveillance` (Bearer) enregistre un score simulé, `GET` permet sa consultation paginée. `score_id`, `event_id` et `correlation_id` identifient la fenêtre dans le rejeu et reprennent le score_id Splunk; conserver le même run_id. Le service métier est fourni explicitement comme contexte fictif, non inféré. `decision_timestamp` est la fin logique de fenêtre lors du rejeu, pas l'heure réelle de calcul; `ingested_at` est attribué par le backend. Un score élevé ou maintenu demande une revue humaine, sans alerte ATTACK, incident, publication HEC ni appel GRC/OPA/n8n automatique. 201 à la création, 200 au rejeu identique, 409 si le même identifiant porte un contenu différent. La qualification et la promotion explicite vers le flux SOC restent à coordonner avec M1/GRC/SOAR. Validation collective requise.

@@ -1,0 +1,604 @@
+<form version="1.1" theme="dark">
+  <label>RESILIX AI — SOC | Détection précoce V8.1</label>
+  <description>Gradient Boosting • fenêtres de 30 s • surveillance et revue humaine • rejeu simulé, pas une prédiction d’attaque.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="time" token="period" searchWhenChanged="true">
+      <label>Période des événements (temps original)</label>
+      <default>
+        <earliest>0</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+    <input type="dropdown" token="run" searchWhenChanged="true">
+      <label>Exécution de rejeu (run_id)</label>
+      <fieldForLabel>v81_run</fieldForLabel>
+      <fieldForValue>v81_run</fieldForValue>
+      <selectFirstChoice>true</selectFirstChoice>
+      <search>
+        <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| where isnotnull(v81_run)
+| stats max(_indextime) as last_indexed by v81_run
+| sort 0 -last_indexed
+| fields v81_run</query>
+        <earliest>0</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+    <input type="dropdown" token="scenario" searchWhenChanged="true">
+      <label>Scénario</label>
+      <choice value="*">Tous les scénarios du rejeu</choice>
+      <default>*</default>
+      <fieldForLabel>v81_scenario</fieldForLabel>
+      <fieldForValue>v81_scenario</fieldForValue>
+      <search>
+        <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| search v81_run=$run|s$
+| stats count by v81_scenario
+| sort 0 v81_scenario
+| fields v81_scenario</query>
+        <earliest>0</earliest>
+        <latest>now</latest>
+      </search>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <html>
+        <h3>01 / Supervision SOC — rejeu V8.1</h3>
+        <p>Sélectionner un seul run. Les compteurs dédupliquent les score_id ; les anomalies de transport restent visibles dans le contrôle qualité. Une priorité de surveillance n’est pas une attaque confirmée. Le score n’est pas une probabilité calibrée. Les graphiques agrègent par 5 min ; les fenêtres de 30 s restent intactes dans les données et la chronologie.</p>
+      </html>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <single>
+        <title>Fenêtres analysées</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| stats count as valeur</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">0</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Fenêtres prioritaires IA</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| stats sum(v81_ai) as valeur
+| eval valeur=coalesce(valeur,0)</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">0</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Fenêtres signalées par les règles</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| stats sum(v81_rule) as valeur
+| eval valeur=coalesce(valeur,0)</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">0</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Score IA maximal</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| stats max(v81_score) as valeur
+| eval valeur=round(valeur,3)</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">0.000</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <chart>
+        <title>Score IA et seuil gelé — maximum par tranche de 5 min</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| timechart span=5m cont=false max(v81_score) as "Score IA (max)" max(v81_threshold) as "Seuil V8.1"</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisY.minimumNumber">0</option>
+        <option name="charting.axisY.maximumNumber">1</option>
+        <option name="charting.axisTitleY.text">Score (0–1)</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="charting.chart.nullValueMode">gaps</option>
+        <option name="charting.drilldown">none</option>
+        <option name="height">320</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <chart>
+        <title>Priorités IA et règles — nombre de fenêtres par tranche de 5 min</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| timechart span=5m cont=false sum(v81_ai) as "Priorité IA" sum(v81_rule) as "Règles"</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisY.minimumNumber">0</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="charting.drilldown">none</option>
+        <option name="height">280</option>
+      </chart>
+    </panel>
+    <panel>
+      <chart>
+        <title>Accord / désaccord des détecteurs (fenêtres)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| eval decision=case(v81_ai=1 AND v81_rule=1,"IA + règles",v81_ai=1 AND v81_rule=0,"IA seule",v81_ai=0 AND v81_rule=1,"Règles seules",v81_ai=0 AND v81_rule=0,"Aucune priorité",true(),"Invalide")
+| stats count as Fenetres by decision
+| sort 0 -Fenetres</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="charting.chart">bar</option>
+        <option name="charting.legend.placement">none</option>
+        <option name="charting.drilldown">none</option>
+        <option name="height">280</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Contrôle qualité — événements bruts (avant déduplication)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| eval heure_ok=if(_time=v81_end,1,0), sans_id=if(isnull(v81_id),1,0)
+| stats count as Evenements dc(v81_id) as Identifiants_uniques sum(heure_ok) as Temps_conformes sum(sans_id) as Sans_identifiant values(v81_test) as Test_only values(v81_simulation) as Simulation
+| eval Doublons=Evenements-Identifiants_uniques-coalesce(Sans_identifiant,0)
+| table Evenements Identifiants_uniques Doublons Temps_conformes Sans_identifiant Test_only Simulation</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="count">10</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Chronologie des fenêtres signalées (100 dernières maximum)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=scenario output=v81_scenario
+| spath input=_raw path=score_id output=v81_id
+| spath input=_raw path=window_end output=v81_end
+| spath input=_raw path=score output=v81_score
+| spath input=_raw path=threshold output=v81_threshold
+| spath input=_raw path=raw_priority output=v81_raw
+| spath input=_raw path=ai_priority output=v81_ai
+| spath input=_raw path=rule output=v81_rule
+| spath input=_raw path=priority output=v81_priority
+| spath input=_raw path=test_only output=v81_test
+| spath input=_raw path=simulation output=v81_simulation
+| spath input=_raw path=mode output=v81_mode
+| spath input=_raw path=action_mode output=v81_action
+| search v81_run=$run|s$ v81_scenario=$scenario|s$
+| eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
+| where isnotnull(v81_id)
+| dedup v81_id
+| where v81_ai=1 OR v81_rule=1
+| sort 0 -v81_end
+| head 100
+| eval Temps=strftime(v81_end,"%Y-%m-%d %H:%M:%S %Z"), Score=round(v81_score,4), Etat=case(v81_raw=1,"Seuil dépassé",v81_ai=1,"Priorité maintenue",v81_rule=1,"Règles seules")
+| rename v81_scenario as Scenario v81_ai as Priorite_IA v81_rule as Regles v81_test as Test_only v81_id as Score_ID
+| table Temps Scenario Score Etat Priorite_IA Regles Test_only Score_ID</query>
+          <earliest>$period.earliest$</earliest>
+          <latest>$period.latest$</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="count">10</option>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <html>
+        <h3>02 / Mesures temporelles — rejeu AIT historique (RESILIXAI-146)</h3>
+        <p>Mesures sur les scénarios sélectionnés du run complet, indépendantes du filtre de période. MTTD apparié : seuls les scénarios détectés par les deux méthodes. Lead Time = marge avant le webshell annoté, pas une interruption du service. Référence scan/web hors ligne, pas un SIEM opérationnel. Données historiques réutilisées ; aucune garantie de prévention ou de RTO. Le run synthétique ne possède pas de mesures annotées.</p>
+      </html>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <single>
+        <title>MTTD IA apparié (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_ai) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>MTTD règles apparié (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_rule) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Gain moyen apparié (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_gain) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Lead Time IA moyen (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| stats avg(m_margin) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <single>
+        <title>Réduction du MTTD apparié (%)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_gain) as gain avg(m_rule) as ref
+| where ref&gt;0
+| eval valeur=round(100*gain/ref,2)
+| fields valeur</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Lead Time IA minimal (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| stats min(m_margin) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Scénarios appariés / évalués</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| stats count as evalues count(m_gain) as apparies
+| where evalues&gt;0
+| eval valeur=apparies." / ".evalues
+| fields valeur</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Mesures par scénario — secondes</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| rename m_scenario as Scenario m_windows as Fenetres m_ai as TTD_IA m_rule as TTD_Regles m_gain as Gain m_margin as Lead_Time_IA
+| table Scenario Fenetres TTD_IA TTD_Regles Gain Lead_Time_IA</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>

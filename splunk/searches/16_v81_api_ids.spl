@@ -1,0 +1,6 @@
+index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
+| spath input=_raw path=run_id output=v81_run
+| spath input=_raw path=score_id output=v81_id
+| search v81_run="REPLACE_RUN_ID"
+| eval score_id=v81_id
+| table score_id

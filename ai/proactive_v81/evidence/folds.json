@@ -1,0 +1,62 @@
+[
+  {
+    "train": [
+      "russellmitchell",
+      "santos",
+      "shaw",
+      "wardbeck"
+    ],
+    "calibration": "harrison",
+    "holdout": "fox"
+  },
+  {
+    "train": [
+      "fox",
+      "santos",
+      "shaw",
+      "wardbeck"
+    ],
+    "calibration": "russellmitchell",
+    "holdout": "harrison"
+  },
+  {
+    "train": [
+      "fox",
+      "harrison",
+      "shaw",
+      "wardbeck"
+    ],
+    "calibration": "santos",
+    "holdout": "russellmitchell"
+  },
+  {
+    "train": [
+      "fox",
+      "harrison",
+      "russellmitchell",
+      "wardbeck"
+    ],
+    "calibration": "shaw",
+    "holdout": "santos"
+  },
+  {
+    "train": [
+      "fox",
+      "harrison",
+      "russellmitchell",
+      "santos"
+    ],
+    "calibration": "wardbeck",
+    "holdout": "shaw"
+  },
+  {
+    "train": [
+      "harrison",
+      "russellmitchell",
+      "santos",
+      "shaw"
+    ],
+    "calibration": "fox",
+    "holdout": "wardbeck"
+  }
+]
