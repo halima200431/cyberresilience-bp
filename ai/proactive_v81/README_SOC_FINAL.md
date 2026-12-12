@@ -1,0 +1,13 @@
+# Recette individuelle SOC V8.1 — Sprint 3
+
+## Périmètre
+Rejeu historique AIT Wheeler/Wilson, `replay146-20261212-182955-51a5af9b`, 31 114 fenêtres, 117 priorités, 99 signaux des règles. Pas de collecte live ni de qualification humaine, pas de validation indépendante ou de preuve de RTO. Aucune réinjection ni appel HEC pendant la recette Python (GET seulement). Les preuves de 119 renvois et de non-création d'alertes proviennent du rapport de publication antérieur.
+
+## Vérification
+- Exécuter depuis la racine du dépôt dans `.venv` avec le backend local démarré sur 8010. Ne pas modifier `.venv-v7`.
+- `python -m ai.proactive_v81.verify_soc_final --input <surveillance_test_only...jsonl> --proof <api142_147_...> --splunk-csv <splunk_ids.csv> --out <soc_final.json>`
+- L'entrée doit correspondre à l'empreinte du rapport de publication. L'export Splunk doit contenir tous les score_id du même run. Le script vérifie les contenus en lecture réelle de l'API, les filtres, l'authentification, la pagination et les deux exports. Il ne vérifie pas directement les contenus de Splunk : la recherche 17 ci-dessous complète la comparaison.
+- Recherche `splunk/searches/17_v81_final_acceptance.spl`, Tout le temps. Attendu : events=31114, unique_scores=31114, matching_times=31114, priorities=117, rules=99, unexpected_sources=0, duplicates_or_missing_ids=0. Conserver une capture du tableau entier.
+- Remplacer uniquement le dashboard V8.1 existant dans Splunk avec le XML livré (PowerShell Get-Content -Raw -Encoding UTF8 | Set-Clipboard). Les deux courbes utilisent 5 min, le maximum du score et la somme des décisions. Sur les scores locaux historiques : 3166 tranches occupées, sous la limite de 10000 résultats par série ; aucune modification des 31114 observations. La chronologie garde les fenêtres de 30 secondes. Tester filtres Wheeler (13855), Wilson (17259), tous (31114) et test synthétique (20 ; indicateurs temporels indisponibles).
+- Tests de non-régression : `python -m pytest tests/test_soc_final_v81.py tests/test_publish_api_v81.py tests/test_surveillance_v81.py tests/test_publish_v81.py tests/test_publish_replay_146.py tests/test_backend.py tests/test_integration_contracts.py tests/test_splunk_integration.py -q`. Dans la copie locale du ZIP main : 126 réussis, 2 ignorés. Suite V8.1 : 97 réussis. Tests du script sur API TestClient et données synthétiques, export Splunk simulé ; pas de vérification directe de l'instance utilisateur.
+- Après PASS et captures, versionner uniquement le code, le rapport compact et les captures sans secrets. Ne pas publier .env, bases, archives ou exports massifs. La qualification V8.1 vers GRC/SOAR et le Blind Test restent collectifs.

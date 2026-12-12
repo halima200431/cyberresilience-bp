@@ -48,7 +48,7 @@
     <panel>
       <html>
         <h3>01 / Supervision SOC — rejeu V8.1</h3>
-        <p>Sélectionner un seul run. Les compteurs dédupliquent les score_id ; les anomalies de transport restent visibles dans le contrôle qualité. Une priorité de surveillance n’est pas une attaque confirmée. Le score n’est pas une probabilité calibrée.</p>
+        <p>Sélectionner un seul run. Les compteurs dédupliquent les score_id ; les anomalies de transport restent visibles dans le contrôle qualité. Une priorité de surveillance n’est pas une attaque confirmée. Le score n’est pas une probabilité calibrée. Les graphiques agrègent par 5 min ; les fenêtres de 30 s restent intactes dans les données et la chronologie.</p>
       </html>
     </panel>
   </row>
@@ -184,7 +184,7 @@
   <row>
     <panel>
       <chart>
-        <title>Score IA et seuil gelé — maximum par fenêtre de 30 s</title>
+        <title>Score IA et seuil gelé — maximum par tranche de 5 min</title>
         <search>
           <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
 | spath input=_raw path=run_id output=v81_run
@@ -205,7 +205,7 @@
 | eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
 | where isnotnull(v81_id)
 | dedup v81_id
-| timechart span=30s cont=false max(v81_score) as "Score IA (max)" max(v81_threshold) as "Seuil V8.1"</query>
+| timechart span=5m cont=false max(v81_score) as "Score IA (max)" max(v81_threshold) as "Seuil V8.1"</query>
           <earliest>$period.earliest$</earliest>
           <latest>$period.latest$</latest>
         </search>
@@ -223,7 +223,7 @@
   <row>
     <panel>
       <chart>
-        <title>Priorités IA et règles — nombre de fenêtres par tranche de 30 s</title>
+        <title>Priorités IA et règles — nombre de fenêtres par tranche de 5 min</title>
         <search>
           <query>index=resilix_alerts sourcetype="resilix:v81:score" source="resilix:proactive_v81"
 | spath input=_raw path=run_id output=v81_run
@@ -244,7 +244,7 @@
 | eval v81_end=tonumber(v81_end), v81_score=tonumber(v81_score), v81_threshold=tonumber(v81_threshold), v81_ai=tonumber(v81_ai), v81_rule=tonumber(v81_rule), v81_raw=tonumber(v81_raw), v81_priority=tonumber(v81_priority)
 | where isnotnull(v81_id)
 | dedup v81_id
-| timechart span=30s cont=false sum(v81_ai) as "Priorité IA" sum(v81_rule) as "Règles"</query>
+| timechart span=5m cont=false sum(v81_ai) as "Priorité IA" sum(v81_rule) as "Règles"</query>
           <earliest>$period.earliest$</earliest>
           <latest>$period.latest$</latest>
         </search>
