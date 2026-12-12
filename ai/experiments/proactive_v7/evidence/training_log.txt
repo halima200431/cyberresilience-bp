@@ -1,0 +1,211 @@
+CV ('russellmitchell', 'santos', 'shaw', 'wardbeck') cal= harrison hold= fox
+  random_forest 1.63 s
+  lstm 2.97 s
+  boosting 0.81 s
+CV ('fox', 'santos', 'shaw', 'wardbeck') cal= russellmitchell hold= harrison
+  random_forest 1.55 s
+  lstm 2.04 s
+  boosting 0.79 s
+CV ('fox', 'harrison', 'shaw', 'wardbeck') cal= santos hold= russellmitchell
+  random_forest 1.95 s
+  lstm 2.21 s
+  boosting 0.86 s
+CV ('fox', 'harrison', 'russellmitchell', 'wardbeck') cal= shaw hold= santos
+  random_forest 2.09 s
+  lstm 1.89 s
+  boosting 0.86 s
+CV ('fox', 'harrison', 'russellmitchell', 'santos') cal= wardbeck hold= shaw
+  random_forest 2.1 s
+  lstm 1.94 s
+  boosting 0.83 s
+CV ('harrison', 'russellmitchell', 'santos', 'shaw') cal= fox hold= wardbeck
+  random_forest 2.07 s
+  lstm 2.04 s
+  boosting 0.88 s
+FROZEN {'winner': 'boosting', 'alphas': {'random_forest': 0.001, 'lstm': 0.001, 'boosting': 0.001}, 'policy': 'coverage, workload<=0.5/hour, F1, recall, lower workload (development only)', 'test_reused': True, 'primary_rule': 'rules_scan_web', 'v6_reference_alpha': 0.001, 'training': ['fox', 'harrison', 'russellmitchell', 'santos', 'shaw'], 'calibration': ['wardbeck'], 'test': ['wheeler', 'wilson']}
+FINAL random_forest
+FINAL lstm
+FINAL boosting
+[
+  {
+    "method": "random_forest",
+    "tp": 86,
+    "fp": 34,
+    "fn": 1,
+    "tn": 30989,
+    "precision": 0.7166666666666667,
+    "recall": 0.9885057471264368,
+    "f1": 0.8309178743961353,
+    "non_target_priorities_per_active_hour": 0.13151532733778165,
+    "outside_annotated_attack_priorities": 33,
+    "other_attack_priorities": 1,
+    "outside_attack_priorities_per_active_hour": 0.1288056206088993,
+    "excluded_boundary_windows": 4,
+    "excluded_boundary_priorities": 3,
+    "eligible": 2,
+    "hits": 2,
+    "coverage": 1.0,
+    "fpr_target": 0.0010959610611481804,
+    "mttd_detected_seconds": 60.0,
+    "mean_margin_before_webshell_seconds": 1281.5,
+    "normal_web_tp": 86,
+    "normal_web_fp": 33,
+    "normal_web_fn": 1,
+    "normal_web_tn": 30711,
+    "normal_web_precision": 0.7226890756302521,
+    "normal_web_recall": 0.9885057471264368,
+    "normal_web_f1": 0.8349514563106796,
+    "normal_web_fpr": 0.0010733801717408276
+  },
+  {
+    "method": "lstm",
+    "tp": 86,
+    "fp": 95,
+    "fn": 1,
+    "tn": 30928,
+    "precision": 0.47513812154696133,
+    "recall": 0.9885057471264368,
+    "f1": 0.6417910447761194,
+    "non_target_priorities_per_active_hour": 0.36746929697321346,
+    "outside_annotated_attack_priorities": 93,
+    "other_attack_priorities": 2,
+    "outside_attack_priorities_per_active_hour": 0.3629976580796253,
+    "excluded_boundary_windows": 4,
+    "excluded_boundary_priorities": 3,
+    "eligible": 2,
+    "hits": 2,
+    "coverage": 1.0,
+    "fpr_target": 0.003062244141443445,
+    "mttd_detected_seconds": 60.0,
+    "mean_margin_before_webshell_seconds": 1281.5,
+    "normal_web_tp": 86,
+    "normal_web_fp": 93,
+    "normal_web_fn": 1,
+    "normal_web_tn": 30651,
+    "normal_web_precision": 0.48044692737430167,
+    "normal_web_recall": 0.9885057471264368,
+    "normal_web_f1": 0.6466165413533834,
+    "normal_web_fpr": 0.0030249804839968773
+  },
+  {
+    "method": "boosting",
+    "tp": 86,
+    "fp": 7,
+    "fn": 1,
+    "tn": 31016,
+    "precision": 0.9247311827956989,
+    "recall": 0.9885057471264368,
+    "f1": 0.9555555555555556,
+    "non_target_priorities_per_active_hour": 0.02707668504013152,
+    "outside_annotated_attack_priorities": 7,
+    "other_attack_priorities": 0,
+    "outside_attack_priorities_per_active_hour": 0.027322404371584702,
+    "excluded_boundary_windows": 4,
+    "excluded_boundary_priorities": 3,
+    "eligible": 2,
+    "hits": 2,
+    "coverage": 1.0,
+    "fpr_target": 0.00022563904200109596,
+    "mttd_detected_seconds": 60.0,
+    "mean_margin_before_webshell_seconds": 1281.5,
+    "normal_web_tp": 86,
+    "normal_web_fp": 7,
+    "normal_web_fn": 1,
+    "normal_web_tn": 30737,
+    "normal_web_precision": 0.9247311827956989,
+    "normal_web_recall": 0.9885057471264368,
+    "normal_web_f1": 0.9555555555555556,
+    "normal_web_fpr": 0.00022768670309653916
+  },
+  {
+    "method": "v6_reference",
+    "tp": 86,
+    "fp": 7,
+    "fn": 1,
+    "tn": 31016,
+    "precision": 0.9247311827956989,
+    "recall": 0.9885057471264368,
+    "f1": 0.9555555555555556,
+    "non_target_priorities_per_active_hour": 0.02707668504013152,
+    "outside_annotated_attack_priorities": 7,
+    "other_attack_priorities": 0,
+    "outside_attack_priorities_per_active_hour": 0.027322404371584702,
+    "excluded_boundary_windows": 4,
+    "excluded_boundary_priorities": 3,
+    "eligible": 2,
+    "hits": 2,
+    "coverage": 1.0,
+    "fpr_target": 0.00022563904200109596,
+    "mttd_detected_seconds": 60.0,
+    "mean_margin_before_webshell_seconds": 1281.5,
+    "normal_web_tp": 86,
+    "normal_web_fp": 7,
+    "normal_web_fn": 1,
+    "normal_web_tn": 30737,
+    "normal_web_precision": 0.9247311827956989,
+    "normal_web_recall": 0.9885057471264368,
+    "normal_web_f1": 0.9555555555555556,
+    "normal_web_fpr": 0.00022768670309653916
+  },
+  {
+    "method": "rules_scan_web",
+    "tp": 77,
+    "fp": 20,
+    "fn": 10,
+    "tn": 31003,
+    "precision": 0.7938144329896907,
+    "recall": 0.8850574712643678,
+    "f1": 0.8369565217391305,
+    "non_target_priorities_per_active_hour": 0.07736195725751863,
+    "outside_annotated_attack_priorities": 20,
+    "other_attack_priorities": 0,
+    "outside_attack_priorities_per_active_hour": 0.078064012490242,
+    "excluded_boundary_windows": 4,
+    "excluded_boundary_priorities": 2,
+    "eligible": 2,
+    "hits": 2,
+    "coverage": 1.0,
+    "fpr_target": 0.0006446829771459884,
+    "mttd_detected_seconds": 195.0,
+    "mean_margin_before_webshell_seconds": 1146.5,
+    "normal_web_tp": 77,
+    "normal_web_fp": 20,
+    "normal_web_fn": 10,
+    "normal_web_tn": 30724,
+    "normal_web_precision": 0.7938144329896907,
+    "normal_web_recall": 0.8850574712643678,
+    "normal_web_f1": 0.8369565217391305,
+    "normal_web_fpr": 0.0006505334374186833
+  },
+  {
+    "method": "rules_scan_only",
+    "tp": 3,
+    "fp": 0,
+    "fn": 84,
+    "tn": 31023,
+    "precision": 1.0,
+    "recall": 0.034482758620689655,
+    "f1": 0.06666666666666667,
+    "non_target_priorities_per_active_hour": 0.0,
+    "outside_annotated_attack_priorities": 0,
+    "other_attack_priorities": 0,
+    "outside_attack_priorities_per_active_hour": 0.0,
+    "excluded_boundary_windows": 4,
+    "excluded_boundary_priorities": 0,
+    "eligible": 2,
+    "hits": 2,
+    "coverage": 1.0,
+    "fpr_target": 0.0,
+    "mttd_detected_seconds": 195.0,
+    "mean_margin_before_webshell_seconds": 1146.5,
+    "normal_web_tp": 3,
+    "normal_web_fp": 0,
+    "normal_web_fn": 84,
+    "normal_web_tn": 30744,
+    "normal_web_precision": 1.0,
+    "normal_web_recall": 0.034482758620689655,
+    "normal_web_f1": 0.06666666666666667,
+    "normal_web_fpr": 0.0
+  }
+]
+COMPLETE /mnt/data/v7_real

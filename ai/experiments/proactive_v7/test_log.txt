@@ -1,0 +1,125 @@
+test_causal (test_benchmark.TestV7.test_causal) ... ok
+test_cross_scenario (test_benchmark.TestV7.test_cross_scenario) ... ok
+test_duplicates (test_benchmark.TestV7.test_duplicates) ... ok
+test_empty_pairs (test_benchmark.TestV7.test_empty_pairs) ... ok
+test_fit_guard (test_benchmark.TestV7.test_fit_guard) ... ok
+test_fit_save_reload_all (test_benchmark.TestV7.test_fit_save_reload_all) ... ok
+test_gap (test_benchmark.TestV7.test_gap) ... ok
+test_inference_requires_features (test_benchmark.TestV7.test_inference_requires_features) ... ok
+test_metrics (test_benchmark.TestV7.test_metrics) ... ok
+test_missing_slots (test_benchmark.TestV7.test_missing_slots) ... ok
+test_no_labels (test_benchmark.TestV7.test_no_labels) ... ok
+test_pair_gain_and_misses (test_benchmark.TestV7.test_pair_gain_and_misses) ... ok
+test_rules (test_benchmark.TestV7.test_rules) ... ok
+test_standardization_mask (test_benchmark.TestV7.test_standardization_mask) ... ok
+test_unaligned (test_benchmark.TestV7.test_unaligned) ... ok
+test_aminer_detection_time (test_proactive.Tests.test_aminer_detection_time) ... ok
+test_archive_missing (test_proactive.Tests.test_archive_missing) ... ok
+test_calibration_strict_ties (test_proactive.Tests.test_calibration_strict_ties) ... ok
+test_e2e (test_proactive.Tests.test_e2e) ... Schema preflight: passed (40 sources, 0 errors)
+Processing fox...
+Processing harrison...
+Processing russellmitchell...
+Processing santos...
+Processing shaw...
+Processing wardbeck...
+Processing wheeler...
+Processing wilson...
+{
+  "tp_temporal_proxy": 2,
+  "fp_temporal_proxy": 0,
+  "fn_temporal_proxy": 6,
+  "tn_temporal_proxy": 270,
+  "precision_proxy": 1.0,
+  "recall_proxy": 0.25,
+  "fpr_proxy": 0.0,
+  "false_priority_per_observed_active_hour": 0.0,
+  "false_positive_test_windows": 4,
+  "prioritized_false_positive_test_windows": 0,
+  "early_candidate_windows": 4,
+  "early_priority_windows": 2,
+  "early_window_recall_proxy": 0.5,
+  "intervention_opportunities": [
+    {
+      "scenario": "wheeler",
+      "eligible": true,
+      "early_start": 1642503600.0,
+      "critical_start": 1642503720.0,
+      "critical_phase": "webshell",
+      "earlier_critical_phases": [],
+      "early_candidate_windows": 2,
+      "early_priority_windows": 1,
+      "first_priority_end": 1642503630,
+      "lead_seconds": 90.0,
+      "latency_from_recon_start_seconds": 30.0
+    },
+    {
+      "scenario": "wilson",
+      "eligible": true,
+      "early_start": 1642503600.0,
+      "critical_start": 1642503720.0,
+      "critical_phase": "webshell",
+      "earlier_critical_phases": [],
+      "early_candidate_windows": 2,
+      "early_priority_windows": 1,
+      "first_priority_end": 1642503630,
+      "lead_seconds": 90.0,
+      "latency_from_recon_start_seconds": 30.0
+    }
+  ],
+  "opportunity_coverage": 1.0
+}
+ok
+test_earlier_exfiltration_not_reordered (test_proactive.Tests.test_earlier_exfiltration_not_reordered) ... ok
+test_early_opportunity (test_proactive.Tests.test_early_opportunity) ... ok
+test_epoch_bad (test_proactive.Tests.test_epoch_bad) ... ok
+test_epoch_timezone (test_proactive.Tests.test_epoch_timezone) ... ok
+test_epoch_units (test_proactive.Tests.test_epoch_units) ... ok
+test_flow_features (test_proactive.Tests.test_flow_features) ... ok
+test_gap_not_counted_as_recon (test_proactive.Tests.test_gap_not_counted_as_recon) ... ok
+test_half_open_labels (test_proactive.Tests.test_half_open_labels) ... ok
+test_header (test_proactive.Tests.test_header) ... ok
+test_missing_data_fails (test_proactive.Tests.test_missing_data_fails) ... ok
+test_model_no_label_leak (test_proactive.Tests.test_model_no_label_leak) ... ok
+test_no_start_fallback (test_proactive.Tests.test_no_start_fallback) ... ok
+test_preflight_all_sources (test_proactive.Tests.test_preflight_all_sources) ... Schema preflight: passed (40 sources, 0 errors)
+ok
+test_preflight_reports_multiple_failures (test_proactive.Tests.test_preflight_reports_multiple_failures) ... Schema preflight: failed (40 sources, 6 errors)
+  fox/tcp_complete.csv: tcp_complete.csv: missing ('c_ip',); headers=['bad', 'header']
+  fox/tcp_nocomplete.csv: tcp_nocomplete.csv: missing ('c_ip',); headers=['bad', 'header']
+  fox/udp_complete.csv: udp_complete.csv: missing ('c_ip',); headers=['bad', 'header']
+  wilson/tcp_complete.csv: tcp_complete.csv: missing ('c_ip',); headers=['bad', 'header']
+  wilson/tcp_nocomplete.csv: tcp_nocomplete.csv: missing ('c_ip',); headers=['bad', 'header']
+  wilson/udp_complete.csv: udp_complete.csv: missing ('c_ip',); headers=['bad', 'header']
+ok
+test_real_udp_header_and_seconds (test_proactive.Tests.test_real_udp_header_and_seconds) ... ok
+test_split_isolation (test_proactive.Tests.test_split_isolation) ... ok
+test_tcp_end (test_proactive.Tests.test_tcp_end) ... ok
+test_udp_bad_duration (test_proactive.Tests.test_udp_bad_duration) ... ok
+test_udp_end (test_proactive.Tests.test_udp_end) ... ok
+test_udp_label_not_used (test_proactive.Tests.test_udp_label_not_used) ... ok
+test_udp_missing_direction_column (test_proactive.Tests.test_udp_missing_direction_column) ... ok
+test_udp_no_packets (test_proactive.Tests.test_udp_no_packets) ... ok
+test_udp_server_only (test_proactive.Tests.test_udp_server_only) ... ok
+test_udp_unanswered (test_proactive.Tests.test_udp_unanswered) ... ok
+test_wazuh_original_time (test_proactive.Tests.test_wazuh_original_time) ... ok
+test_boundary (test_web.WebTests.test_boundary) ... ok
+test_count_and_max (test_web.WebTests.test_count_and_max) ... ok
+test_duplicate (test_web.WebTests.test_duplicate) ... ok
+test_earlier_critical (test_web.WebTests.test_earlier_critical) ... ok
+test_folds (test_web.WebTests.test_folds) ... ok
+test_future_independence (test_web.WebTests.test_future_independence) ... ok
+test_gap (test_web.WebTests.test_gap) ... ok
+test_gap_reset (test_web.WebTests.test_gap_reset) ... ok
+test_half_open (test_web.WebTests.test_half_open) ... ok
+test_metrics (test_web.WebTests.test_metrics) ... ok
+test_no_label_feature (test_web.WebTests.test_no_label_feature) ... ok
+test_non_target (test_web.WebTests.test_non_target) ... ok
+test_rank (test_web.WebTests.test_rank) ... ok
+test_reject_test_fit (test_web.WebTests.test_reject_test_fit) ... ok
+test_strict_threshold (test_web.WebTests.test_strict_threshold) ... ok
+
+----------------------------------------------------------------------
+Ran 59 tests in 1.103s
+
+OK

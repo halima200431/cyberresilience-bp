@@ -1,0 +1,14 @@
+{
+  "random_forest": {
+    "max_score_difference": 5.551115123125783e-17,
+    "decisions_identical": true
+  },
+  "lstm": {
+    "max_score_difference": 0.0,
+    "decisions_identical": true
+  },
+  "boosting": {
+    "max_score_difference": 0.0,
+    "decisions_identical": true
+  }
+}

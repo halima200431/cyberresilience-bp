@@ -1,0 +1,17 @@
+{
+  "random_forest": {
+    "rows": 31114,
+    "max_score_diff": 1.1102230246251565e-16,
+    "decisions_identical": true
+  },
+  "lstm": {
+    "rows": 31114,
+    "max_score_diff": 0.0,
+    "decisions_identical": true
+  },
+  "boosting": {
+    "rows": 31114,
+    "max_score_diff": 0.0,
+    "decisions_identical": true
+  }
+}

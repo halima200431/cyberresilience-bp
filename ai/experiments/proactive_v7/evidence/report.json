@@ -1,0 +1,1422 @@
+{
+  "status": "complete",
+  "scope": "targeted WEB reconnaissance before subsequent webshell, not future attack prediction",
+  "selection": {
+    "winner": "boosting",
+    "alphas": {
+      "random_forest": 0.001,
+      "lstm": 0.001,
+      "boosting": 0.001
+    },
+    "policy": "coverage, workload<=0.5/hour, F1, recall, lower workload (development only)",
+    "test_reused": true,
+    "primary_rule": "rules_scan_web",
+    "v6_reference_alpha": 0.001,
+    "training": [
+      "fox",
+      "harrison",
+      "russellmitchell",
+      "santos",
+      "shaw"
+    ],
+    "calibration": [
+      "wardbeck"
+    ],
+    "test": [
+      "wheeler",
+      "wilson"
+    ]
+  },
+  "thresholds": {
+    "random_forest": 0.3322234296787945,
+    "lstm": 0.9241876006126404,
+    "boosting": 0.8388555236060538,
+    "v6_reference": 0.8388555236060538,
+    "rules_scan_web": 0,
+    "rules_scan_only": 0
+  },
+  "development_cv": {
+    "random_forest": {
+      "tp": 179,
+      "fp": 2386,
+      "fn": 137,
+      "tn": 76942,
+      "precision": 0.06978557504873294,
+      "recall": 0.5664556962025317,
+      "f1": 0.12426240888580355,
+      "non_target_priorities_per_active_hour": 3.6093182734973777,
+      "outside_annotated_attack_priorities": 2381,
+      "other_attack_priorities": 5,
+      "outside_attack_priorities_per_active_hour": 3.6608241082410826,
+      "excluded_boundary_windows": 6,
+      "excluded_boundary_priorities": 5,
+      "eligible": 6,
+      "hits": 6,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "fox",
+          "eligible": true,
+          "early_windows": 77,
+          "hit_windows": 47,
+          "first_decision": 1642507170,
+          "webshell_start": 1642509480.0,
+          "lead_seconds": 2310.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "harrison",
+          "eligible": true,
+          "early_windows": 101,
+          "hit_windows": 75,
+          "first_decision": 1644304050,
+          "webshell_start": 1644306959.0,
+          "lead_seconds": 2909.0,
+          "latency_seconds": 150.0
+        },
+        {
+          "scenario": "russellmitchell",
+          "eligible": true,
+          "early_windows": 114,
+          "hit_windows": 45,
+          "first_decision": 1642993290,
+          "webshell_start": 1642996699.0,
+          "lead_seconds": 3409.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "santos",
+          "eligible": true,
+          "early_windows": 15,
+          "hit_windows": 3,
+          "first_decision": 1642418490,
+          "webshell_start": 1642418578.0,
+          "lead_seconds": 88.0,
+          "latency_seconds": 390.0
+        },
+        {
+          "scenario": "shaw",
+          "eligible": true,
+          "early_windows": 5,
+          "hit_windows": 5,
+          "first_decision": 1643467050,
+          "webshell_start": 1643467180.0,
+          "lead_seconds": 130.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "wardbeck",
+          "eligible": true,
+          "early_windows": 4,
+          "hit_windows": 4,
+          "first_decision": 1642939830,
+          "webshell_start": 1642939937.0,
+          "lead_seconds": 107.0,
+          "latency_seconds": 30.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 190,
+          "hits": 86,
+          "recall": 0.45263157894736844
+        },
+        "service_scans": {
+          "windows": 33,
+          "hits": 11,
+          "recall": 0.3333333333333333
+        },
+        "wpscan": {
+          "windows": 11,
+          "hits": 11,
+          "recall": 1.0
+        },
+        "dirb": {
+          "windows": 95,
+          "hits": 84,
+          "recall": 0.8842105263157894
+        }
+      },
+      "fpr_target": 0.030077652279144815,
+      "normal_vs_web": {
+        "tp": 179,
+        "fp": 2381,
+        "fn": 137,
+        "tn": 75667,
+        "precision": 0.069921875,
+        "recall": 0.5664556962025317,
+        "f1": 0.12447844228094576,
+        "fpr": 0.030506867568675686
+      },
+      "mttd_detected_seconds": 110.0,
+      "mean_margin_before_webshell_seconds": 1492.1666666666667
+    },
+    "lstm": {
+      "tp": 183,
+      "fp": 783,
+      "fn": 133,
+      "tn": 78545,
+      "precision": 0.18944099378881987,
+      "recall": 0.5791139240506329,
+      "f1": 0.28549141965678626,
+      "non_target_priorities_per_active_hour": 1.1844493747478821,
+      "outside_annotated_attack_priorities": 763,
+      "other_attack_priorities": 20,
+      "outside_attack_priorities_per_active_hour": 1.1731242312423125,
+      "excluded_boundary_windows": 6,
+      "excluded_boundary_priorities": 6,
+      "eligible": 6,
+      "hits": 6,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "fox",
+          "eligible": true,
+          "early_windows": 77,
+          "hit_windows": 60,
+          "first_decision": 1642507170,
+          "webshell_start": 1642509480.0,
+          "lead_seconds": 2310.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "harrison",
+          "eligible": true,
+          "early_windows": 101,
+          "hit_windows": 70,
+          "first_decision": 1644304050,
+          "webshell_start": 1644306959.0,
+          "lead_seconds": 2909.0,
+          "latency_seconds": 150.0
+        },
+        {
+          "scenario": "russellmitchell",
+          "eligible": true,
+          "early_windows": 114,
+          "hit_windows": 41,
+          "first_decision": 1642995480,
+          "webshell_start": 1642996699.0,
+          "lead_seconds": 1219.0,
+          "latency_seconds": 2220.0
+        },
+        {
+          "scenario": "santos",
+          "eligible": true,
+          "early_windows": 15,
+          "hit_windows": 3,
+          "first_decision": 1642418490,
+          "webshell_start": 1642418578.0,
+          "lead_seconds": 88.0,
+          "latency_seconds": 390.0
+        },
+        {
+          "scenario": "shaw",
+          "eligible": true,
+          "early_windows": 5,
+          "hit_windows": 5,
+          "first_decision": 1643467050,
+          "webshell_start": 1643467180.0,
+          "lead_seconds": 130.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "wardbeck",
+          "eligible": true,
+          "early_windows": 4,
+          "hit_windows": 4,
+          "first_decision": 1642939830,
+          "webshell_start": 1642939937.0,
+          "lead_seconds": 107.0,
+          "latency_seconds": 30.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 190,
+          "hits": 84,
+          "recall": 0.4421052631578947
+        },
+        "service_scans": {
+          "windows": 33,
+          "hits": 10,
+          "recall": 0.30303030303030304
+        },
+        "wpscan": {
+          "windows": 11,
+          "hits": 8,
+          "recall": 0.7272727272727273
+        },
+        "dirb": {
+          "windows": 95,
+          "hits": 92,
+          "recall": 0.968421052631579
+        }
+      },
+      "fpr_target": 0.009870411456232351,
+      "normal_vs_web": {
+        "tp": 183,
+        "fp": 763,
+        "fn": 133,
+        "tn": 77285,
+        "precision": 0.193446088794926,
+        "recall": 0.5791139240506329,
+        "f1": 0.2900158478605388,
+        "fpr": 0.009776035260352603
+      },
+      "mttd_detected_seconds": 475.0,
+      "mean_margin_before_webshell_seconds": 1127.1666666666667
+    },
+    "boosting": {
+      "tp": 158,
+      "fp": 428,
+      "fn": 158,
+      "tn": 78900,
+      "precision": 0.2696245733788396,
+      "recall": 0.5,
+      "f1": 0.35033259423503327,
+      "non_target_priorities_per_active_hour": 0.6474384832593787,
+      "outside_annotated_attack_priorities": 417,
+      "other_attack_priorities": 11,
+      "outside_attack_priorities_per_active_hour": 0.6411439114391144,
+      "excluded_boundary_windows": 6,
+      "excluded_boundary_priorities": 4,
+      "eligible": 6,
+      "hits": 6,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "fox",
+          "eligible": true,
+          "early_windows": 77,
+          "hit_windows": 28,
+          "first_decision": 1642507170,
+          "webshell_start": 1642509480.0,
+          "lead_seconds": 2310.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "harrison",
+          "eligible": true,
+          "early_windows": 101,
+          "hit_windows": 68,
+          "first_decision": 1644304050,
+          "webshell_start": 1644306959.0,
+          "lead_seconds": 2909.0,
+          "latency_seconds": 150.0
+        },
+        {
+          "scenario": "russellmitchell",
+          "eligible": true,
+          "early_windows": 114,
+          "hit_windows": 50,
+          "first_decision": 1642993380,
+          "webshell_start": 1642996699.0,
+          "lead_seconds": 3319.0,
+          "latency_seconds": 120.0
+        },
+        {
+          "scenario": "santos",
+          "eligible": true,
+          "early_windows": 15,
+          "hit_windows": 3,
+          "first_decision": 1642418490,
+          "webshell_start": 1642418578.0,
+          "lead_seconds": 88.0,
+          "latency_seconds": 390.0
+        },
+        {
+          "scenario": "shaw",
+          "eligible": true,
+          "early_windows": 5,
+          "hit_windows": 5,
+          "first_decision": 1643467050,
+          "webshell_start": 1643467180.0,
+          "lead_seconds": 130.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "wardbeck",
+          "eligible": true,
+          "early_windows": 4,
+          "hit_windows": 4,
+          "first_decision": 1642939830,
+          "webshell_start": 1642939937.0,
+          "lead_seconds": 107.0,
+          "latency_seconds": 30.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 190,
+          "hits": 91,
+          "recall": 0.4789473684210526
+        },
+        "service_scans": {
+          "windows": 33,
+          "hits": 17,
+          "recall": 0.5151515151515151
+        },
+        "wpscan": {
+          "windows": 11,
+          "hits": 8,
+          "recall": 0.7272727272727273
+        },
+        "dirb": {
+          "windows": 95,
+          "hits": 53,
+          "recall": 0.5578947368421052
+        }
+      },
+      "fpr_target": 0.005395320693828157,
+      "normal_vs_web": {
+        "tp": 158,
+        "fp": 417,
+        "fn": 158,
+        "tn": 77631,
+        "precision": 0.2747826086956522,
+        "recall": 0.5,
+        "f1": 0.3546576879910213,
+        "fpr": 0.005342865928659286
+      },
+      "mttd_detected_seconds": 125.0,
+      "mean_margin_before_webshell_seconds": 1477.1666666666667
+    },
+    "rules_scan_web": {
+      "tp": 106,
+      "fp": 86,
+      "fn": 210,
+      "tn": 79242,
+      "precision": 0.5520833333333334,
+      "recall": 0.33544303797468356,
+      "f1": 0.41732283464566927,
+      "non_target_priorities_per_active_hour": 0.13009277934651067,
+      "outside_annotated_attack_priorities": 85,
+      "other_attack_priorities": 1,
+      "outside_attack_priorities_per_active_hour": 0.1306888068880689,
+      "excluded_boundary_windows": 6,
+      "excluded_boundary_priorities": 5,
+      "eligible": 6,
+      "hits": 6,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "fox",
+          "eligible": true,
+          "early_windows": 77,
+          "hit_windows": 41,
+          "first_decision": 1642508250,
+          "webshell_start": 1642509480.0,
+          "lead_seconds": 1230.0,
+          "latency_seconds": 1110.0
+        },
+        {
+          "scenario": "harrison",
+          "eligible": true,
+          "early_windows": 101,
+          "hit_windows": 56,
+          "first_decision": 1644304590,
+          "webshell_start": 1644306959.0,
+          "lead_seconds": 2369.0,
+          "latency_seconds": 690.0
+        },
+        {
+          "scenario": "russellmitchell",
+          "eligible": true,
+          "early_windows": 114,
+          "hit_windows": 3,
+          "first_decision": 1642996620,
+          "webshell_start": 1642996699.0,
+          "lead_seconds": 79.0,
+          "latency_seconds": 3360.0
+        },
+        {
+          "scenario": "santos",
+          "eligible": true,
+          "early_windows": 15,
+          "hit_windows": 2,
+          "first_decision": 1642418520,
+          "webshell_start": 1642418578.0,
+          "lead_seconds": 58.0,
+          "latency_seconds": 420.0
+        },
+        {
+          "scenario": "shaw",
+          "eligible": true,
+          "early_windows": 5,
+          "hit_windows": 2,
+          "first_decision": 1643467140,
+          "webshell_start": 1643467180.0,
+          "lead_seconds": 40.0,
+          "latency_seconds": 120.0
+        },
+        {
+          "scenario": "wardbeck",
+          "eligible": true,
+          "early_windows": 4,
+          "hit_windows": 2,
+          "first_decision": 1642939890,
+          "webshell_start": 1642939937.0,
+          "lead_seconds": 47.0,
+          "latency_seconds": 90.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 190,
+          "hits": 3,
+          "recall": 0.015789473684210527
+        },
+        "service_scans": {
+          "windows": 33,
+          "hits": 10,
+          "recall": 0.30303030303030304
+        },
+        "wpscan": {
+          "windows": 11,
+          "hits": 11,
+          "recall": 1.0
+        },
+        "dirb": {
+          "windows": 95,
+          "hits": 95,
+          "recall": 1.0
+        }
+      },
+      "fpr_target": 0.0010841064945542557,
+      "normal_vs_web": {
+        "tp": 106,
+        "fp": 85,
+        "fn": 210,
+        "tn": 77963,
+        "precision": 0.5549738219895288,
+        "recall": 0.33544303797468356,
+        "f1": 0.4181459566074951,
+        "fpr": 0.0010890733907339073
+      },
+      "mttd_detected_seconds": 965.0,
+      "mean_margin_before_webshell_seconds": 637.1666666666666
+    },
+    "rules_scan_only": {
+      "tp": 9,
+      "fp": 1,
+      "fn": 307,
+      "tn": 79327,
+      "precision": 0.9,
+      "recall": 0.028481012658227847,
+      "f1": 0.05521472392638037,
+      "non_target_priorities_per_active_hour": 0.0015127067365873334,
+      "outside_annotated_attack_priorities": 1,
+      "other_attack_priorities": 0,
+      "outside_attack_priorities_per_active_hour": 0.0015375153751537515,
+      "excluded_boundary_windows": 6,
+      "excluded_boundary_priorities": 0,
+      "eligible": 6,
+      "hits": 6,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "fox",
+          "eligible": true,
+          "early_windows": 77,
+          "hit_windows": 2,
+          "first_decision": 1642508250,
+          "webshell_start": 1642509480.0,
+          "lead_seconds": 1230.0,
+          "latency_seconds": 1110.0
+        },
+        {
+          "scenario": "harrison",
+          "eligible": true,
+          "early_windows": 101,
+          "hit_windows": 2,
+          "first_decision": 1644304590,
+          "webshell_start": 1644306959.0,
+          "lead_seconds": 2369.0,
+          "latency_seconds": 690.0
+        },
+        {
+          "scenario": "russellmitchell",
+          "eligible": true,
+          "early_windows": 114,
+          "hit_windows": 2,
+          "first_decision": 1642996620,
+          "webshell_start": 1642996699.0,
+          "lead_seconds": 79.0,
+          "latency_seconds": 3360.0
+        },
+        {
+          "scenario": "santos",
+          "eligible": true,
+          "early_windows": 15,
+          "hit_windows": 1,
+          "first_decision": 1642418520,
+          "webshell_start": 1642418578.0,
+          "lead_seconds": 58.0,
+          "latency_seconds": 420.0
+        },
+        {
+          "scenario": "shaw",
+          "eligible": true,
+          "early_windows": 5,
+          "hit_windows": 1,
+          "first_decision": 1643467140,
+          "webshell_start": 1643467180.0,
+          "lead_seconds": 40.0,
+          "latency_seconds": 120.0
+        },
+        {
+          "scenario": "wardbeck",
+          "eligible": true,
+          "early_windows": 4,
+          "hit_windows": 1,
+          "first_decision": 1642939890,
+          "webshell_start": 1642939937.0,
+          "lead_seconds": 47.0,
+          "latency_seconds": 90.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 190,
+          "hits": 3,
+          "recall": 0.015789473684210527
+        },
+        "service_scans": {
+          "windows": 33,
+          "hits": 9,
+          "recall": 0.2727272727272727
+        },
+        "wpscan": {
+          "windows": 11,
+          "hits": 3,
+          "recall": 0.2727272727272727
+        },
+        "dirb": {
+          "windows": 95,
+          "hits": 1,
+          "recall": 0.010526315789473684
+        }
+      },
+      "fpr_target": 1.2605889471561113e-05,
+      "normal_vs_web": {
+        "tp": 9,
+        "fp": 1,
+        "fn": 307,
+        "tn": 78047,
+        "precision": 0.9,
+        "recall": 0.028481012658227847,
+        "f1": 0.05521472392638037,
+        "fpr": 1.2812628126281262e-05
+      },
+      "mttd_detected_seconds": 965.0,
+      "mean_margin_before_webshell_seconds": 637.1666666666666
+    },
+    "v6_reference": {
+      "tp": 158,
+      "fp": 428,
+      "fn": 158,
+      "tn": 78900,
+      "precision": 0.2696245733788396,
+      "recall": 0.5,
+      "f1": 0.35033259423503327,
+      "non_target_priorities_per_active_hour": 0.6474384832593787,
+      "outside_annotated_attack_priorities": 417,
+      "other_attack_priorities": 11,
+      "outside_attack_priorities_per_active_hour": 0.6411439114391144,
+      "excluded_boundary_windows": 6,
+      "excluded_boundary_priorities": 4,
+      "eligible": 6,
+      "hits": 6,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "fox",
+          "eligible": true,
+          "early_windows": 77,
+          "hit_windows": 28,
+          "first_decision": 1642507170,
+          "webshell_start": 1642509480.0,
+          "lead_seconds": 2310.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "harrison",
+          "eligible": true,
+          "early_windows": 101,
+          "hit_windows": 68,
+          "first_decision": 1644304050,
+          "webshell_start": 1644306959.0,
+          "lead_seconds": 2909.0,
+          "latency_seconds": 150.0
+        },
+        {
+          "scenario": "russellmitchell",
+          "eligible": true,
+          "early_windows": 114,
+          "hit_windows": 50,
+          "first_decision": 1642993380,
+          "webshell_start": 1642996699.0,
+          "lead_seconds": 3319.0,
+          "latency_seconds": 120.0
+        },
+        {
+          "scenario": "santos",
+          "eligible": true,
+          "early_windows": 15,
+          "hit_windows": 3,
+          "first_decision": 1642418490,
+          "webshell_start": 1642418578.0,
+          "lead_seconds": 88.0,
+          "latency_seconds": 390.0
+        },
+        {
+          "scenario": "shaw",
+          "eligible": true,
+          "early_windows": 5,
+          "hit_windows": 5,
+          "first_decision": 1643467050,
+          "webshell_start": 1643467180.0,
+          "lead_seconds": 130.0,
+          "latency_seconds": 30.0
+        },
+        {
+          "scenario": "wardbeck",
+          "eligible": true,
+          "early_windows": 4,
+          "hit_windows": 4,
+          "first_decision": 1642939830,
+          "webshell_start": 1642939937.0,
+          "lead_seconds": 107.0,
+          "latency_seconds": 30.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 190,
+          "hits": 91,
+          "recall": 0.4789473684210526
+        },
+        "service_scans": {
+          "windows": 33,
+          "hits": 17,
+          "recall": 0.5151515151515151
+        },
+        "wpscan": {
+          "windows": 11,
+          "hits": 8,
+          "recall": 0.7272727272727273
+        },
+        "dirb": {
+          "windows": 95,
+          "hits": 53,
+          "recall": 0.5578947368421052
+        }
+      },
+      "fpr_target": 0.005395320693828157,
+      "normal_vs_web": {
+        "tp": 158,
+        "fp": 417,
+        "fn": 158,
+        "tn": 77631,
+        "precision": 0.2747826086956522,
+        "recall": 0.5,
+        "f1": 0.3546576879910213,
+        "fpr": 0.005342865928659286
+      },
+      "mttd_detected_seconds": 125.0,
+      "mean_margin_before_webshell_seconds": 1477.1666666666667
+    }
+  },
+  "test_reused": {
+    "random_forest": {
+      "tp": 86,
+      "fp": 34,
+      "fn": 1,
+      "tn": 30989,
+      "precision": 0.7166666666666667,
+      "recall": 0.9885057471264368,
+      "f1": 0.8309178743961353,
+      "non_target_priorities_per_active_hour": 0.13151532733778165,
+      "outside_annotated_attack_priorities": 33,
+      "other_attack_priorities": 1,
+      "outside_attack_priorities_per_active_hour": 0.1288056206088993,
+      "excluded_boundary_windows": 4,
+      "excluded_boundary_priorities": 3,
+      "eligible": 2,
+      "hits": 2,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "early_windows": 42,
+          "hit_windows": 42,
+          "first_decision": 1643528160,
+          "webshell_start": 1643529406.0,
+          "lead_seconds": 1246.0,
+          "latency_seconds": 47.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "early_windows": 45,
+          "hit_windows": 44,
+          "first_decision": 1644231510,
+          "webshell_start": 1644232827.0,
+          "lead_seconds": 1317.0,
+          "latency_seconds": 73.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 12,
+          "hits": 11,
+          "recall": 0.9166666666666666
+        },
+        "dirb": {
+          "windows": 76,
+          "hits": 76,
+          "recall": 1.0
+        },
+        "service_scans": {
+          "windows": 3,
+          "hits": 3,
+          "recall": 1.0
+        },
+        "wpscan": {
+          "windows": 2,
+          "hits": 2,
+          "recall": 1.0
+        }
+      },
+      "fpr_target": 0.0010959610611481804,
+      "normal_vs_web": {
+        "tp": 86,
+        "fp": 33,
+        "fn": 1,
+        "tn": 30711,
+        "precision": 0.7226890756302521,
+        "recall": 0.9885057471264368,
+        "f1": 0.8349514563106796,
+        "fpr": 0.0010733801717408276
+      },
+      "mttd_detected_seconds": 60.0,
+      "mean_margin_before_webshell_seconds": 1281.5
+    },
+    "lstm": {
+      "tp": 86,
+      "fp": 95,
+      "fn": 1,
+      "tn": 30928,
+      "precision": 0.47513812154696133,
+      "recall": 0.9885057471264368,
+      "f1": 0.6417910447761194,
+      "non_target_priorities_per_active_hour": 0.36746929697321346,
+      "outside_annotated_attack_priorities": 93,
+      "other_attack_priorities": 2,
+      "outside_attack_priorities_per_active_hour": 0.3629976580796253,
+      "excluded_boundary_windows": 4,
+      "excluded_boundary_priorities": 3,
+      "eligible": 2,
+      "hits": 2,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "early_windows": 42,
+          "hit_windows": 42,
+          "first_decision": 1643528160,
+          "webshell_start": 1643529406.0,
+          "lead_seconds": 1246.0,
+          "latency_seconds": 47.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "early_windows": 45,
+          "hit_windows": 44,
+          "first_decision": 1644231510,
+          "webshell_start": 1644232827.0,
+          "lead_seconds": 1317.0,
+          "latency_seconds": 73.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 12,
+          "hits": 11,
+          "recall": 0.9166666666666666
+        },
+        "dirb": {
+          "windows": 76,
+          "hits": 76,
+          "recall": 1.0
+        },
+        "service_scans": {
+          "windows": 3,
+          "hits": 3,
+          "recall": 1.0
+        },
+        "wpscan": {
+          "windows": 2,
+          "hits": 2,
+          "recall": 1.0
+        }
+      },
+      "fpr_target": 0.003062244141443445,
+      "normal_vs_web": {
+        "tp": 86,
+        "fp": 93,
+        "fn": 1,
+        "tn": 30651,
+        "precision": 0.48044692737430167,
+        "recall": 0.9885057471264368,
+        "f1": 0.6466165413533834,
+        "fpr": 0.0030249804839968773
+      },
+      "mttd_detected_seconds": 60.0,
+      "mean_margin_before_webshell_seconds": 1281.5
+    },
+    "boosting": {
+      "tp": 86,
+      "fp": 7,
+      "fn": 1,
+      "tn": 31016,
+      "precision": 0.9247311827956989,
+      "recall": 0.9885057471264368,
+      "f1": 0.9555555555555556,
+      "non_target_priorities_per_active_hour": 0.02707668504013152,
+      "outside_annotated_attack_priorities": 7,
+      "other_attack_priorities": 0,
+      "outside_attack_priorities_per_active_hour": 0.027322404371584702,
+      "excluded_boundary_windows": 4,
+      "excluded_boundary_priorities": 3,
+      "eligible": 2,
+      "hits": 2,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "early_windows": 42,
+          "hit_windows": 42,
+          "first_decision": 1643528160,
+          "webshell_start": 1643529406.0,
+          "lead_seconds": 1246.0,
+          "latency_seconds": 47.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "early_windows": 45,
+          "hit_windows": 44,
+          "first_decision": 1644231510,
+          "webshell_start": 1644232827.0,
+          "lead_seconds": 1317.0,
+          "latency_seconds": 73.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 12,
+          "hits": 11,
+          "recall": 0.9166666666666666
+        },
+        "dirb": {
+          "windows": 76,
+          "hits": 76,
+          "recall": 1.0
+        },
+        "service_scans": {
+          "windows": 3,
+          "hits": 3,
+          "recall": 1.0
+        },
+        "wpscan": {
+          "windows": 2,
+          "hits": 2,
+          "recall": 1.0
+        }
+      },
+      "fpr_target": 0.00022563904200109596,
+      "normal_vs_web": {
+        "tp": 86,
+        "fp": 7,
+        "fn": 1,
+        "tn": 30737,
+        "precision": 0.9247311827956989,
+        "recall": 0.9885057471264368,
+        "f1": 0.9555555555555556,
+        "fpr": 0.00022768670309653916
+      },
+      "mttd_detected_seconds": 60.0,
+      "mean_margin_before_webshell_seconds": 1281.5
+    },
+    "v6_reference": {
+      "tp": 86,
+      "fp": 7,
+      "fn": 1,
+      "tn": 31016,
+      "precision": 0.9247311827956989,
+      "recall": 0.9885057471264368,
+      "f1": 0.9555555555555556,
+      "non_target_priorities_per_active_hour": 0.02707668504013152,
+      "outside_annotated_attack_priorities": 7,
+      "other_attack_priorities": 0,
+      "outside_attack_priorities_per_active_hour": 0.027322404371584702,
+      "excluded_boundary_windows": 4,
+      "excluded_boundary_priorities": 3,
+      "eligible": 2,
+      "hits": 2,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "early_windows": 42,
+          "hit_windows": 42,
+          "first_decision": 1643528160,
+          "webshell_start": 1643529406.0,
+          "lead_seconds": 1246.0,
+          "latency_seconds": 47.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "early_windows": 45,
+          "hit_windows": 44,
+          "first_decision": 1644231510,
+          "webshell_start": 1644232827.0,
+          "lead_seconds": 1317.0,
+          "latency_seconds": 73.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 12,
+          "hits": 11,
+          "recall": 0.9166666666666666
+        },
+        "dirb": {
+          "windows": 76,
+          "hits": 76,
+          "recall": 1.0
+        },
+        "service_scans": {
+          "windows": 3,
+          "hits": 3,
+          "recall": 1.0
+        },
+        "wpscan": {
+          "windows": 2,
+          "hits": 2,
+          "recall": 1.0
+        }
+      },
+      "fpr_target": 0.00022563904200109596,
+      "normal_vs_web": {
+        "tp": 86,
+        "fp": 7,
+        "fn": 1,
+        "tn": 30737,
+        "precision": 0.9247311827956989,
+        "recall": 0.9885057471264368,
+        "f1": 0.9555555555555556,
+        "fpr": 0.00022768670309653916
+      },
+      "mttd_detected_seconds": 60.0,
+      "mean_margin_before_webshell_seconds": 1281.5
+    },
+    "rules_scan_web": {
+      "tp": 77,
+      "fp": 20,
+      "fn": 10,
+      "tn": 31003,
+      "precision": 0.7938144329896907,
+      "recall": 0.8850574712643678,
+      "f1": 0.8369565217391305,
+      "non_target_priorities_per_active_hour": 0.07736195725751863,
+      "outside_annotated_attack_priorities": 20,
+      "other_attack_priorities": 0,
+      "outside_attack_priorities_per_active_hour": 0.078064012490242,
+      "excluded_boundary_windows": 4,
+      "excluded_boundary_priorities": 2,
+      "eligible": 2,
+      "hits": 2,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "early_windows": 42,
+          "hit_windows": 35,
+          "first_decision": 1643528370,
+          "webshell_start": 1643529406.0,
+          "lead_seconds": 1036.0,
+          "latency_seconds": 257.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "early_windows": 45,
+          "hit_windows": 42,
+          "first_decision": 1644231570,
+          "webshell_start": 1644232827.0,
+          "lead_seconds": 1257.0,
+          "latency_seconds": 133.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 12,
+          "hits": 2,
+          "recall": 0.16666666666666666
+        },
+        "dirb": {
+          "windows": 76,
+          "hits": 76,
+          "recall": 1.0
+        },
+        "service_scans": {
+          "windows": 3,
+          "hits": 3,
+          "recall": 1.0
+        },
+        "wpscan": {
+          "windows": 2,
+          "hits": 2,
+          "recall": 1.0
+        }
+      },
+      "fpr_target": 0.0006446829771459884,
+      "normal_vs_web": {
+        "tp": 77,
+        "fp": 20,
+        "fn": 10,
+        "tn": 30724,
+        "precision": 0.7938144329896907,
+        "recall": 0.8850574712643678,
+        "f1": 0.8369565217391305,
+        "fpr": 0.0006505334374186833
+      },
+      "mttd_detected_seconds": 195.0,
+      "mean_margin_before_webshell_seconds": 1146.5
+    },
+    "rules_scan_only": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 84,
+      "tn": 31023,
+      "precision": 1.0,
+      "recall": 0.034482758620689655,
+      "f1": 0.06666666666666667,
+      "non_target_priorities_per_active_hour": 0.0,
+      "outside_annotated_attack_priorities": 0,
+      "other_attack_priorities": 0,
+      "outside_attack_priorities_per_active_hour": 0.0,
+      "excluded_boundary_windows": 4,
+      "excluded_boundary_priorities": 0,
+      "eligible": 2,
+      "hits": 2,
+      "coverage": 1.0,
+      "opportunities": [
+        {
+          "scenario": "wheeler",
+          "eligible": true,
+          "early_windows": 42,
+          "hit_windows": 1,
+          "first_decision": 1643528370,
+          "webshell_start": 1643529406.0,
+          "lead_seconds": 1036.0,
+          "latency_seconds": 257.0
+        },
+        {
+          "scenario": "wilson",
+          "eligible": true,
+          "early_windows": 45,
+          "hit_windows": 2,
+          "first_decision": 1644231570,
+          "webshell_start": 1644232827.0,
+          "lead_seconds": 1257.0,
+          "latency_seconds": 133.0
+        }
+      ],
+      "phase_metrics": {
+        "network_scans": {
+          "windows": 12,
+          "hits": 2,
+          "recall": 0.16666666666666666
+        },
+        "dirb": {
+          "windows": 76,
+          "hits": 2,
+          "recall": 0.02631578947368421
+        },
+        "service_scans": {
+          "windows": 3,
+          "hits": 3,
+          "recall": 1.0
+        },
+        "wpscan": {
+          "windows": 2,
+          "hits": 0,
+          "recall": 0.0
+        }
+      },
+      "fpr_target": 0.0,
+      "normal_vs_web": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 84,
+        "tn": 30744,
+        "precision": 1.0,
+        "recall": 0.034482758620689655,
+        "f1": 0.06666666666666667,
+        "fpr": 0.0
+      },
+      "mttd_detected_seconds": 195.0,
+      "mean_margin_before_webshell_seconds": 1146.5
+    }
+  },
+  "paired_timing": {
+    "development_cv": {
+      "random_forest__rules_scan_web": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 110.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 855.0,
+        "paired_mttd_reduction_fraction": 0.8860103626943006
+      },
+      "random_forest__rules_scan_only": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 110.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 855.0,
+        "paired_mttd_reduction_fraction": 0.8860103626943006
+      },
+      "lstm__rules_scan_web": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 475.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 490.0,
+        "paired_mttd_reduction_fraction": 0.5077720207253886
+      },
+      "lstm__rules_scan_only": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 475.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 490.0,
+        "paired_mttd_reduction_fraction": 0.5077720207253886
+      },
+      "boosting__rules_scan_web": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 125.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 840.0,
+        "paired_mttd_reduction_fraction": 0.8704663212435233
+      },
+      "boosting__rules_scan_only": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 125.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 840.0,
+        "paired_mttd_reduction_fraction": 0.8704663212435233
+      },
+      "v6_reference__rules_scan_web": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 125.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 840.0,
+        "paired_mttd_reduction_fraction": 0.8704663212435233
+      },
+      "v6_reference__rules_scan_only": {
+        "eligible": 6,
+        "both": 6,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 125.0,
+        "paired_mttd_rule_seconds": 965.0,
+        "mean_gain_seconds": 840.0,
+        "paired_mttd_reduction_fraction": 0.8704663212435233
+      }
+    },
+    "test_reused": {
+      "random_forest__rules_scan_web": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      },
+      "random_forest__rules_scan_only": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      },
+      "lstm__rules_scan_web": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      },
+      "lstm__rules_scan_only": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      },
+      "boosting__rules_scan_web": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      },
+      "boosting__rules_scan_only": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      },
+      "v6_reference__rules_scan_web": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      },
+      "v6_reference__rules_scan_only": {
+        "eligible": 2,
+        "both": 2,
+        "ai_only": 0,
+        "rule_only": 0,
+        "neither": 0,
+        "paired_mttd_ai_seconds": 60.0,
+        "paired_mttd_rule_seconds": 195.0,
+        "mean_gain_seconds": 135.0,
+        "paired_mttd_reduction_fraction": 0.6923076923076923
+      }
+    }
+  },
+  "source_manifest": {
+    "AIT-Alerts/ait_ads.zip": {
+      "sha256": "9f0595c4ebe56ac9223763881f55369dd4f249a8108064e4ae108eb3309aeeb9",
+      "bytes": 96202946
+    },
+    "AIT-Alerts/labels.csv": {
+      "sha256": "633e09b42772eabbbe5b48598220860eead60b7352efb01973fc45a5034290c0",
+      "bytes": 3703
+    },
+    "AIT-Netflow/fox_netflows.zip": {
+      "sha256": "e2bfacdfe9822109c807300f941d0a0c9fa1b370bcf2822fd12f27ed23928381",
+      "bytes": 25870023
+    },
+    "AIT-Netflow/harrison_netflows.zip": {
+      "sha256": "3b4a0cbe9355b65890a8364a6309c5ac9da50b88095dee9d608dd91c13398834",
+      "bytes": 31245912
+    },
+    "AIT-Netflow/russellmitchell_netflows.zip": {
+      "sha256": "760e37d2c862c72604920cc1334768d8e582056b6979a3b160923b73525b0186",
+      "bytes": 20849591
+    },
+    "AIT-Netflow/santos_netflows.zip": {
+      "sha256": "72a37bb3e69a4e17103bacdd75d50817427bdfb6deaf06430ba3b942d462e328",
+      "bytes": 25726503
+    },
+    "AIT-Netflow/shaw_netflows.zip": {
+      "sha256": "c9c432b6eb64b89ba6c941dcd2cd3b13a7d57236fd92cc9c5c1d1bbab5cdeacb",
+      "bytes": 37791047
+    },
+    "AIT-Netflow/wardbeck_netflows.zip": {
+      "sha256": "9269999153f6a08522045d3f9102e6005ce719e7b1cd51ff4034455930d19a52",
+      "bytes": 34616579
+    },
+    "AIT-Netflow/wheeler_netflows.zip": {
+      "sha256": "d328705dbd6df28e225274624b830e6be2589a2339929daaa0f7154ba33859c8",
+      "bytes": 41199118
+    },
+    "AIT-Netflow/wilson_netflows.zip": {
+      "sha256": "130d9c0cdafc5a958db38ce05ebf8965618e5936c0a604af71dfa32639812749",
+      "bytes": 56386626
+    }
+  },
+  "baseline_windows_sha256": "0105afe55eb2afe6454d076a5deacd7f90421fba6f3bf3ae62e83c0e5dda6b25",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.3.5",
+    "sklearn": "1.8.0",
+    "torch": "2.10.0+cpu"
+  },
+  "limits": [
+    "Wheeler/Wilson reused from V6; no independent validation",
+    "target negative includes other attacks; normal_vs_web excludes other annotated attacks only at evaluation",
+    "rule baseline is offline approximation, not live SIEM",
+    "timing uses end of observed windows, not real ingest or processing delay",
+    "no gain assigned to missed detections",
+    "no RTO measurement or PCA activation demonstrated",
+    "temporal proxy labels and active windows only"
+  ]
+}
