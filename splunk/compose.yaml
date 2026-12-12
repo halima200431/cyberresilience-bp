@@ -1,0 +1,19 @@
+name: resilix-soc-team
+services:
+  splunk:
+    image: splunk/splunk:10.2.11-rhel9
+    hostname: resilix-soc-team
+    environment:
+      SPLUNK_START_ARGS: --accept-license
+      SPLUNK_GENERAL_TERMS: --accept-sgt-current-at-splunk-com
+      SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:?Run setup.ps1 first}
+    ports:
+      - '127.0.0.1:8000:8000'
+      - '127.0.0.1:8088:8088'
+      - '127.0.0.1:8089:8089'
+    volumes:
+      - splunk_etc:/opt/splunk/etc
+      - splunk_var:/opt/splunk/var
+volumes:
+  splunk_etc:
+  splunk_var:
