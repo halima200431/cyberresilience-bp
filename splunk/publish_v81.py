@@ -66,6 +66,14 @@ def send_score(record: dict, run_id: str, *, test_only: bool) -> dict:
     """Publish one validated score with its original window time."""
     payload = make_envelope(record, run_id, test_only=test_only)
 
+    result = send_envelopes([payload])
+    return dict(result, score_id=payload["event"]["score_id"])
+
+
+def send_envelopes(payloads):
+    """Internal HTTPS transport: one or more prevalidated HEC envelopes."""
+    if not payloads or len(payloads)>200:
+        raise SplunkError("Invalid HEC batch size")
     url = os.getenv("SPLUNK_HEC_URL", "").strip()
     token = os.getenv("SPLUNK_HEC_TOKEN", "").strip()
     fingerprint = os.getenv(
@@ -153,11 +161,7 @@ def send_score(record: dict, run_id: str, *, test_only: bool) -> dict:
 
     # Serialize the alert safely.
     try:
-        body = json.dumps(
-            payload,
-            ensure_ascii=False,
-            allow_nan=False
-        ).encode("utf-8")
+        body = "\n".join(json.dumps(payload, ensure_ascii=False, allow_nan=False) for payload in payloads).encode("utf-8")
 
     except (TypeError, ValueError, UnicodeError):
         raise SplunkError(
@@ -241,7 +245,6 @@ def send_score(record: dict, run_id: str, *, test_only: bool) -> dict:
             "status": "accepted",
             "http_status": response.status,
             "hec_code": 0,
-            "score_id": payload["event"]["score_id"],
         }
 
     except TimeoutError:

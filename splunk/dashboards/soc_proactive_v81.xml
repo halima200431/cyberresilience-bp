@@ -367,9 +367,238 @@
   <row>
     <panel>
       <html>
-        <h3>02 / Mesures temporelles — RESILIXAI-146 (à alimenter)</h3>
-        <p>MTTD IA et référence, Lead Time et gain temporel : non calculés dans ce dashboard à ce stade. Les scores seuls ne fournissent ni le début annoté de la reconnaissance ni celui de la phase critique ou de l’interruption simulée. Les mesures seront ajoutées à partir du rejeu annoté et apparié du ticket 146. Aucun zéro fictif ni promesse de prévention.</p>
+        <h3>02 / Mesures temporelles — rejeu AIT historique (RESILIXAI-146)</h3>
+        <p>Mesures sur les scénarios sélectionnés du run complet, indépendantes du filtre de période. MTTD apparié : seuls les scénarios détectés par les deux méthodes. Lead Time = marge avant le webshell annoté, pas une interruption du service. Référence scan/web hors ligne, pas un SIEM opérationnel. Données historiques réutilisées ; aucune garantie de prévention ou de RTO. Le run synthétique ne possède pas de mesures annotées.</p>
       </html>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <single>
+        <title>MTTD IA apparié (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_ai) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>MTTD règles apparié (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_rule) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Gain moyen apparié (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_gain) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Lead Time IA moyen (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| stats avg(m_margin) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <single>
+        <title>Réduction du MTTD apparié (%)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| where isnotnull(m_ai) AND isnotnull(m_rule)
+| stats avg(m_gain) as gain avg(m_rule) as ref
+| where ref&gt;0
+| eval valeur=round(100*gain/ref,2)
+| fields valeur</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Lead Time IA minimal (s)</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| stats min(m_margin) as valeur
+| where isnotnull(valeur)</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Scénarios appariés / évalués</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| stats count as evalues count(m_gain) as apparies
+| where evalues&gt;0
+| eval valeur=apparies." / ".evalues
+| fields valeur</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+        <option name="numberPrecision">1</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Mesures par scénario — secondes</title>
+        <search>
+          <query>index=resilix_alerts sourcetype="resilix:v81:metrics" source="resilix:replay_146"
+| spath input=_raw path=run_id output=m_run
+| spath input=_raw path=scenario output=m_scenario
+| spath input=_raw path=metric_id output=m_id
+| spath input=_raw path=ai_ttd output=m_ai
+| spath input=_raw path=rule_ttd output=m_rule
+| spath input=_raw path=gain_seconds output=m_gain
+| spath input=_raw path=ai_margin output=m_margin
+| spath input=_raw path=paired output=m_paired
+| spath input=_raw path=score_windows output=m_windows
+| search m_run=$run|s$ m_scenario=$scenario|s$
+| where isnotnull(m_id)
+| dedup m_id
+| eval m_ai=tonumber(m_ai), m_rule=tonumber(m_rule), m_gain=tonumber(m_gain), m_margin=tonumber(m_margin), m_windows=tonumber(m_windows)
+| rename m_scenario as Scenario m_windows as Fenetres m_ai as TTD_IA m_rule as TTD_Regles m_gain as Gain m_margin as Lead_Time_IA
+| table Scenario Fenetres TTD_IA TTD_Regles Gain Lead_Time_IA</query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+        </search>
+        <option name="drilldown">none</option>
+      </table>
     </panel>
   </row>
 </form>

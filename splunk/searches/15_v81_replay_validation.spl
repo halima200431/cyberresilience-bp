@@ -1,0 +1,12 @@
+index=resilix_alerts (sourcetype="resilix:v81:score" OR sourcetype="resilix:v81:metrics")
+| spath input=_raw path=run_id output=r_run
+| spath input=_raw path=scenario output=r_scenario
+| spath input=_raw path=score_id output=r_score_id
+| spath input=_raw path=metric_id output=r_metric_id
+| spath input=_raw path=window_end output=r_end
+| spath input=_raw path=score_windows output=r_expected
+| search r_run="REPLACE_RUN_ID"
+| eval is_score=if(sourcetype="resilix:v81:score",1,0), is_metric=if(sourcetype="resilix:v81:metrics",1,0), matching=if(is_score=1 AND _time=tonumber(r_end),1,0)
+| stats sum(is_score) as scores dc(r_score_id) as unique_scores sum(is_metric) as metrics dc(r_metric_id) as unique_metrics sum(matching) as matching_times max(r_expected) as expected_scores by r_scenario
+| eval duplicates=scores-unique_scores, metric_duplicates=metrics-unique_metrics
+| table r_scenario scores unique_scores expected_scores matching_times duplicates metrics unique_metrics metric_duplicates
