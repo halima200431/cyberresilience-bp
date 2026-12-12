@@ -13,6 +13,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from jsonschema import ValidationError as SchemaError
 from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
+from .proactive_routes import initialize_surveillance, register_surveillance
 from .prediction import Predictor
 from .database import Database, Conflict
 from .services.splunk_service import send_alert, SplunkError
@@ -87,6 +88,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         if not app.state.services:
             raise RuntimeError('Service catalog is empty')
         app.state.database.initialize()
+        initialize_surveillance(app.state.database)
         app.state.opa_client = OPAClient()
         app.state.validators = {name: validator(name) for name in ('alert', 'detection-request', 'detection', 'error')}
         yield
@@ -295,6 +297,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
 
         return decision
 
+    register_surveillance(app, authorized, verify_service, ApiError)
     return app
 
 
