@@ -1,0 +1,10 @@
+RESILIXAI-126 — development-copy validation, base edeb143
+Command: python -m pytest tests/test_soc_grc_integration.py tests/test_risk_evaluation.py tests/test_surveillance_v81.py tests/test_integration_contracts.py tests/test_bia_risk_link.py tests/test_bia.py tests/test_soar_contracts.py tests/test_grc_api.py tests/test_grc_schemas.py tests/test_opa_api.py tests/test_opa_client.py tests/test_backend.py tests/unit -q
+Local Python test suite; no live OPA server or n8n. OPA HTTP mock used in non-live tests.
+...................s.......................................s............ [ 19%]
+............................................................s........... [ 39%]
+........................................................................ [ 59%]
+........................................................................ [ 78%]
+.........................................s..... [ 91%]
+..............................                                         [100%]
+361 passed, 4 skipped, 27 subtests passed in 6.86s

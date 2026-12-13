@@ -1257,6 +1257,130 @@
         },
         "description": "Read-only GRC/BIA assessment and existing OPA decision. Optional risk_id is resolved by exact service_id and attack_type. No SOAR dispatch or execution."
       }
+    },
+    "/api/v1/grc/incidents/evaluate": {
+      "post": {
+        "operationId": "evaluateQualifiedSocIncident",
+        "summary": "Evaluate a stored qualified SOC alert",
+        "responses": {
+          "200": {
+            "description": "Correlated SOC/GRC decision and optional US-09 message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocEvaluationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload invalid or unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Invalid upstream response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "alert_id",
+                  "incident_id"
+                ],
+                "properties": {
+                  "alert_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "incident_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Read-only projection of existing GRC/OPA results and optional US-09 payload. No dispatch or incident persistence."
+      }
     }
   },
   "components": {
@@ -1726,6 +1850,48 @@
           "context",
           "assessment",
           "opa_decision"
+        ],
+        "title": "RiskEvaluationResponse",
+        "type": "object"
+      },
+      "SocEvaluationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/RiskContext"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/RiskAssessment"
+          },
+          "opa_decision": {
+            "$ref": "#/components/schemas/OpaDecision"
+          },
+          "source_alert": {
+            "$ref": "#/components/schemas/Alert"
+          },
+          "soar_payload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Incident"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "context",
+          "assessment",
+          "opa_decision",
+          "source_alert",
+          "soar_payload"
         ],
         "title": "RiskEvaluationResponse",
         "type": "object"
