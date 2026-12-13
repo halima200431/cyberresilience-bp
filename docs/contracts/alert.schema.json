@@ -38,7 +38,8 @@
       "enum": [
         "random_forest",
         "lstm",
-        "baseline"
+        "baseline",
+        "gradient_boosting"
       ]
     },
     "model_version": {
@@ -125,6 +126,31 @@
             "not": {
               "const": "UNKNOWN"
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "detector": {
+            "const": "gradient_boosting"
+          }
+        },
+        "required": [
+          "detector"
+        ]
+      },
+      "then": {
+        "properties": {
+          "model_version": {
+            "const": "8.1"
+          },
+          "attack_type": {
+            "const": "WEB Reconnaissance"
+          },
+          "attack_type_source": {
+            "const": "soc_qualification"
           }
         }
       }

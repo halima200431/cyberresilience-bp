@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from jsonschema import ValidationError as SchemaError
 from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
 from .proactive_routes import initialize_surveillance, register_surveillance
+from .soc_grc import register_soc_grc, validate_v81_link, QualificationError
 from .prediction import Predictor
 from .database import Database, Conflict
 from .services.splunk_service import send_alert, SplunkError
@@ -180,6 +181,10 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         except SchemaError:
             raise ApiError(422, 'VALIDATION_ERROR', 'Invalid alert contract') from None
         verify_service(request, payload.service_id)
+        try:
+            validate_v81_link(request.app.state.database, data)
+        except QualificationError:
+            raise ApiError(422, 'VALIDATION_ERROR', 'Missing or inconsistent V8.1 qualification context') from None
         result, created = request.app.state.database.record_alert(data)
         if created:
             publish_alert_to_splunk(result)
@@ -330,6 +335,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         })
 
     register_surveillance(app, authorized, verify_service, ApiError)
+    register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, documented_errors)
     return app
 
 

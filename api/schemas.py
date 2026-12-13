@@ -77,11 +77,19 @@ class DetectionRequest(Context):
 
 class Alert(Context):
     alert_id: NonBlank
-    detector: Literal['random_forest', 'lstm', 'baseline']
+    detector: Literal['random_forest', 'lstm', 'baseline', 'gradient_boosting']
     model_version: NonBlank
     predicted_label: Literal['ATTACK']
     attack_score: Score
     explanation_ref: NonBlank | None = None
+
+    @model_validator(mode='after')
+    def qualified_v81(self):
+        if self.detector == 'gradient_boosting':
+            if (self.model_version != '8.1' or self.attack_type != 'WEB Reconnaissance'
+                    or self.attack_type_source != 'soc_qualification'):
+                raise ValueError('V8.1 requires explicit SOC qualification')
+        return self
 
     @model_validator(mode='before')
     @classmethod

@@ -121,6 +121,13 @@ ASSESSMENTS = {
         "PAM | MFA | Least privilege | Access review",
         "Responsable IAM",
     ),
+    "RISK-011": (
+        4, 3,
+        "Exposition publique supposee du portail",
+        "Collecte potentielle d informations techniques sensibles",
+        "WAF | Exposure review | Hardening | SOC monitoring",
+        "Responsable securite reseau",
+    ),
 }
 
 
