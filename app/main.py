@@ -1,209 +1,105 @@
-"""RESILIX AI — local academic integration dashboard."""
+"""Studio V6 shell: native Streamlit controls over the preserved collective views."""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import json
 import os
-import uuid
+from html import escape
 import streamlit as st
-import pandas as pd
 from dotenv import load_dotenv
-from jsonschema import ValidationError as SchemaValidationError
-from app.integration import (ROOT, REPORT, Client, APIError, now, incident_id, read_rf_csv,
-    rf_request, historical_records, normalize_scores, qualify, continuity, digest, publish_demo_hec)
+from app.integration import ROOT, Client, APIError, now
+from app.config import PAGES
+from app.components.presentation import palette_css, SUBVIEWS
+from app.components.identity import brand, hero, section, architecture
+from app.views import workspaces, operations, reports
 
-load_dotenv(ROOT/'.env', override=False)
-st.set_page_config(page_title='RESILIX AI', page_icon='🛡️', layout='wide')
-st.title('RESILIX AI | Cyber-résilience bancaire')
-st.caption('Prototype académique local — décisions et PCA/PRA exclusivement simulés. Aucune action réelle.')
-page=st.sidebar.radio('Navigation', ['Vue générale','SOC et IA','Scénarios de recette','GRC / BIA / OPA','SOAR et revue humaine','Comparaison et RTO'])
+load_dotenv(ROOT/'.env',override=False)
+st.set_page_config(page_title='RESILIX AI | Studio',page_icon=str(ROOT/'app/assets/logo.svg'),layout='wide',initial_sidebar_state='collapsed')
+st.session_state['_table_sequence']=0
+st.session_state.setdefault('receipts',[])
+st.session_state.setdefault('evaluations',{})
+labels=[p.label for p in PAGES]
+if st.session_state.get('studio_nav') not in labels: st.session_state['studio_nav']='Accueil'
+if st.session_state.get('studio_theme') not in ('light','dark'): st.session_state['studio_theme']='light'
+with st.container(key='studio_header'):
+    a,b,c=st.columns([1.35,6.0,1.5],gap='small',vertical_alignment='center')
+    with a: brand()
+    with b: label=st.radio('Navigation principale',labels,horizontal=True,label_visibility='collapsed',key='studio_nav')
+    with c: theme=st.radio('Thème',['light','dark'],format_func=lambda x:'Light' if x=='light' else 'Dark',horizontal=True,label_visibility='collapsed',key='studio_theme')
+st.markdown('<style>'+palette_css(theme)+(ROOT/'app/styles/theme.css').read_text(encoding='utf-8')+'</style>',unsafe_allow_html=True)
+page=next(p for p in PAGES if p.label==label)
+with st.sidebar:
+    brand()
+    st.caption('ENVIRONNEMENT DE DÉMONSTRATION')
+    st.badge('Simulation',icon=':material/science:')
+    st.caption('PCA/PRA : aucune exécution réelle')
+    service_status=st.empty()
+    with st.expander('Connexions et session',icon=':material/settings:'):
+        st.caption('Les paramètres proviennent de la configuration locale. Les secrets ne sont jamais affichés.')
+        st.write('Revue humaine : compte individuel requis.')
+        st.write('Réponses observées :',len(st.session_state.receipts))
+    if st.session_state.receipts:
+        st.download_button('Exporter les preuves',json.dumps({'scope':'local_simulation','receipts':st.session_state.receipts},ensure_ascii=False,indent=2),file_name='resilix_session.json',mime='application/json',icon=':material/download:')
+    st.caption('Journal temporaire de session. Les identifiants individuels de simulation peuvent figurer dans l’export.')
+if page.key=='home':
+    hero(theme)
+else:
+    st.markdown(f'<div class="studio-pagehead"><span class="studio-kicker">RESILIX AI / {escape(page.label)}</span><h1>{escape(page.label)}</h1><p>{escape(page.subtitle)}</p></div>',unsafe_allow_html=True)
+    with st.container(key='studio_subnav'):
+        if page.label in SUBVIEWS:
+            options=SUBVIEWS[page.label]; durable='studio_sub_'+page.label; widget='studio_sub_widget_'+page.key
+            # Retain subview choices across navigation without retaining hidden input widgets.
+            requested=st.session_state.get(durable,options[0])
+            if requested not in options:requested=options[0]
+            if st.session_state.get(widget)!=requested:st.session_state[widget]=requested
+            def remember():st.session_state[durable]=st.session_state[widget]
+            sub=st.radio('Espace détaillé',options,horizontal=True,key=widget,label_visibility='collapsed',on_change=remember)
+        else: sub=None
+# Reads only at navigation/theme changes. Mutations remain in the explicit original forms.
+api=None; alerts=[]; available=False
 try:
     api=Client(os.getenv('RESILIX_API_URL','http://127.0.0.1:8010'),os.getenv('API_TOKEN',''))
-    api.get('/health')
-    alerts=api.get('/api/v1/alerts')
-except (APIError,ValueError) as exc:
-    st.error(str(exc)); st.stop()
-st.sidebar.success('FastAPI accessible et jeton accepté')
-st.sidebar.markdown('[Splunk local](http://127.0.0.1:8000) · [Documentation API](http://127.0.0.1:8010/docs)')
-if 'receipts' not in st.session_state: st.session_state.receipts=[]
-if 'evaluations' not in st.session_state: st.session_state.evaluations={}
-
-
-def record(kind, data):
-    st.session_state.receipts.append({'step':kind,'observed_at':now(),'result':data})
-
-
-def table(rows):
-    if rows: st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True)
-    else: st.info('Aucun résultat disponible pour cette sélection.')
-
-
-def refresh():
-    st.rerun()
-
-
-def selected_alert():
-    if not alerts:
-        st.info('Aucune alerte qualifiée disponible.'); st.stop()
-    choices={a['alert_id']:a for a in alerts}
-    choice=st.selectbox('Alerte SOC',list(choices),format_func=lambda k:f"{k} | {choices[k]['attack_type']} | {choices[k]['severity']}")
-    return choices[choice]
-
-
-def selected_incident():
-    incs=api.get('/api/v1/dashboard/incidents',limit=100)
-    if not incs:
-        st.info('Aucun incident de revue de crise persisté.'); st.stop()
-    options={i['incident_id']:i for i in incs}
-    choice=st.selectbox('Incident (100 derniers)',list(options))
-    return options[choice]
-
+    with st.spinner('Lecture des observations backend…'):
+        api.get('/health'); alerts=api.get('/api/v1/alerts')
+        if not isinstance(alerts,list):raise ValueError('format')
+    available=True
+    service_status.success('FastAPI · lecture confirmée')
+except (APIError,ValueError):
+    api=None;alerts=[]
+    service_status.warning('FastAPI · non confirmé')
+status,refresh=st.columns([5,1])
+with status:
+    if available:st.caption('● FastAPI · lecture authentifiée confirmée · '+now()+' · autres services non vérifiés')
+    else:st.caption('○ Backend non confirmé · les résultats historiques restent distincts des observations opérationnelles.')
+with refresh:
+    if st.button('Actualiser',icon=':material/refresh:',use_container_width=True):st.rerun()
+if not available and page.key!='home':
+    st.warning('Observations indisponibles. Vérifiez le service et sa configuration locale, puis actualisez. Aucune opération ne sera répétée automatiquement.')
 try:
-    if page=='Vue générale':
-        detections=api.get('/api/v1/dashboard/detections',limit=100)
-        incidents=api.get('/api/v1/dashboard/incidents',limit=100)
-        c=st.columns(3)
-        c[0].metric('Alertes qualifiées',len(alerts))
-        c[1].metric('Détections RF chargées (max 100)',len(detections))
-        c[2].metric('Incidents chargés (max 100)',len(incidents))
-        st.subheader('Alertes SOC persistées'); table(alerts[-100:])
-        st.subheader('Incidents de revue de crise'); table(incidents)
-        st.info('Les statuts SOAR sont lus dans FastAPI, pas déduits du score IA. Les données de Splunk restent consultables dans son dashboard.')
-    elif page=='SOC et IA':
-        st.subheader('Random Forest E0 — résultats réellement persistés')
-        offset=st.number_input('Offset RF',min_value=0,step=100,value=0)
-        rf=api.get('/api/v1/dashboard/detections',limit=100,offset=int(offset))
-        table([{k:v for k,v in r.items() if k!='alert'} for r in rf])
-        st.subheader('V8.1 — surveillance, pas une attaque confirmée')
-        run=st.text_input('Filtre run_id (vide = tous)')
-        filt=st.selectbox('Priorités',['Toutes','Prioritaires','Non prioritaires'])
-        off=st.number_input('Offset V8.1',min_value=0,step=100,value=0)
-        params={'limit':100,'offset':int(off)}
-        if run: params['run_id']=run
-        if filt!='Toutes': params['priority']=filt=='Prioritaires'
-        stored=api.get('/api/v1/surveillance',**params)
-        scores=[dict(x['score'],ingested_at=x['ingested_at']) for x in stored]
-        table(scores)
-        if scores:
-            frame=pd.DataFrame(scores); frame['window_end']=pd.to_datetime(frame['window_end'])
-            for scenario, group in frame.groupby('scenario'):
-                st.caption(f'{scenario} — page chargée uniquement')
-                st.line_chart(group.set_index('window_end')[['score','threshold']])
-        known={a['event_id'] for a in alerts}
-        eligible={x['score']['score_id']:x['score'] for x in stored if x['score']['priority'] and x['score']['event_id'] not in known}
-        if eligible:
-            st.subheader('Qualification SOC explicite (exercice)')
-            with st.form('qualify'):
-                key=st.selectbox('Priorité à examiner',list(eligible))
-                severity=st.selectbox('Gravité attribuée par le SOC',['low','medium','high','critical'])
-                confirm=st.checkbox('Je confirme la qualification WEB dans le cadre de la simulation')
-                submitted=st.form_submit_button('Enregistrer l’alerte qualifiée')
-            if submitted:
-                result=api.post('/api/v1/alerts',qualify(eligible[key],severity,confirm)); record('qualification_SOC',result); refresh()
-        st.subheader('Alertes qualifiées'); table(alerts[-100:])
-    elif page=='Scénarios de recette':
-        st.subheader('DDoS — inférence RF réelle via FastAPI')
-        st.caption('Utiliser les 78 colonnes prétraitées E0. Label est ignoré. Les dates de soumission ne sont pas des dates historiques de capture.')
-        upload=st.file_uploader('CSV prétraité E0 (par exemple data/processed/test.csv)',type='csv')
-        if upload:
-            rows=read_rf_csv(upload.getvalue())
-            row=st.number_input('Ligne parmi les 50 premières',min_value=1,max_value=len(rows),value=1)
-            sev=st.selectbox('Gravité de l’exercice',['low','medium','high','critical'])
-            known=st.checkbox('Le contexte DDoS de cette observation est établi indépendamment du score')
-            if 'rf_run' not in st.session_state: st.session_state.rf_run='rf128-'+uuid.uuid4().hex[:12]
-            rf_run=st.text_input('Identifiant de session RF',key='rf_run')
-            if st.button('Exécuter Random Forest'):
-                if not rf_run.strip(): raise ValueError('Identifiant de session requis')
-                key=digest(rf_run,rows[int(row)-1],int(row),sev,known)
-                pending=st.session_state.setdefault('rf_requests',{})
-                if key not in pending: pending[key]=rf_request(rows[int(row)-1],key,int(row),now(),sev,known)
-                result=api.post('/api/v1/detections',pending[key]); record('inference_RF',result); st.session_state.last_rf=result
-        if 'last_rf' in st.session_state: st.json(st.session_state.last_rf)
-        st.divider(); st.subheader('WEB — rejeu de scores V8.1')
-        source=st.radio('Source',['Extrait historique versionné','Sortie JSONL du service d’inférence V8.1'])
-        if source=='Extrait historique versionné':
-            scenario=st.selectbox('Scénario',['wheeler','wilson'])
-            records=historical_records(scenario)
-            st.warning('Extrait ciblé autour de la première priorité historique : démonstration de transport, pas mesure indépendante ni nouvelle inférence.')
-        else:
-            f=st.file_uploader('JSONL produit par inference_v81.py',type='jsonl')
-            records=[json.loads(line) for line in f.getvalue().decode('utf-8-sig').splitlines() if line.strip()] if f else []
-        if 'web_run' not in st.session_state: st.session_state.web_run='demo128-'+uuid.uuid4().hex[:12]
-        run=st.text_input('Run ID (identique au run Splunk pour corrélation)',key='web_run')
-        if records:
-            scores=normalize_scores(records,run)
-            st.write(f'{len(scores)} fenêtres, {sum(s["priority"] for s in scores)} priorités. Aucun passage automatique en alerte.')
-            st.download_button('Exporter le JSONL original pour le publisher Splunk existant', '\n'.join(json.dumps(x) for x in records)+'\n',file_name='scores.jsonl',mime='application/x-ndjson')
-            if st.button('Transmettre à FastAPI'):
-                for score in scores:
-                    result=api.post('/api/v1/surveillance',score); record('surveillance_V81',result)
-                st.success('Fenêtres acceptées par FastAPI. Examiner les priorités dans SOC et IA.')
-            fresh=st.checkbox('Je confirme que ce run est nouveau et non indexé dans Splunk')
-            if st.button('Publier le même run dans Splunk HEC',disabled=not fresh):
-                result=publish_demo_hec(records,run,fresh); record('HEC_V81',result); st.success(f"HEC a accepté {result['hec_accepted']} fenêtres ; vérifier leur indexation dans Splunk.")
-        st.caption('HEC et API partagent le même run et les mêmes score_id. Ne jamais renvoyer automatiquement une livraison HEC incertaine. L’indexation doit être vérifiée dans Splunk.')
-    elif page=='GRC / BIA / OPA':
-        alert=selected_alert()
-        st.json(alert)
-        existing=next((i for i in api.get('/api/v1/dashboard/incidents',limit=1000) if i['alert_id']==alert['alert_id']),None)
-        iid=existing['incident_id'] if existing else incident_id(alert)
-        if existing:
-            st.caption('Évaluation persistée à la création de l’incident')
-            evaluation=api.get(f'/api/v1/dashboard/incidents/{iid}/evaluation')
-        else:
-            if st.button('Évaluer via le moteur GRC et OPA'):
-                evaluation=api.post('/api/v1/grc/incidents/evaluate',{'alert_id':alert['alert_id'],'incident_id':iid}); st.session_state.evaluations[iid]=evaluation; record('evaluation_GRC_OPA',evaluation)
-            evaluation=st.session_state.evaluations.get(iid)
-        if evaluation:
-            ctx=evaluation['context']; dec=evaluation['opa_decision']; cols=st.columns(4)
-            for col,title,val in zip(cols,['Risque','Score inhérent','RTO (min)','RPO (min)'],[ctx['risk_id'],ctx['risk_score'],ctx['rto_minutes'],ctx['rpo_minutes']]): col.metric(title,val)
-            st.subheader('Contexte BIA'); st.json(ctx); st.subheader('Évaluation GRC'); st.json(evaluation['assessment']); st.subheader('Décision OPA'); st.json(dec)
-            if existing: st.info(f'Incident déjà persisté : {iid}. Consulter SOAR.')
-            elif evaluation.get('soar_payload'):
-                st.warning('Revue de crise recommandée ; création explicite nécessaire. Aucun PCA/PRA réel.')
-                if st.button('Créer l’incident de revue de crise simulée'):
-                    result=api.post('/api/v1/incidents',evaluation['soar_payload']); record('incident',result); refresh()
-            else: st.info('Pas d’escalade de crise recommandée. Aucun incident SOAR créé.')
-    elif page=='SOAR et revue humaine':
-        incident=selected_incident(); iid=incident['incident_id']
-        state=api.get(f'/api/v1/incidents/{iid}/status')
-        snapshot=api.get(f'/api/v1/dashboard/incidents/{iid}/evaluation')
-        c=st.columns(2); c[0].metric('Livraison n8n',state['dispatch_status']); c[1].metric('Workflow',state['workflow_status'])
-        st.json(incident); st.json(state)
-        st.caption('ACK = prise en charge, pas approbation. Le statut ci-dessus est celui enregistré par le backend.')
-        if state['decision'] is None and state['dispatch_status']=='accepted' and state['workflow_status'] in ('acknowledged','awaiting_approval'):
-            with st.form('reviewer',clear_on_submit=True):
-                user=st.text_input('Compte individuel habilité'); password=st.text_input('Mot de passe',type='password'); decision=st.radio('Décision',['approved','rejected']); reason=st.text_area('Justification'); submitted=st.form_submit_button('Soumettre la décision humaine simulée')
-            if submitted:
-                if not user or not password or not reason.strip(): st.error('Compte, mot de passe et justification requis.')
-                else:
-                    result=api.post(f'/api/v1/incidents/{iid}/decision',dict(decision=decision,reason=reason,timestamp=now(),simulation=True),reviewer=(user,password)); record('decision_humaine',result); refresh()
-        if state['decision'] and state['decision']['decision']=='approved':
-            st.info('Approbation simulée enregistrée. Mesures de continuité à examiner, aucune exécution autorisée.')
-            st.write(snapshot['context']['workaround'])
-        if st.button('Actualiser le statut'): refresh()
+    if page.key=='home':
+        operations.home_metrics(available)
+        architecture('home')
+    elif page.key=='overview':
+        architecture('overview')
+        operations.overview(api,alerts,available=available)
+        with st.expander('Contexte du laboratoire bancaire'):
+            operations.lab()
+    elif page.key=='reports':reports.render(api,alerts,available)
+    elif page.key=='continuity':workspaces.render('Comparaison et RTO',api,alerts)
+    elif available:
+        if page.key=='incidents':
+            if sub=='SOAR & revue humaine':workspaces.render('SOAR et revue humaine',api,alerts)
+            else:operations.incidents(api)
+        elif page.key=='grc':
+            if sub=='Décisions OPA':operations.policies(api)
+            else:workspaces.render('GRC / BIA / OPA',api,alerts)
+        elif page.key=='soc':
+            workspaces.render('Scénarios de recette' if sub=='Simulation RF / V8.1' else 'SOC et IA',api,alerts)
     else:
-        report=json.loads(REPORT.read_text(encoding='utf-8')); ai=report['methods']['ai']; timing=ai['timing']; m=ai['metrics']
-        st.subheader('Comparaison historique V8.1 / règles hors ligne')
-        st.warning('Wheeler et Wilson réutilisés ; pas de test indépendant, ni benchmark Splunk en production.')
-        c=st.columns(4); c[0].metric('Précision',f"{m['precision']:.2%}"); c[1].metric('Rappel',f"{m['recall']:.2%}"); c[2].metric('F1',f"{m['f1']:.2%}"); c[3].metric('Réduction MTTD',f"{timing['reduction']:.2%}")
-        table(timing['pairs']); st.bar_chart(pd.DataFrame({'MTTD (s)':[timing['paired_ai_mttd'],timing['paired_rule_mttd']]},index=['IA','Règles']))
-        table(m['opportunities'])
-        st.caption('Lead Time = marge avant webshell annoté, pas avant une interruption bancaire mesurée.')
-        st.markdown((ROOT/'docs/evidence/sprint3/RESILIXAI_Comparaison_Scientifique.md').read_text(encoding='utf-8'))
-        st.subheader('Exercice métier RTO — hypothèses, non mesures')
-        context=api.get('/api/v1/grc/risks/RISK-011/context'); st.write(f"Service : {context['service_id']} — RTO BIA : {context['rto_minutes']} min")
-        down=st.number_input('Qualification + GRC + SOAR + préparation (s)',min_value=0,value=600)
-        phase=st.number_input('Interruption fictive depuis début du scénario (s)',min_value=0,value=1200)
-        recovery=st.number_input('Durée de rétablissement après disponibilité des mesures (s)',min_value=0,value=14000)
-        result=continuity(context['rto_minutes'],timing['paired_ai_mttd'],timing['paired_rule_mttd'],phase,down,recovery)
-        table([dict(approche=k,**v) for k,v in result.items()])
-        st.caption('Interruption et reprise hypothétiques identiques ; aucun service réel n’a été interrompu. Si les deux préparations précèdent l’interruption, le RTO simulé est identique.')
-        st.download_button('Exporter le calcul hypothétique',json.dumps({'scope':'hypothetical_only','inputs':{'rto_minutes':context['rto_minutes'],'phase_s':phase,'downstream_s':down,'recovery_s':recovery},'results':result},indent=2),file_name='rto_simulation.json',mime='application/json')
-except (APIError,ValueError,KeyError,OSError,SchemaValidationError) as exc:
-    st.error(str(exc) if isinstance(exc,(APIError,ValueError)) else 'Données ou configuration indisponibles ; vérifier localement.')
-
-st.sidebar.divider()
-st.sidebar.caption('Journal de session : réponses API observées, pas un audit durable complet. Peut contenir des identifiants individuels de simulation.')
+        section('CONNEXION REQUISE','Les données restent à la source.','Cette vue sera disponible dès qu’une lecture authentifiée aura réussi. Les résultats historiques restent consultables dans Continuité.')
+except (APIError,ValueError,KeyError,OSError,TypeError):
+    st.error('Les données demandées ne sont pas disponibles ou ne respectent pas le format attendu. Vérifiez le service local ; aucun résultat n’a été inventé.')
+# Keep receipts export visible even when the sidebar is collapsed.
 if st.session_state.receipts:
-    st.sidebar.download_button('Exporter les preuves de session',json.dumps({'scope':'local_simulation','receipts':st.session_state.receipts},ensure_ascii=False,indent=2),file_name='resilix128_session.json',mime='application/json')
+    st.download_button('Exporter les preuves de session',json.dumps({'scope':'local_simulation','receipts':st.session_state.receipts},ensure_ascii=False,indent=2),file_name='resilix_session.json',mime='application/json',key='studio_export_footer')
+st.markdown('<div class="studio-footer">RESILIX AI · Intelligence & résilience bancaire &nbsp;·&nbsp; Studio V6 &nbsp;·&nbsp; Simulation et données observées distinguées</div>',unsafe_allow_html=True)
