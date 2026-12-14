@@ -99,3 +99,66 @@ Contrat additif `surveillance.schema.json`, séparé des alertes qualifiées et 
 Le flux de surveillance V8.1 reste inchangé : il ne crée ni alerte ni incident automatiquement. Après qualification explicite par le SOC, l'extension additive du contrat d'alerte accepte `gradient_boosting`, `model_version=8.1`, `attack_type=WEB Reconnaissance` (libellé proposé), `attack_type_source=soc_qualification`. Le backend exige un score de surveillance prioritaire déjà enregistré et vérifie le service, le score, l'horodatage de fenêtre et `event_id=score_id=correlation_id`. Dans cette alerte qualifiée seulement, `attack_score` reprend le score de surveillance sans l'interpréter comme probabilité d'attaque ni déduire la sévérité. Le statut de surveillance ne change pas. Un jeton de service n'atteste pas l'identité humaine du qualificateur.
 
 `POST /api/v1/grc/incidents/evaluate` (Bearer) reçoit `alert_id` et `incident_id` attribué par le backend. Il retrouve l'alerte enregistrée, réutilise la route de scoring Sprint 2 et renvoie `context`, `assessment`, `opa_decision`, `source_alert` et `soar_payload`. Ce dernier vaut null hors revue de crise; sinon il respecte exactement `incident.schema.json` (12 champs, aucune extension US-09). Les identifiants et timestamps sont repris sans transformation. La route ne persiste pas d'incident, ne publie pas vers n8n et ne déclenche aucune action réelle; ces responsabilités restent côté backend/SOAR. Le backend doit garantir l'association persistante incident/alerte et l'idempotence du transport lors de la recette. Les changements additifs de contrat et le libellé WEB doivent être approuvés avec M1/M2/M4.
+
+## Extension Sprint 3 - Gestion des incidents et des decisions
+
+### Interfaces finales
+
+| Methode | Endpoint | Authentification |
+| --- | --- | --- |
+| POST | /api/v1/incidents | Bearer |
+| GET | /api/v1/incidents/{incident_id} | Bearer |
+| POST | /api/v1/incidents/{incident_id}/decision | Basic individuelle locale |
+| GET | /api/v1/incidents/{incident_id}/status | Bearer |
+| POST | /api/v1/incidents/{incident_id}/status | Bearer |
+
+### Responsabilites
+
+FastAPI est responsable de la persistance des incidents,
+des statuts et des decisions humaines.
+
+n8n orchestre les revues et transmet les statuts techniques.
+
+Le backend determine l'identite du reviewer authentifie.
+Le decider_id ne doit pas etre fourni librement par le client.
+
+La date de decision enregistree est produite par le serveur.
+
+### Statuts et decisions
+
+Les statuts techniques et les decisions humaines
+sont distincts.
+
+Les decisions finales autorisees sont approved et rejected.
+
+Les statuts techniques transmis par le workflow comprennent
+awaiting_approval, expired et blocked.
+
+Le backend controle les transitions, les identifiants,
+les delais et les rejeux.
+
+Une decision finale ne doit pas etre remplacee par
+une decision contradictoire.
+
+### Accuses de reception
+
+Le workflow controle les reponses du backend et
+la correlation des identifiants.
+
+Verify Final Status verifie la reponse de synchronisation
+finale avant de considerer celle-ci comme valide.
+
+Une reponse invalide reste non confirmee.
+
+### Contraintes
+
+- simulation=true.
+- execution_allowed=false.
+- Aucune activation automatique reelle.
+- Aucun secret dans les contrats ou les preuves.
+- Authentification individuelle locale de demonstration.
+- Pas de garantie de livraison exactly-once.
+
+Cette extension decrit le prototype implemente au Sprint 3.
+Les schemas et routes du backend constituent la reference
+technique pour les champs et codes HTTP exacts.

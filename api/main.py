@@ -17,6 +17,10 @@ from .proactive_routes import initialize_surveillance, register_surveillance
 from .soc_grc import register_soc_grc, validate_v81_link, QualificationError
 from .prediction import Predictor
 from .database import Database, Conflict
+from .soar_repository import SoarRepository
+from .soar_dispatch import SoarDispatcher
+from .soar_routes import register_soar
+from .reviewer_auth import ReviewerAuth
 from .services.splunk_service import send_alert, SplunkError
 from .grc_schemas import RiskContext
 from .risk_evaluation_schemas import RiskEvaluationRequest, RiskEvaluationResponse
@@ -91,7 +95,11 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         if not app.state.services:
             raise RuntimeError('Service catalog is empty')
         app.state.database.initialize()
+        app.state.reviewer_auth = ReviewerAuth()
         initialize_surveillance(app.state.database)
+        app.state.soar_repository = SoarRepository(app.state.database)
+        app.state.soar_repository.initialize()
+        app.state.soar_dispatcher = SoarDispatcher()
         app.state.opa_client = OPAClient()
         app.state.validators = {name: validator(name) for name in ('alert', 'detection-request', 'detection', 'error')}
         yield
@@ -335,7 +343,8 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         })
 
     register_surveillance(app, authorized, verify_service, ApiError)
-    register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, documented_errors)
+    evaluate_soc_incident = register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, documented_errors)
+    register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_errors)
     return app
 
 

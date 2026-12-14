@@ -624,7 +624,7 @@
             }
           },
           "200": {
-            "description": "Identical replay; original decision",
+            "description": "Identical replay",
             "content": {
               "application/json": {
                 "schema": {
@@ -634,7 +634,7 @@
             }
           },
           "400": {
-            "description": "Malformed JSON",
+            "description": "Malformed request",
             "content": {
               "application/json": {
                 "schema": {
@@ -644,7 +644,7 @@
             }
           },
           "401": {
-            "description": "Authentication missing or invalid",
+            "description": "Authentication required",
             "content": {
               "application/json": {
                 "schema": {
@@ -654,37 +654,7 @@
             }
           },
           "403": {
-            "description": "Insufficient permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Identifier conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Payload invalid or unsupported",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected internal error",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -695,6 +665,46 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -726,7 +736,12 @@
             }
           }
         ],
-        "description": "Authorized human reviewer only. decider_id comes from verified identity, not caller JSON. Changed final decision conflicts. No execution allowed."
+        "description": "Records an individual reviewer decision. Local access is required. The backend determines the reviewer identity and the recorded timestamp. No real recovery execution is allowed.",
+        "security": [
+          {
+            "ReviewerBasic": []
+          }
+        ]
       }
     },
     "/webhook/resilix-incident": {
@@ -1381,6 +1396,221 @@
         },
         "description": "Read-only projection of existing GRC/OPA results and optional US-09 payload. No dispatch or incident persistence."
       }
+    },
+    "/api/v1/incidents/{incident_id}/status": {
+      "get": {
+        "summary": "Get incident status",
+        "operationId": "get_incident_status",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current incident status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Record workflow status",
+        "operationId": "record_workflow_status",
+        "description": "Records a correlated simulated workflow status. The backend validates transitions, deadlines and idempotent replays.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Status recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStatusResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Identical replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1393,6 +1623,11 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Webhook-Token"
+      },
+      "ReviewerBasic": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Individual local demo reviewer authentication."
       }
     },
     "schemas": {
@@ -1894,6 +2129,230 @@
           "soar_payload"
         ],
         "title": "RiskEvaluationResponse",
+        "type": "object"
+      },
+      "WorkflowStatusRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "simulation": {
+            "const": true,
+            "title": "Simulation",
+            "type": "boolean"
+          },
+          "status_event_id": {
+            "pattern": "\\S",
+            "title": "Status Event Id",
+            "type": "string"
+          },
+          "event_id": {
+            "pattern": "\\S",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "pattern": "\\S",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "awaiting_approval",
+              "expired",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "timestamp": {
+            "pattern": "Z$",
+            "title": "Timestamp",
+            "type": "string",
+            "format": "date-time"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "APPROVAL_EXPIRED",
+                  "INVALID_HUMAN_DECISION",
+                  "WORKFLOW_ERROR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error Code"
+          }
+        },
+        "required": [
+          "simulation",
+          "status_event_id",
+          "event_id",
+          "incident_id",
+          "status",
+          "timestamp"
+        ],
+        "title": "WorkflowStatusRequest",
+        "type": "object"
+      },
+      "WorkflowStatusResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "simulation": {
+            "const": true,
+            "title": "Simulation",
+            "type": "boolean"
+          },
+          "status_event_id": {
+            "pattern": "\\S",
+            "title": "Status Event Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "pattern": "\\S",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "awaiting_approval",
+              "expired",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "recorded_at": {
+            "pattern": "\\S",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "execution_allowed": {
+            "const": false,
+            "title": "Execution Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "simulation",
+          "status_event_id",
+          "incident_id",
+          "status",
+          "recorded_at",
+          "execution_allowed"
+        ],
+        "title": "WorkflowStatusResponse",
+        "type": "object"
+      },
+      "IncidentStatusResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "simulation": {
+            "const": true,
+            "title": "Simulation",
+            "type": "boolean"
+          },
+          "incident_id": {
+            "pattern": "\\S",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "event_id": {
+            "pattern": "\\S",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "dispatch_status": {
+            "title": "Dispatch Status",
+            "type": "string"
+          },
+          "workflow_status": {
+            "title": "Workflow Status",
+            "type": "string"
+          },
+          "created_at": {
+            "pattern": "\\S",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dispatch_started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatch Started At"
+          },
+          "dispatch_completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatch Completed At"
+          },
+          "approval_expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Expires At"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "execution_allowed": {
+            "const": false,
+            "title": "Execution Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "simulation",
+          "incident_id",
+          "event_id",
+          "dispatch_status",
+          "workflow_status",
+          "created_at",
+          "dispatch_started_at",
+          "dispatch_completed_at",
+          "approval_expires_at",
+          "error_code",
+          "decision",
+          "execution_allowed"
+        ],
+        "title": "IncidentStatusResponse",
         "type": "object"
       }
     }

@@ -1409,3 +1409,168 @@ sans constituer une validation de securite en production.
 
 Aucun secret ni URL privee de reprise ne doit apparaitre
 dans les preuves visuelles.
+
+## 25. Orchestration Sprint 3 — RESILIXAI-127
+
+Le workflow Sprint 2 est adapté dans le même export : ses 21 nœuds sont
+conservés et six nœuds de préparation/routage sont ajoutés (27 au total).
+Il exploite une réponse FastAPI SOC–GRC/BIA/OPA corrélée, sans calcul du risque
+dans n8n, et conserve la validation humaine obligatoire en simulation.
+
+La configuration, les contrats réellement disponibles et les interfaces
+manquantes sont décrits dans
+[Orchestration Sprint 3](../docs/soar/sprint3-orchestration.md).
+Le [scénario de continuité et reprise](../docs/soar/continuity-recovery-scenario.md)
+couvre le portail bancaire fictif.
+Le [bilan par ticket](../docs/evidence/soar/RESILIXAI-127-validation.md)
+distingue tests simulés et intégration réelle.
+
+Les sections précédentes documentent l'état historique du Sprint 2.
+Pour le Sprint 3, une alerte qualifiée enregistrée dans FastAPI est désormais
+requise. L'attribution humaine vérifiée et la livraison des retours au backend
+restent bloquées par les interfaces absentes ; aucun retour n'est envoyé.
+Le workflow reste inactif et ne déclenche aucune procédure PCA/PRA réelle.
+
+Le correctif du 14 décembre sépare les handoffs initiaux et finaux : après
+`Wait - Human Approval`, le graphe termine sur `Prepare Final Backend Handoff`,
+sans cycle ni accès à un `Respond to Webhook`. Les tests structurels et les
+limites de validation du runtime réel sont détaillés dans la
+[preuve du correctif Wait](../docs/evidence/soar/RESILIXAI-127-wait-graph-fix.md).
+
+### Validation locale consolidée après réimportation dans n8n 2.49.9
+
+L'utilisatrice rapporte l'intégration FastAPI/GRC/OPA réussie et les résultats
+PowerShell suivants : webhook critique HTTP 200 avec ACK JSON conforme ; incident
+high avec escalation_required=false, recommended_action=request_analyst_review
+et soar_payload=null ; payload incomplet HTTP 422, VALIDATION_ERROR et détails
+des champs manquants. Les transcriptions brutes ne sont pas fournies.
+
+L'ouverture du formulaire corrigé, l'approbation, le rejet et l'expiration après
+cinq minutes sont **confirmés manuellement par l'utilisatrice**. Ces confirmations
+ne sont pas présentées comme des sorties PowerShell observées par l'agent.
+Les résultats automatisés précédents restent : **73 tests SOAR**, **537 tests
+applicatifs réussis, 2 ignorés et 27 sous-tests réussis**. Aucun test n'est relancé
+pour cette finalisation documentaire ; aucune capture ou trace manuelle n'est inventée.
+
+Le [bilan des neuf sous-tâches au commit 157765a](../docs/evidence/soar/RESILIXAI-127-validation.md)
+laisse explicitement ouverts les critères non satisfaits : dispatch automatique
+absent (155), identité individuelle vérifiée absente (159), transmission et
+persistance effective des décisions dans FastAPI absentes (160). Les handoffs
+restent à not_sent. Le succès du formulaire ne vaut pas clôture de toute l'US.
+
+Le token peut rester visible dans les données d'une exécution active, notamment
+pendant le Wait. Les URL de reprise restent privées. La conservation d'historiques
+est désactivée dans l'export ; cela réduit la traçabilité disponible sans garantir
+l'effacement physique ni un audit immuable. Aucun secret, credential d'instance
+ou lien privé ne doit être ajouté aux fichiers à versionner.
+
+### Extension backend compatible — RESILIXAI-155/159/160
+
+Après l'analyse préalable et le choix de conserver les interfaces communes,
+FastAPI implémente POST/GET incident, un stockage SQLite additif et un dispatch
+local après création, désactivé par défaut. La route SOC–GRC consultée par n8n
+reste sans dispatch, et la réservation transactionnelle empêche un second envoi.
+Le POST de décision prévu retourne 403 sans identité individuelle vérifiée.
+
+L'utilisatrice a choisi de conserver ce refus et le blocage du handoff plutôt
+que d'introduire une architecture d'authentification ou un nouveau callback de
+statut. La persistance de fixtures de décisions est testée au niveau interne ;
+aucune décision humaine authentifiée ni expiration n8n n'est reçue par FastAPI.
+Le workflow et ses 27 nœuds ne sont pas modifiés pour cette extension.
+
+Voir l'[analyse préalable](../docs/soar/backend-integration-analysis.md),
+le [fonctionnement et la recette minimale](../docs/soar/backend-soar-integration.md)
+et les [preuves backend/SOAR](../docs/evidence/soar/RESILIXAI-155-159-160-backend-validation.md).
+Les essais n8n manuels rapportés plus haut précèdent cette extension et ne sont
+pas présentés comme sa validation réseau réelle. Aucune publication automatique.
+
+### Recette technique réelle RESILIXAI-155 — 14 décembre 2026
+
+**Réussie, sous réserve de validation collective.** L'utilisatrice rapporte :
+
+- Critique `INC-S3-DISPATCH-4dda1bfc` : HTTP 201 ; accepted/acknowledged,
+  error_code=None ; durée 3,479 secondes ; rejeu identique HTTP 200.
+  Dispatch automatique vers n8n et formulaire fonctionnel confirmés manuellement.
+- High `INC-S3-HIGH-640b8216` : escalation_required=false, soar_payload=null ;
+  tentative de création de revue de crise non critique HTTP 422.
+- Webhook indisponible, `INC-S3-FAIL-fd3fee56` : HTTP 201 et incident conservé ;
+  failed/dispatch_failed, SOAR_HTTP_ERROR ; durée 1,083 seconde ; rejeu HTTP 200.
+- Après redémarrage de FastAPI : les deux incidents persistés restent consultables
+  et leurs rejeux donnent chacun HTTP 200. Audit final : exactement une réservation
+  dispatching par incident, pour le critique et l'incident en échec.
+
+Les observations HTTP/SQLite sont le relevé fourni par l'utilisatrice, distinct
+de ses confirmations manuelles. Aucune capture ou preuve brute supplémentaire
+n'est inventée. Le [relevé détaillé](../docs/evidence/soar/RESILIXAI-155-159-160-backend-validation.md)
+complète désormais les essais antérieurs et le bilan RESILIXAI-127.
+
+La création explicite de l'incident reste nécessaire. Aucune garantie générale
+de traitement exactement une fois dans n8n ni reprise automatique après livraison
+incertaine n'est revendiquée. RESILIXAI-159 reste non terminé et RESILIXAI-160
+partiel : identité vérifiée et transmission des décisions humaines restent bloquées.
+Les 600 tests antérieurs sont conservés sans réexécution ; aucun code fonctionnel
+n'est modifié. Seul `git diff --check` est exécuté après cette mise à jour.
+
+## 26. Finalisation du Sprint 3 - RESILIXAI-127
+
+### Architecture finale
+
+Le workflow SOAR comporte 37 noeuds, dont 5 noeuds HTTP.
+
+Il integre :
+- FastAPI pour la gestion et la persistance des incidents.
+- GRC et BIA pour le contexte metier et les objectifs de reprise.
+- OPA pour les decisions de classification et d'escalade.
+- n8n pour l'orchestration et la revue humaine.
+- SQLite pour la persistance des statuts et des decisions.
+
+### Validation humaine
+
+Les incidents critiques necessitant une escalade sont soumis
+a une revue humaine.
+
+La decision est enregistree par FastAPI avec une authentification
+individuelle du reviewer, une justification, un identifiant
+de decideur et un horodatage serveur.
+
+Le formulaire n8n ne constitue pas une preuve d'identite
+et ne cree pas lui-meme la decision humaine.
+
+### Synchronisation finale
+
+Les statuts sont transmis au backend.
+Le noeud Verify Final Status controle la coherence de
+l'accuse de reception final.
+
+Une reponse incoherente ne doit pas etre consideree
+comme une synchronisation confirmee.
+
+### Resultats des validations
+
+| Verification | Resultat |
+| --- | --- |
+| Tests SOAR | 147 reussis |
+| Tests applicatifs | 682 reussis |
+| Echecs applicatifs | 0 |
+| Tests applicatifs ignores | 4 |
+| Sous-tests | 27 reussis |
+| Approbation humaine | Validee manuellement |
+| Rejet humain | Valide manuellement |
+| Expiration | Validee manuellement |
+| Verify Final Status | Execution reussie confirmee par l'utilisatrice |
+
+Les suites experimentales IA a la racine presentent
+10 erreurs de collecte liees aux dependances et imports.
+
+### Garanties et limites
+
+- Prototype academique exclusivement simule.
+- simulation=true.
+- execution_allowed=false.
+- Aucune activation reelle du PCA/PRA.
+- Authentification individuelle locale de demonstration.
+- Pas de garantie de livraison exactly-once.
+- Confidentialite et retention n8n limitees.
+- Aucune garantie de suppression physique des traces.
+
+Commit fonctionnel final : 6a80c00.
