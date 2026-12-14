@@ -142,4 +142,3 @@ Une approbation ne declenche aucune action reelle.
 
 simulation=true
 execution_allowed=false
-

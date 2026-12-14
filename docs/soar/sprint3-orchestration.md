@@ -336,4 +336,3 @@ Cette reservation ne constitue pas une garantie exactly-once.
 
 Toutes les operations restent fictives.
 Aucune activation reelle du PCA/PRA n'est autorisee.
-

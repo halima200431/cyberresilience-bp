@@ -1574,4 +1574,3 @@ Les suites experimentales IA a la racine presentent
 - Aucune garantie de suppression physique des traces.
 
 Commit fonctionnel final : 6a80c00.
-

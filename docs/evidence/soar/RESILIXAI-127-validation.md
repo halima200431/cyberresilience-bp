@@ -271,4 +271,3 @@ Les limites concernent notamment :
 
 Aucune action reelle de continuite ou de reprise
 n'a ete executee.
-

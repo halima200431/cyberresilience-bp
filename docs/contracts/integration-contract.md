@@ -162,4 +162,3 @@ Une reponse invalide reste non confirmee.
 Cette extension decrit le prototype implemente au Sprint 3.
 Les schemas et routes du backend constituent la reference
 technique pour les champs et codes HTTP exacts.
-
