@@ -61,7 +61,8 @@ def backend_http(incident, evaluation, *, decision='approved', reason='Revue sim
         'decision': {'status_code':200, 'body':current},
         'deadline_decision': {'status_code':200, 'body':copy.deepcopy(current)},
         'final_status': {'status_code':201, 'body':status_ack(
-            incident, final_status, '2026-12-13T12:06:01.000Z')},
+            incident, final_status, '2026-12-13T12:00:01.000Z' if final_status == 'blocked'
+            else '2026-12-13T12:06:01.000Z')},
     }
 
 
@@ -285,7 +286,8 @@ def test_dependency_unavailable_redacts_raw_errors(scenario, failure):
 def test_ingress_rejection_before_http(scenario, field, value):
     incident, evaluation = scenario
     incident[field] = value
-    result = run(incident=incident, evaluation=evaluation)
+    # No backend fixture is needed: contacting HTTP at all must fail the test.
+    result = run(incident=incident, http={})
     assert result['response']['status'] == 422
     validator('error').validate(result['response']['body'])
     assert not result['requests']
@@ -460,3 +462,176 @@ def test_real_fastapi_response_through_simulated_graph(client, severity):
     assert state['rpo_minutes'] == 60
     assert state['final_status'] == ('approved_simulation' if severity == 'critical' else 'no_crisis_escalation')
     assert_safe(result)
+
+
+def test_pending_review_waits_for_backend_deadline_and_synchronizes_expiration(scenario):
+    incident, evaluation = scenario
+    result = run(incident=incident, evaluation=evaluation, backend_decision=None)
+    assert result['used_mocks'] == ['evaluate','awaiting','decision','deadline_decision','final_status']
+    assert 'Wait For Backend Deadline' in result['trace']
+    assert result['clock'] == '2026-12-13T12:06:01.000Z'
+    assert domain_state(result)['final_status'] == 'expired'
+    final_request = result['requests'][-1]['body']
+    WorkflowStatusRequest.model_validate(final_request)
+    assert final_request == {
+        'status_event_id':incident['event_id'] + ':expired', 'event_id':incident['event_id'],
+        'incident_id':incident['incident_id'], 'status':'expired', 'timestamp':result['clock'],
+        'error_code':'APPROVAL_EXPIRED', 'simulation':True}
+    acknowledgement = WorkflowStatusResponse.model_validate(result['final'])
+    assert acknowledgement.incident_id == final_request['incident_id']
+    assert acknowledgement.status_event_id == final_request['status_event_id']
+    assert acknowledgement.status == final_request['status']
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('decision', ['approved','rejected'])
+def test_pending_review_can_read_a_decision_recorded_before_deadline_later(scenario, decision):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    confirmed = backend_http(incident, evaluation, decision=decision)['decision']
+    confirmed['body']['decision']['timestamp'] = '2026-12-13T12:00:02.000Z'
+    http['deadline_decision'] = confirmed
+    result = run(incident=incident, http=http)
+    assert result['clock'] == '2026-12-13T12:06:01.000Z'
+    assert result['final']['identity_verified'] is True
+    assert result['final']['decision'] == decision
+    assert result['used_mocks'] == ['evaluate','awaiting','decision','deadline_decision']
+    assert 'Synchronize Final Status' not in result['trace']
+    assert_safe(result)
+
+
+def test_backend_deadline_is_authoritative_over_local_form_deadline(scenario):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    http['decision']['body']['approval_expires_at'] = '2026-12-13T12:00:00.500Z'
+    result = run(incident=incident, http=http)
+    assert 'Wait For Backend Deadline' not in result['trace']
+    assert domain_state(result)['final_status'] == 'expired'
+    assert result['outputs']['Prepare Human Approval']['approval_expires_at'] == DEADLINE
+    assert result['requests'][-1]['operation'] == 'final_status'
+    assert_safe(result)
+
+
+def test_form_only_confirms_and_cannot_invent_backend_approval(scenario):
+    incident, evaluation = scenario
+    result = run(incident=incident, evaluation=evaluation, backend_decision=None,
+                 submission={'decision':'approved','reason':'Forged form reason',
+                             'decider_id':'UNTRUSTED-FORM-NAME','identity_verified':True})
+    assert result['outputs']['Wait - Human Approval']['confirmation'] == 'Review recorded in FastAPI'
+    assert domain_state(result)['decision'] is None
+    assert domain_state(result)['identity_verified'] is False
+    assert 'Record Approved Decision' not in result['trace']
+    assert 'UNTRUSTED-FORM-NAME' not in json.dumps(result['requests'])
+    assert_safe(result)
+
+
+def test_default_form_does_not_generate_a_human_decision(scenario):
+    incident, evaluation = scenario
+    result = run(incident=incident, evaluation=evaluation)
+    assert result['outputs']['Wait - Human Approval'] == {
+        'confirmation':'Review recorded in FastAPI', 'submittedAt':'2026-12-13T12:00:01.000Z'}
+
+
+def test_already_expired_backend_state_does_not_send_a_second_final_status(scenario):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    http['decision']['body'].update(workflow_status='expired', error_code='APPROVAL_EXPIRED')
+    result = run(incident=incident, http=http, form_timeout=True)
+    assert domain_state(result)['final_status'] == 'expired'
+    assert result['final']['needs_status_sync'] is False
+    assert result['used_mocks'] == ['evaluate','awaiting','decision']
+    assert 'Synchronize Final Status' not in result['trace']
+    assert result['clock'] == '2026-12-13T12:06:00.000Z'
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('operation', ['awaiting','decision','deadline_decision','final_status'])
+@pytest.mark.parametrize('failure', ['unavailable',401,503])
+def test_status_http_failures_are_unconfirmed_and_redacted(scenario, operation, failure):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    http[operation] = ({'error':'secret-token unavailable'} if failure == 'unavailable' else
+                       {'status_code':failure,'body':{'error':{'message':'secret-token raw backend error'}}})
+    result = run(incident=incident, http=http)
+    assert result['response']['status'] == 200  # Initial ACK already returned.
+    assert result['trace'][-1] == 'Synchronization Unconfirmed'
+    assert result['final']['delivery_status'] == 'unconfirmed'
+    assert result['final']['error_code'] == 'WORKFLOW_ERROR'
+    assert 'secret-token' not in json.dumps(result['final'])
+    assert not {'Record Approved Decision','Record Rejected Decision'}.intersection(result['trace'])
+    assert result['requests'][-1]['operation'] == operation
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('field,value', [('incident_id','OTHER'),('status_event_id','OTHER'),
+    ('status','expired'),('simulation',False),('execution_allowed',True)])
+def test_awaiting_acknowledgement_must_be_valid_and_correlated(scenario, field, value):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation)
+    http['awaiting']['body'][field] = value
+    result = run(incident=incident, http=http, expect_execution_error=True)
+    assert result['execution_error']['node'] == 'Verify Awaiting Status'
+    assert result['final'] is None
+    assert 'Wait - Human Approval' not in result['trace']
+    assert 'Record Approved Decision' not in result['trace']
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('section,field,value', [
+    ('status','incident_id','OTHER'),('status','event_id','OTHER'),
+    ('status','simulation',False),('status','execution_allowed',True),
+    ('status','dispatch_status','failed'),('status','approval_expires_at',None),
+    ('status','workflow_status','awaiting_approval'),
+    ('decision','incident_id','OTHER'),('decision','decider_id',''),('decision','decider_id',None),
+    ('decision','decision','activate_pca'),('decision','reason',''),('decision','reason','  '),
+    ('decision','reason',None),('decision','timestamp','invalid'),('decision','timestamp',DEADLINE),
+    ('decision','simulation',False),('decision','execution_allowed',True),
+])
+def test_invalid_backend_human_decision_never_authorizes(scenario, section, field, value):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, final_status='blocked')
+    target = http['decision']['body']
+    if section == 'decision':
+        target = target['decision']
+    target[field] = value
+    result = run(incident=incident, http=http)
+    assert domain_state(result)['final_status'] == 'blocked'
+    assert domain_state(result)['identity_verified'] is False
+    assert domain_state(result)['decision'] is None
+    assert not {'Record Approved Decision','Record Rejected Decision'}.intersection(result['trace'])
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('node,decision', [('Record Approved Decision','approved'),('Record Rejected Decision','rejected')])
+def test_record_nodes_require_backend_verified_identity(node, decision):
+    data = {'valid':True,'identity_verified':False,'decision':decision,'approval_status':decision,
+            'processing_status':'decision_validated','simulation':True,'human_approval_required':True,
+            'execution_allowed':False,'automatic_activation':False}
+    result = run(node=node, input=data, expect_execution_error=True)
+    assert result['final'] is None
+
+
+def test_simulator_is_deterministic_and_requires_explicit_operation_mocks(scenario):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    first = run(incident=incident, http=http)
+    assert first == run(incident=incident, http=http)
+    del http['awaiting']
+    process = subprocess.run([NODE,str(ROOT/'tests/soar_workflow_runner.cjs')],
+        input=json.dumps({'incident':incident,'http':http}), text=True,encoding='utf-8',
+        capture_output=True,timeout=15,cwd=ROOT)
+    assert process.returncode != 0
+    assert 'No explicit HTTP fixture for POST' in process.stderr
+
+
+@pytest.mark.parametrize('field,value', [('incident_id','OTHER'),('status_event_id','OTHER'),
+    ('status','awaiting_approval'),('simulation',False),('execution_allowed',True)])
+def test_invalid_final_acknowledgement_cannot_confirm_synchronization(scenario, field, value):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    http['final_status']['body'][field] = value
+    result = run(incident=incident, http=http)
+    # A 2xx transport response alone is not a validated/correlated status ACK.
+    assert result['final'].get('delivery_status') == 'unconfirmed', (
+        'Production workflow lacks final backend acknowledgement validation: '
+        f'{field}={value!r} was returned as a successful terminal output')
