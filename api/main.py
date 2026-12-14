@@ -345,6 +345,8 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
     register_surveillance(app, authorized, verify_service, ApiError)
     evaluate_soc_incident = register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, documented_errors)
     register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_errors)
+    from .dashboard_routes import register_dashboard
+    register_dashboard(app, authorized, ApiError)
     return app
 
 

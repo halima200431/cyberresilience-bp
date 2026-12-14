@@ -1,0 +1,10 @@
+RESILIXAI-128 — sandbox regression, 14 December 2026
+Base d89fe8550679b97c49ee399e9a1f73c12468ab9e
+Command: python -m pytest tests/test_dashboard_integration_128.py tests/test_backend.py tests/test_soc_grc_integration.py tests/test_soar_backend.py tests/test_soar_reviewer_status.py tests/test_surveillance_v81.py tests/test_risk_evaluation.py tests/test_opa_api.py tests/test_integration_contracts.py -q
+Scope: temporary fitted RF fixture, real FastAPI/SQLite in process, mocked OPA/n8n/HEC transports. No actual Streamlit browser, real RF artifact inference, Docker, OPA or n8n runtime tested in this environment. 15 new tests passed.
+
+..................................s.....................s............... [ 27%]
+........................................................................ [ 54%]
+..........................................s............................. [ 82%]
+.............................................s                           [100%]
+258 passed, 4 skipped in 29.20s

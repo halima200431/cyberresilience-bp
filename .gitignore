@@ -20,3 +20,7 @@ mlflow.db-*
 
 # Shared Random Forest E0 reference model
 !models/random_forest.joblib
+
+# Local simulation reviewer accounts
+data/reviewers.local.json
+data/integration128/
