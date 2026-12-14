@@ -203,3 +203,72 @@ Deux essais initiaux non concluants sont conservés dans le bilan :
   l'accès à OPA local bloqué. Le même périmètre, puis la régression finale, passent
   avec l'accès local autorisé. Aucun changement OPA n'a été nécessaire.
 
+
+## Validation finale du Sprint 3
+
+Date : 14 decembre 2026.
+
+Branche : feature/soar-integration-sprint3.
+
+Commit fonctionnel final : 6a80c00.
+
+### Tests automatises rapportes
+
+| Suite | Reussis | Echecs | Ignores |
+| --- | --- | --- | --- |
+| Workflow SOAR | 147 | 0 | 0 |
+| Application tests/ | 682 | 0 | 4 |
+
+La suite applicative comprend egalement 27 sous-tests reussis.
+
+La suite SOAR est incluse dans la suite applicative.
+Les deux nombres ne doivent pas etre additionnes.
+
+La commande pytest lancee a la racine presente 10 erreurs
+de collecte dans les suites experimentales IA, liees
+a torch et aux imports experimentaux.
+
+### Validations manuelles
+
+| Scenario | Resultat |
+| --- | --- |
+| Reception incident critique | Valide |
+| Escalade OPA | Validee |
+| Incident non critique | Absence d'escalade validee |
+| Approbation individuelle | Validee |
+| Rejet individuel | Valide |
+| Expiration | Validee |
+| Persistance backend | Validee |
+| Synchronisation finale | Validee |
+| Verify Final Status | Succes confirme par l'utilisatrice |
+
+La derniere validation reelle a ete effectuee sur
+une copie temporaire du workflow final.
+
+L'utilisatrice a confirme :
+- Le statut expired dans FastAPI.
+- Le code APPROVAL_EXPIRED.
+- execution_allowed=false.
+- L'execution reussie du noeud Verify Final Status.
+
+Cette derniere preuve repose sur une confirmation manuelle,
+sans capture supplementaire jointe a cette section.
+
+### Securite et limites
+
+Les tests automatises couvrent notamment les reponses
+incoherentes, les identifiants incorrects, les decisions
+non autorisees et les invariants de simulation.
+
+Le prototype ne constitue pas un systeme de production.
+
+Les limites concernent notamment :
+- L'authentification locale de demonstration.
+- La confidentialite des executions n8n.
+- La retention des traces.
+- L'absence de garantie exactly-once.
+- L'environnement des suites experimentales IA.
+
+Aucune action reelle de continuite ou de reprise
+n'a ete executee.
+

@@ -1510,3 +1510,68 @@ incertaine n'est revendiquée. RESILIXAI-159 reste non terminé et RESILIXAI-160
 partiel : identité vérifiée et transmission des décisions humaines restent bloquées.
 Les 600 tests antérieurs sont conservés sans réexécution ; aucun code fonctionnel
 n'est modifié. Seul `git diff --check` est exécuté après cette mise à jour.
+
+## 26. Finalisation du Sprint 3 - RESILIXAI-127
+
+### Architecture finale
+
+Le workflow SOAR comporte 37 noeuds, dont 5 noeuds HTTP.
+
+Il integre :
+- FastAPI pour la gestion et la persistance des incidents.
+- GRC et BIA pour le contexte metier et les objectifs de reprise.
+- OPA pour les decisions de classification et d'escalade.
+- n8n pour l'orchestration et la revue humaine.
+- SQLite pour la persistance des statuts et des decisions.
+
+### Validation humaine
+
+Les incidents critiques necessitant une escalade sont soumis
+a une revue humaine.
+
+La decision est enregistree par FastAPI avec une authentification
+individuelle du reviewer, une justification, un identifiant
+de decideur et un horodatage serveur.
+
+Le formulaire n8n ne constitue pas une preuve d'identite
+et ne cree pas lui-meme la decision humaine.
+
+### Synchronisation finale
+
+Les statuts sont transmis au backend.
+Le noeud Verify Final Status controle la coherence de
+l'accuse de reception final.
+
+Une reponse incoherente ne doit pas etre consideree
+comme une synchronisation confirmee.
+
+### Resultats des validations
+
+| Verification | Resultat |
+| --- | --- |
+| Tests SOAR | 147 reussis |
+| Tests applicatifs | 682 reussis |
+| Echecs applicatifs | 0 |
+| Tests applicatifs ignores | 4 |
+| Sous-tests | 27 reussis |
+| Approbation humaine | Validee manuellement |
+| Rejet humain | Valide manuellement |
+| Expiration | Validee manuellement |
+| Verify Final Status | Execution reussie confirmee par l'utilisatrice |
+
+Les suites experimentales IA a la racine presentent
+10 erreurs de collecte liees aux dependances et imports.
+
+### Garanties et limites
+
+- Prototype academique exclusivement simule.
+- simulation=true.
+- execution_allowed=false.
+- Aucune activation reelle du PCA/PRA.
+- Authentification individuelle locale de demonstration.
+- Pas de garantie de livraison exactly-once.
+- Confidentialite et retention n8n limitees.
+- Aucune garantie de suppression physique des traces.
+
+Commit fonctionnel final : 6a80c00.
+

@@ -104,3 +104,42 @@ et le bilan des neuf sous-tâches figurent dans le
 Ne pas conserver de token, d'URL de reprise ou de données brutes d'exécution
 dans les preuves. Voir les interfaces manquantes et la procédure de test dans
 [`sprint3-orchestration.md`](sprint3-orchestration.md).
+
+## Validation finale du scenario de continuite
+
+Service fictif : SVC-PORTAL-DEMO.
+
+Objectifs de reprise hypothetiques :
+- RTO : 240 minutes.
+- RPO : 60 minutes.
+
+Le contexte BIA permet de presenter les recommandations
+de continuite au responsable de crise.
+
+La decision est enregistree dans FastAPI apres
+authentification individuelle du reviewer.
+
+Trois scenarios principaux ont ete valides manuellement :
+
+| Scenario | Statut final |
+| --- | --- |
+| Approbation | approved_simulation |
+| Rejet | rejected_by_human |
+| Absence de decision avant echeance | expired |
+
+Le delai de decision backend est de cinq minutes
+apres confirmation de la reception de l'incident.
+
+Le workflow relit la decision enregistree par FastAPI.
+Il ne genere pas de decision a partir du formulaire seul.
+
+La validation finale du statut d'expiration a ete
+confirmee manuellement apres execution du noeud
+Verify Final Status.
+
+Les recommandations restent indicatives et fictives.
+Une approbation ne declenche aucune action reelle.
+
+simulation=true
+execution_allowed=false
+

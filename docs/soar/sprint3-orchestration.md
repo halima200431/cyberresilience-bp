@@ -297,3 +297,43 @@ Les résultats et limites sont consignés dans
 [`RESILIXAI-127-validation.md`](../evidence/soar/RESILIXAI-127-validation.md).
 Le scénario métier figure dans
 [`continuity-recovery-scenario.md`](continuity-recovery-scenario.md).
+
+## Architecture finale du Sprint 3
+
+Le workflow final contient 37 noeuds, dont 5 noeuds HTTP.
+
+FastAPI constitue la source de reference pour les incidents,
+les statuts et les decisions humaines.
+
+Le processus final comprend :
+
+1. Enregistrement de l'alerte.
+2. Evaluation GRC et OPA.
+3. Recuperation du contexte BIA.
+4. Creation explicite de l'incident dans FastAPI.
+5. Transmission vers n8n lorsque l'escalade est requise.
+6. Accuse de reception et persistance du statut.
+7. Revue humaine individuelle.
+8. Lecture de la decision depuis FastAPI.
+9. Synchronisation des statuts finaux.
+10. Verification de l'accuse de reception final.
+
+Les decisions humaines sont attribuees et horodatees
+par le backend.
+
+Le formulaire n8n sert a la confirmation de la revue.
+Il ne peut pas fabriquer une decision humaine.
+
+Le noeud Verify Final Status controle la coherence
+de la reponse finale du backend.
+
+Les erreurs de synchronisation restent non confirmees.
+
+La reservation transactionnelle de l'envoi limite les
+retransmissions lors des rejeux identiques.
+
+Cette reservation ne constitue pas une garantie exactly-once.
+
+Toutes les operations restent fictives.
+Aucune activation reelle du PCA/PRA n'est autorisee.
+
