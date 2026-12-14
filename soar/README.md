@@ -1409,3 +1409,57 @@ sans constituer une validation de securite en production.
 
 Aucun secret ni URL privee de reprise ne doit apparaitre
 dans les preuves visuelles.
+
+## 25. Orchestration Sprint 3 — RESILIXAI-127
+
+Le workflow Sprint 2 est adapté dans le même export : ses 21 nœuds sont
+conservés et six nœuds de préparation/routage sont ajoutés (27 au total).
+Il exploite une réponse FastAPI SOC–GRC/BIA/OPA corrélée, sans calcul du risque
+dans n8n, et conserve la validation humaine obligatoire en simulation.
+
+La configuration, les contrats réellement disponibles et les interfaces
+manquantes sont décrits dans
+[Orchestration Sprint 3](../docs/soar/sprint3-orchestration.md).
+Le [scénario de continuité et reprise](../docs/soar/continuity-recovery-scenario.md)
+couvre le portail bancaire fictif.
+Le [bilan par ticket](../docs/evidence/soar/RESILIXAI-127-validation.md)
+distingue tests simulés et intégration réelle.
+
+Les sections précédentes documentent l'état historique du Sprint 2.
+Pour le Sprint 3, une alerte qualifiée enregistrée dans FastAPI est désormais
+requise. L'attribution humaine vérifiée et la livraison des retours au backend
+restent bloquées par les interfaces absentes ; aucun retour n'est envoyé.
+Le workflow reste inactif et ne déclenche aucune procédure PCA/PRA réelle.
+
+Le correctif du 14 décembre sépare les handoffs initiaux et finaux : après
+`Wait - Human Approval`, le graphe termine sur `Prepare Final Backend Handoff`,
+sans cycle ni accès à un `Respond to Webhook`. Les tests structurels et les
+limites de validation du runtime réel sont détaillés dans la
+[preuve du correctif Wait](../docs/evidence/soar/RESILIXAI-127-wait-graph-fix.md).
+
+### Validation locale consolidée après réimportation dans n8n 2.49.9
+
+L'utilisatrice rapporte l'intégration FastAPI/GRC/OPA réussie et les résultats
+PowerShell suivants : webhook critique HTTP 200 avec ACK JSON conforme ; incident
+high avec escalation_required=false, recommended_action=request_analyst_review
+et soar_payload=null ; payload incomplet HTTP 422, VALIDATION_ERROR et détails
+des champs manquants. Les transcriptions brutes ne sont pas fournies.
+
+L'ouverture du formulaire corrigé, l'approbation, le rejet et l'expiration après
+cinq minutes sont **confirmés manuellement par l'utilisatrice**. Ces confirmations
+ne sont pas présentées comme des sorties PowerShell observées par l'agent.
+Les résultats automatisés précédents restent : **73 tests SOAR**, **537 tests
+applicatifs réussis, 2 ignorés et 27 sous-tests réussis**. Aucun test n'est relancé
+pour cette finalisation documentaire ; aucune capture ou trace manuelle n'est inventée.
+
+Le [bilan des neuf sous-tâches](../docs/evidence/soar/RESILIXAI-127-validation.md)
+laisse explicitement ouverts les critères non satisfaits : dispatch automatique
+absent (155), identité individuelle vérifiée absente (159), transmission et
+persistance effective des décisions dans FastAPI absentes (160). Les handoffs
+restent à not_sent. Le succès du formulaire ne vaut pas clôture de toute l'US.
+
+Le token peut rester visible dans les données d'une exécution active, notamment
+pendant le Wait. Les URL de reprise restent privées. La conservation d'historiques
+est désactivée dans l'export ; cela réduit la traçabilité disponible sans garantir
+l'effacement physique ni un audit immuable. Aucun secret, credential d'instance
+ou lien privé ne doit être ajouté aux fichiers à versionner.
