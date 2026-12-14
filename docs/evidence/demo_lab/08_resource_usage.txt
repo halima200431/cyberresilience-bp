@@ -1,0 +1,22 @@
+Date UTC: 2026-12-13T16:58:47.349202+00:00
+Commande: docker stats --no-stream --format "{{json .}}" 735a8eb25e63500e52b209289783ed61926c60ffff090b054ef023ab7f9a6dc4 316cf5bd2a97f2156f15c120dac4009644e0abbc760dba31ba705c32a19ac839
+{"BlockIO":"0B / 0B","CPUPerc":"0.00%","Container":"735a8eb25e63500e52b209289783ed61926c60ffff090b054ef023ab7f9a6dc4","ID":"735a8eb25e63","MemPerc":"1.89%","MemUsage":"2.422MiB / 128MiB","Name":"resilix-demo-lab-nginx-1","NetIO":"3.57kB / 942B","PIDs":"2"}
+{"BlockIO":"0B / 0B","CPUPerc":"0.03%","Container":"316cf5bd2a97f2156f15c120dac4009644e0abbc760dba31ba705c32a19ac839","ID":"316cf5bd2a97","MemPerc":"20.30%","MemUsage":"51.98MiB / 256MiB","Name":"resilix-demo-lab-webapp-1","NetIO":"1.95kB / 1.18kB","PIDs":"4"}
+
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:47.738637+00:00
+Commande: docker image inspect resilix-bank-web:local resilix-bank-proxy:local --format "{{.RepoTags}} bytes={{.Size}}"
+[resilix-bank-web:local] bytes=47956579
+[resilix-bank-proxy:local] bytes=28532637
+
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:47.740853+00:00
+Commande: Python shutil.disk_usage(workspace)
+{
+  "total_bytes": 510221684736,
+  "used_bytes": 495501340672,
+  "free_bytes": 14720344064
+}
+Code de sortie: 0

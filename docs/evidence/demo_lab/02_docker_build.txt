@@ -1,0 +1,113 @@
+Date UTC: 2026-12-13T16:55:35.521427+00:00
+Commande: docker compose --project-name resilix-demo-lab --env-file demo_lab/.env -f demo_lab/docker-compose.yml config --quiet
+
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:55:49.544355+00:00
+Commande: docker compose --project-name resilix-demo-lab --env-file demo_lab/.env -f demo_lab/docker-compose.yml build webapp nginx
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.11kB 0.1s done
+#1 DONE 0.1s
+
+#2 [nginx internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 559B 0.1s done
+#2 DONE 0.2s
+
+#3 [webapp internal] load build definition from Dockerfile
+#3 transferring dockerfile: 1.13kB 0.1s done
+#3 DONE 0.4s
+
+#4 [webapp internal] load metadata for docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#4 ...
+
+#5 [nginx internal] load metadata for docker.io/library/nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
+#5 DONE 7.5s
+
+#4 [webapp internal] load metadata for docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#4 DONE 7.3s
+
+#6 [nginx internal] load .dockerignore
+#6 transferring context: 185B 0.0s done
+#6 DONE 0.0s
+
+#7 [nginx internal] load build context
+#7 transferring context: 369B 0.0s done
+#7 DONE 0.1s
+
+#8 [webapp internal] load build context
+#8 transferring context: 1.22kB 0.0s done
+#8 DONE 0.1s
+
+#9 [webapp runtime 1/7] FROM docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#9 resolve docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 0.1s done
+#9 DONE 0.1s
+
+#10 [nginx 1/5] FROM docker.io/library/nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
+#10 resolve docker.io/library/nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5 0.1s done
+#10 DONE 0.1s
+
+#11 [nginx 2/5] COPY nginx/nginx.conf /etc/nginx/nginx.conf
+#11 CACHED
+
+#12 [nginx 3/5] COPY nginx/proxy-bank.conf /etc/nginx/proxy-bank.conf
+#12 CACHED
+
+#13 [nginx 4/5] COPY nginx/proxy-error.html /usr/share/nginx/html/proxy-error.html
+#13 CACHED
+
+#14 [nginx 5/5] COPY webapp/static /usr/share/nginx/html/static
+#14 CACHED
+
+#15 [webapp runtime 2/7] WORKDIR /app
+#15 CACHED
+
+#16 [webapp runtime 3/7] COPY requirements.txt .
+#16 CACHED
+
+#17 [webapp runtime 6/7] COPY webapp /app/demo_lab/webapp
+#17 CACHED
+
+#18 [webapp runtime 4/7] RUN python -m pip install --no-cache-dir --disable-pip-version-check -r requirements.txt     && groupadd --gid 10001 bank     && useradd --uid 10001 --gid bank --no-create-home --shell /usr/sbin/nologin bank     && mkdir -p /var/lib/resilix /app/demo_lab     && chown bank:bank /var/lib/resilix
+#18 CACHED
+
+#19 [webapp runtime 5/7] COPY __init__.py /app/demo_lab/__init__.py
+#19 CACHED
+
+#20 [webapp runtime 7/7] COPY gunicorn.conf.py /app/gunicorn.conf.py
+#20 CACHED
+
+#21 [nginx] exporting to image
+#21 exporting layers 0.0s done
+#21 exporting manifest sha256:0acd3f4d7438dd1815d2fbf4ca056d6b701ef876bc21c70a8acbe135c9908d92
+#21 exporting manifest sha256:0acd3f4d7438dd1815d2fbf4ca056d6b701ef876bc21c70a8acbe135c9908d92 done
+#21 exporting config sha256:46aaa3db8286f0bd5dc390070516a8f2c8f55f08b6389f36dcb8f5b2a66c804a done
+#21 exporting attestation manifest sha256:27856b1cfa901530a388be7b32820770dad840bfc2214beb574d063d7edb8e9d 0.1s done
+#21 exporting manifest list sha256:584dccb4ef8d465296e9e0bb80fdf5b08929cc7ed1a60e999534e50dcc88a573
+#21 exporting manifest list sha256:584dccb4ef8d465296e9e0bb80fdf5b08929cc7ed1a60e999534e50dcc88a573 0.1s done
+#21 naming to docker.io/library/resilix-bank-proxy:local 0.0s done
+#21 unpacking to docker.io/library/resilix-bank-proxy:local 0.1s done
+#21 ...
+
+#22 [webapp] exporting to image
+#22 exporting layers 0.0s done
+#22 exporting manifest sha256:bab80489fa5c164585fa4f9a22afce07f6d6d492e5c3992614bd79ef35500ac2 done
+#22 exporting config sha256:5418aaac6de292c4d5323a5a8c5c8ff299ad3ed515521572082339a56f6aef74 0.0s done
+#22 exporting attestation manifest sha256:62de15d91ec07c2556de4e867a1cf292a3ac415bec0251943ed728efed52b8c8 0.1s done
+#22 exporting manifest list sha256:3fe79cebbcb5ee39fdcbce7e6a5d7f346c83c5186d3674615c30d98b78987b24 0.1s done
+#22 naming to docker.io/library/resilix-bank-web:local done
+#22 unpacking to docker.io/library/resilix-bank-web:local 0.1s done
+#22 DONE 0.5s
+
+#21 [nginx] exporting to image
+#21 DONE 0.6s
+
+#23 [webapp] resolving provenance for metadata file
+#23 DONE 0.1s
+
+#24 [nginx] resolving provenance for metadata file
+#24 DONE 0.1s
+ resilix-bank-proxy:local  Built
+ resilix-bank-web:local  Built
+
+Code de sortie: 0

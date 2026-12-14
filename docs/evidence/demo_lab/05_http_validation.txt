@@ -1,0 +1,203 @@
+Date UTC: 2026-12-13T16:58:30.532983+00:00
+Commande: python -m demo_lab.scripts.traffic (called in-process; 40 request hard cap)
+{
+  "origin": "http://localhost:8080",
+  "max_requests": 40,
+  "request_count": 27,
+  "delay_s": 0.2,
+  "transfer_cents": 100,
+  "idempotent_receipt": true,
+  "logout": true,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "duration_s": 2.188,
+      "request_id": "d2e2161eb077630c8090d710b90d3e3c"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200,
+      "duration_s": 2.031,
+      "request_id": "2281a4bd3880590f564ed570f6bc1fdc"
+    },
+    {
+      "method": "GET",
+      "path": "/support",
+      "status": 200,
+      "duration_s": 2.047,
+      "request_id": "e159f693f003d53ffc2f51082adbc0b9"
+    },
+    {
+      "method": "GET",
+      "path": "/static/css/bank.css",
+      "status": 200,
+      "duration_s": 2.032,
+      "request_id": "2f1afc9dbbac7742c31590cd8c5c7f42"
+    },
+    {
+      "method": "GET",
+      "path": "/static/js/bank.js",
+      "status": 200,
+      "duration_s": 2.031,
+      "request_id": "48e27963db41fc21c97f0329aab2c7c3"
+    },
+    {
+      "method": "GET",
+      "path": "/login",
+      "status": 200,
+      "duration_s": 2.109,
+      "request_id": "bc3209ce776f1f1e06c5c734a35da5d8"
+    },
+    {
+      "method": "POST",
+      "path": "/login",
+      "status": 303,
+      "duration_s": 3.093,
+      "request_id": "113abb88858bac6b61e267ebbe59b9c8"
+    },
+    {
+      "method": "GET",
+      "path": "/dashboard",
+      "status": 200,
+      "duration_s": 2.079,
+      "request_id": "742aec5c61497e18af5aa9f990a76898"
+    },
+    {
+      "method": "GET",
+      "path": "/accounts",
+      "status": 200,
+      "duration_s": 2.078,
+      "request_id": "cc2cb43df7ac8193306061ea31ee82cf"
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/{account_id}",
+      "status": 200,
+      "duration_s": 2.047,
+      "request_id": "30e744e4203a1614a95491b47b1e4608"
+    },
+    {
+      "method": "GET",
+      "path": "/transactions",
+      "status": 200,
+      "duration_s": 2.062,
+      "request_id": "6aad233ae32b44d0fb360f2b224ed4fe"
+    },
+    {
+      "method": "GET",
+      "path": "/profile",
+      "status": 200,
+      "duration_s": 2.062,
+      "request_id": "94fe77a7c58bc49b2ae664a382f08309"
+    },
+    {
+      "method": "GET",
+      "path": "/transfers",
+      "status": 200,
+      "duration_s": 2.047,
+      "request_id": "387215f888dfc5ce984e76c335da0495"
+    },
+    {
+      "method": "POST",
+      "path": "/transfers",
+      "status": 303,
+      "duration_s": 2.063,
+      "request_id": "bc64e6adfe0570969be553527f3fb891"
+    },
+    {
+      "method": "GET",
+      "path": "/transfers/confirm/{reference}",
+      "status": 200,
+      "duration_s": 2.047,
+      "request_id": "023a920f0357d45896ba8bb7f4eccba3"
+    },
+    {
+      "method": "POST",
+      "path": "/transfers/confirm/{reference}",
+      "status": 303,
+      "duration_s": 2.047,
+      "request_id": "83aa52c09bf99a9086787e7fa177351d"
+    },
+    {
+      "method": "GET",
+      "path": "/transfers/receipt/{reference}",
+      "status": 200,
+      "duration_s": 2.094,
+      "request_id": "121894241e6b3885e324d4e55460242e"
+    },
+    {
+      "method": "POST",
+      "path": "/transfers/confirm/{reference}",
+      "status": 303,
+      "duration_s": 2.031,
+      "request_id": "2779b0086dae0f72e5c6fc7e906e9ca8"
+    },
+    {
+      "method": "GET",
+      "path": "/transfers/receipt/{reference}",
+      "status": 200,
+      "duration_s": 2.063,
+      "request_id": "1dc53e3e1043285ef61bf37b1b52907d"
+    },
+    {
+      "method": "GET",
+      "path": "/profile",
+      "status": 200,
+      "duration_s": 2.062,
+      "request_id": "4dcbe5ba4fa9982dad31082eab4f96bd"
+    },
+    {
+      "method": "POST",
+      "path": "/profile",
+      "status": 303,
+      "duration_s": 2.063,
+      "request_id": "ac0ec882236b140b2d56a9b3e01f08b9"
+    },
+    {
+      "method": "GET",
+      "path": "/profile",
+      "status": 200,
+      "duration_s": 2.032,
+      "request_id": "f445f9a42afaccf413631359e05c94e6"
+    },
+    {
+      "method": "GET",
+      "path": "/dashboard",
+      "status": 200,
+      "duration_s": 2.047,
+      "request_id": "b766a5cfccbf476f97d508a094eca4ef"
+    },
+    {
+      "method": "POST",
+      "path": "/logout",
+      "status": 303,
+      "duration_s": 2.047,
+      "request_id": "253d969cb4f62c6bdcf5c31d40f6be25"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "duration_s": 2.047,
+      "request_id": "478f65e896dfcb89898f7740101a7d59"
+    },
+    {
+      "method": "GET",
+      "path": "/dashboard",
+      "status": 303,
+      "duration_s": 2.062,
+      "request_id": "a3f4c953525d64f86056ae7bda49d7d0"
+    },
+    {
+      "method": "GET",
+      "path": "/login",
+      "status": 200,
+      "duration_s": 2.078,
+      "request_id": "2a41bbee99c6983776e000ce08476134"
+    }
+  ]
+}
+Code de sortie: 0

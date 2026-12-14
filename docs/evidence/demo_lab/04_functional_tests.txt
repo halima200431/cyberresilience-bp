@@ -1,0 +1,100 @@
+Date UTC: 2026-12-13T16:57:26.805323+00:00
+Commande: docker compose --project-name resilix-demo-lab --env-file demo_lab/.env -f demo_lab/docker-compose.yml --profile validation run --build --rm --no-deps tests
+#1 [internal] load local bake definitions
+#1 reading from stdin 607B 0.1s done
+#1 DONE 0.1s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.13kB 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 185B 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 16.83kB 0.0s done
+#5 DONE 0.1s
+
+#6 [runtime 1/7] FROM docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#6 resolve docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 0.1s done
+#6 DONE 0.1s
+
+#7 [runtime 3/7] COPY requirements.txt .
+#7 CACHED
+
+#8 [runtime 4/7] RUN python -m pip install --no-cache-dir --disable-pip-version-check -r requirements.txt     && groupadd --gid 10001 bank     && useradd --uid 10001 --gid bank --no-create-home --shell /usr/sbin/nologin bank     && mkdir -p /var/lib/resilix /app/demo_lab     && chown bank:bank /var/lib/resilix
+#8 CACHED
+
+#9 [runtime 6/7] COPY webapp /app/demo_lab/webapp
+#9 CACHED
+
+#10 [runtime 5/7] COPY __init__.py /app/demo_lab/__init__.py
+#10 CACHED
+
+#11 [runtime 7/7] COPY gunicorn.conf.py /app/gunicorn.conf.py
+#11 CACHED
+
+#12 [runtime 2/7] WORKDIR /app
+#12 CACHED
+
+#13 [tests 1/1] COPY tests /app/demo_lab/tests
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers 0.1s done
+#14 exporting manifest sha256:3d6ecd6e4e0e61820929e3ebce1fee3c0bb47c18b8b2b29bf8f138601eadcae3 0.0s done
+#14 exporting config sha256:8c653a2b271e1f27276ea6a2612978af1c2ee7798d1c22d44efbda4abddf6bfa 0.0s done
+#14 exporting attestation manifest sha256:e58e320ec0c82e4972c42d09c7aa75e964876704dc3cdb5fb73ff2e848bb3ab7 0.1s done
+#14 exporting manifest list sha256:1be495a49342b3b015de7ee67ebaae6012028148dfdea859a0ef623044dfb8c9
+#14 exporting manifest list sha256:1be495a49342b3b015de7ee67ebaae6012028148dfdea859a0ef623044dfb8c9 0.0s done
+#14 naming to docker.io/library/resilix-bank-tests:local done
+#14 unpacking to docker.io/library/resilix-bank-tests:local 0.1s done
+#14 DONE 0.5s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.1s
+test_account_ownership_and_nonexistent (test_bank.BankTests.test_account_ownership_and_nonexistent) ... ok
+test_balance_rechecked_at_confirmation (test_bank.BankTests.test_balance_rechecked_at_confirmation) ... ok
+test_concurrent_confirmations_write_one_balanced_transfer (test_bank.BankTests.test_concurrent_confirmations_write_one_balanced_transfer) ... ok
+test_confirmation_checkbox_and_expiration (test_bank.BankTests.test_confirmation_checkbox_and_expiration) ... ok
+test_confirmation_double_submit (test_bank.BankTests.test_confirmation_double_submit) ... ok
+test_cross_user_source_beneficiary_and_confirmation_refused (test_bank.BankTests.test_cross_user_source_beneficiary_and_confirmation_refused) ... ok
+test_csrf_and_origin_on_sensitive_forms (test_bank.BankTests.test_csrf_and_origin_on_sensitive_forms) ... ok
+test_database_initialization_is_non_destructive_and_restart_persists (test_bank.BankTests.test_database_initialization_is_non_destructive_and_restart_persists) ... ok
+test_errors_and_no_internal_trace (test_bank.BankTests.test_errors_and_no_internal_trace) ... ok
+test_expired_session_is_rejected (test_bank.BankTests.test_expired_session_is_rejected) ... ok
+test_generic_invalid_credentials (test_bank.BankTests.test_generic_invalid_credentials) ... ok
+test_html_escaping (test_bank.BankTests.test_html_escaping) ... ok
+test_insufficient_funds_and_invalid_amount (test_bank.BankTests.test_insufficient_funds_and_invalid_amount) ... ok
+test_invalid_money (test_bank.BankTests.test_invalid_money) ... ok
+test_login_rate_limit_persists (test_bank.BankTests.test_login_rate_limit_persists) ... ok
+test_logout_revokes_session (test_bank.BankTests.test_logout_revokes_session) ... ok
+test_money_exact_parsing (test_bank.BankTests.test_money_exact_parsing) ... ok
+test_prepare_double_submit_and_conflict (test_bank.BankTests.test_prepare_double_submit_and_conflict) ... ok
+test_private_pages_require_login (test_bank.BankTests.test_private_pages_require_login) ... ok
+test_profile_preferences (test_bank.BankTests.test_profile_preferences) ... ok
+test_public_support_and_local_assets (test_bank.BankTests.test_public_support_and_local_assets) ... /app/demo_lab/tests/test_bank.py:62: ResourceWarning: unclosed file <_io.BufferedReader name='/app/demo_lab/webapp/static/css/bank.css'>
+  with self.subTest(url=url): self.assertEqual(self.client.get(url).status_code,200)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/app/demo_lab/tests/test_bank.py:62: ResourceWarning: unclosed file <_io.BufferedReader name='/app/demo_lab/webapp/static/js/bank.js'>
+  with self.subTest(url=url): self.assertEqual(self.client.get(url).status_code,200)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_security_headers_and_request_correlation (test_bank.BankTests.test_security_headers_and_request_correlation) ... ok
+test_session_csrf_rotates_at_login (test_bank.BankTests.test_session_csrf_rotates_at_login) ... ok
+test_start_home_health (test_bank.BankTests.test_start_home_health) ... ok
+test_structured_application_logs_no_secrets_or_form_values (test_bank.BankTests.test_structured_application_logs_no_secrets_or_form_values) ... ok
+test_transactions_filter_and_pagination (test_bank.BankTests.test_transactions_filter_and_pagination) ... ok
+test_valid_login_and_cookie_flags (test_bank.BankTests.test_valid_login_and_cookie_flags) ... ok
+test_valid_transfer_requires_confirmation_and_exact_ledger (test_bank.BankTests.test_valid_transfer_requires_confirmation_and_exact_ledger) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 68.906s
+
+OK
+
+Code de sortie: 0

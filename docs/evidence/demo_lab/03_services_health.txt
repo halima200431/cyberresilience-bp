@@ -1,0 +1,87 @@
+Date UTC: 2026-12-13T16:56:07.670728+00:00
+Commande: docker compose --project-name resilix-demo-lab --env-file demo_lab/.env -f demo_lab/docker-compose.yml up -d --wait --wait-timeout 100 webapp nginx
+ Container resilix-demo-lab-webapp-1  Recreate
+ Container resilix-demo-lab-webapp-1  Recreated
+ Container resilix-demo-lab-nginx-1  Recreate
+ Container resilix-demo-lab-nginx-1  Recreated
+ Container resilix-demo-lab-webapp-1  Starting
+ Container resilix-demo-lab-webapp-1  Started
+ Container resilix-demo-lab-webapp-1  Waiting
+ Container resilix-demo-lab-webapp-1  Healthy
+ Container resilix-demo-lab-nginx-1  Starting
+ Container resilix-demo-lab-nginx-1  Started
+ Container resilix-demo-lab-webapp-1  Waiting
+ Container resilix-demo-lab-nginx-1  Waiting
+ Container resilix-demo-lab-webapp-1  Healthy
+ Container resilix-demo-lab-nginx-1  Healthy
+
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:56:08.505561+00:00
+Commande: docker inspect own services + docker network inspect own internal network (selected fields)
+{
+  "services": [
+    {
+      "service": "nginx",
+      "name": "/resilix-demo-lab-nginx-1",
+      "health": "healthy",
+      "user": "nginx",
+      "read_only": true,
+      "port_bindings": {
+        "8080/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "8080"
+          }
+        ]
+      },
+      "memory_limit_bytes": 134217728,
+      "nano_cpus": 500000000,
+      "pids_limit": 32,
+      "log_rotation": {
+        "Type": "json-file",
+        "Config": {
+          "max-file": "3",
+          "max-size": "5m"
+        }
+      },
+      "mounts": []
+    },
+    {
+      "service": "webapp",
+      "name": "/resilix-demo-lab-webapp-1",
+      "health": "healthy",
+      "user": "10001:10001",
+      "read_only": true,
+      "port_bindings": {},
+      "memory_limit_bytes": 268435456,
+      "nano_cpus": 1000000000,
+      "pids_limit": 64,
+      "log_rotation": {
+        "Type": "json-file",
+        "Config": {
+          "max-file": "3",
+          "max-size": "5m"
+        }
+      },
+      "mounts": [
+        {
+          "type": "volume",
+          "destination": "/var/lib/resilix",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "destination": "/run/secrets/bank_bootstrap",
+          "rw": false
+        }
+      ]
+    }
+  ],
+  "network": {
+    "name": "resilix-demo-lab_bank_internal",
+    "internal": true,
+    "containers": 2
+  }
+}
+Code de sortie: 0

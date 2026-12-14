@@ -1,0 +1,53 @@
+Date UTC: 2026-12-13T16:58:44.628537+00:00
+Commande: compose logs --no-color --no-log-prefix --tail 2000 nginx/webapp; parse JSON, check correlation and known secret absence
+{
+  "http_rows": 38,
+  "application_rows": 15,
+  "correlated_application_rows": 11,
+  "diagnostic_lines": 0,
+  "secrets_checked_absent": true,
+  "query_strings_absent": true,
+  "events": [
+    "account_viewed",
+    "accounts_viewed",
+    "dashboard_viewed",
+    "login_succeeded",
+    "logout_succeeded",
+    "profile_preferences_updated",
+    "service_started",
+    "transactions_viewed",
+    "transfer_accepted",
+    "transfer_prepared",
+    "transfer_replayed"
+  ],
+  "http_example": {
+    "kind": "http_access",
+    "component": "nginx",
+    "simulation": true,
+    "timestamp": "2026-12-13T16:57:52+00:00",
+    "timestamp_unix_s": 1797181072.132,
+    "request_id": "30e744e4203a1614a95491b47b1e4608",
+    "method": "GET",
+    "path": "/accounts/{account_id}",
+    "status": 200,
+    "duration_s": 0.009,
+    "response_bytes": 9847,
+    "peer_ip": "172.23.0.1",
+    "peer_port": 58542,
+    "server_port": 8080,
+    "protocol": "HTTP/1.1",
+    "upstream_duration_s": "0.009"
+  },
+  "application_example": {
+    "kind": "application",
+    "component": "resilix_bank",
+    "simulation": true,
+    "timestamp": "2026-12-13T16:58:05.721Z",
+    "event": "transfer_accepted",
+    "request_id": "83aa52c09bf99a9086787e7fa177351d",
+    "route": "/transfers/confirm/<identity>",
+    "actor_ref": "actor_e86449a367f0d8eb",
+    "entity_ref": "entity_73ee479df09b3a1c"
+  }
+}
+Code de sortie: 0

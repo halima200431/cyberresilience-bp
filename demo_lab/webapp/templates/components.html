@@ -1,0 +1,14 @@
+{% macro icon(name) -%}<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>{%- endmacro %}
+{% macro account_card(account) -%}
+<a class="account-card" href="{{ url_for('bank.account', account_id=account.id) }}">
+  <div class="card-heading"><span class="account-icon">{{ icon('wallet') }}</span><span class="tag">MAD</span></div>
+  <h3>{{ account.label }}</h3><p class="muted account-ref">{{ account.reference }}</p>
+  <div class="account-bottom"><strong>{{ account.balance_cents|money }} <small>MAD</small></strong>{{ icon('arrow') }}</div>
+</a>
+{%- endmacro %}
+{% macro transaction_table(rows) -%}
+<div class="table-scroll"><table><thead><tr><th>Opération</th><th>Compte</th><th>Date</th><th>Statut</th><th class="align-right">Montant</th></tr></thead><tbody>
+{% for row in rows %}<tr><td><div class="transaction-name"><span class="transaction-icon {{ 'income' if row.amount_cents>0 else '' }}">{{ icon('down' if row.amount_cents>0 else 'up') }}</span><span><strong>{{ row.description }}</strong><small>{{ row.category }}</small></span></div></td><td>{{ row.account_label }}</td><td class="nowrap">{{ row.created_at|day }}</td><td><span class="status-dot">Effectué</span></td><td class="align-right amount {{ 'positive' if row.amount_cents>0 else '' }}">{{ '+' if row.amount_cents>0 else '' }}{{ row.amount_cents|money }} <small>MAD</small></td></tr>
+{% else %}<tr><td colspan="5" class="empty-state">Aucune opération pour cette sélection.</td></tr>{% endfor %}
+</tbody></table></div>
+{%- endmacro %}

@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% from 'components.html' import icon %}{% block title %}Demande indisponible{% endblock %}{% block content %}
+<section class="panel error-panel"><span class="error-code">{{ code }}</span><h1>Reprenons simplement<span class="teal">.</span></h1><p class="muted">{{ message }}</p><a class="button" href="{{ url_for('bank.dashboard') if user else url_for('bank.home') }}">Revenir à mon espace {{ icon('arrow') }}</a><a class="text-link" href="{{ url_for('bank.support') }}">Consulter l’aide</a></section>
+{% endblock %}

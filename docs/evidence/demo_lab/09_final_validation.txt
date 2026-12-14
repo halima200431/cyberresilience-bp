@@ -1,0 +1,82 @@
+Date UTC: 2026-12-13T16:58:48.560320+00:00
+Commande: Check healthy services, scope and protected model digest
+{
+  "services": {
+    "services": [
+      {
+        "service": "nginx",
+        "name": "/resilix-demo-lab-nginx-1",
+        "health": "healthy",
+        "user": "nginx",
+        "read_only": true,
+        "port_bindings": {
+          "8080/tcp": [
+            {
+              "HostIp": "127.0.0.1",
+              "HostPort": "8080"
+            }
+          ]
+        },
+        "memory_limit_bytes": 134217728,
+        "nano_cpus": 500000000,
+        "pids_limit": 32,
+        "log_rotation": {
+          "Type": "json-file",
+          "Config": {
+            "max-file": "3",
+            "max-size": "5m"
+          }
+        },
+        "mounts": []
+      },
+      {
+        "service": "webapp",
+        "name": "/resilix-demo-lab-webapp-1",
+        "health": "healthy",
+        "user": "10001:10001",
+        "read_only": true,
+        "port_bindings": {},
+        "memory_limit_bytes": 268435456,
+        "nano_cpus": 1000000000,
+        "pids_limit": 64,
+        "log_rotation": {
+          "Type": "json-file",
+          "Config": {
+            "max-file": "3",
+            "max-size": "5m"
+          }
+        },
+        "mounts": [
+          {
+            "type": "bind",
+            "destination": "/run/secrets/bank_bootstrap",
+            "rw": false
+          },
+          {
+            "type": "volume",
+            "destination": "/var/lib/resilix",
+            "rw": true
+          }
+        ]
+      }
+    ],
+    "network": {
+      "name": "resilix-demo-lab_bank_internal",
+      "internal": true,
+      "containers": 2
+    }
+  },
+  "protected_model_sha256": "000a90eeae683176b4de16798a7af352efc66dc5d9016f19069a5857ca868b87",
+  "model_unchanged": true,
+  "url": "http://localhost:8080",
+  "http_requests": 27,
+  "docker_test_suite_passed": true,
+  "persistence_passed": true,
+  "logs_passed": true
+}
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:48.731427+00:00
+Commande: git diff --check
+
+Code de sortie: 0
