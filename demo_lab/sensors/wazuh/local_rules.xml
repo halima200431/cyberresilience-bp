@@ -1,0 +1,19 @@
+<group name="resilix_bank_lab,">
+  <rule id="110101" level="0">
+    <decoded_as>json</decoded_as><field name="component">^resilix_bank$</field>
+    <description>RESILIX BANK application event</description>
+  </rule>
+  <rule id="110102" level="5">
+    <if_sid>110101</if_sid><field name="event">^login_refused$</field>
+    <field name="reason_code">^credentials$</field>
+    <description>RESILIX BANK authentication failure</description>
+  </rule>
+  <rule id="110103" level="5">
+    <if_sid>110101</if_sid><field name="event">^request_refused$</field>
+    <description>RESILIX BANK request refused by application security</description>
+  </rule>
+  <rule id="110104" level="5">
+    <decoded_as>json</decoded_as><field name="kind">^http_access$</field><status type="pcre2">^[45][0-9][0-9]$</status>
+    <description>RESILIX BANK web server $(status)</description>
+  </rule>
+</group>

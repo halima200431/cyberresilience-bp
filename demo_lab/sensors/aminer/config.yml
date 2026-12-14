@@ -1,0 +1,24 @@
+LearnMode: true
+LogResourceList:
+  - 'file:///sensor/bank/access.log'
+Parser:
+  - id: 'START'
+    start: true
+    type: ApacheAccessModel
+    name: apache
+Input:
+  timestamp_paths: '/accesslog/time'
+Analysis:
+  - type: NewMatchPathValueDetector
+    paths: ['/accesslog/status']
+    persistence_id: bank_status
+    output_logline: false
+  - type: NewMatchPathValueComboDetector
+    paths: ['/accesslog/fm/request/request','/accesslog/fm/request/method']
+    persistence_id: bank_route_method
+    output_logline: false
+EventHandlers:
+  - id: console
+    type: StreamPrinterEventHandler
+    json: true
+

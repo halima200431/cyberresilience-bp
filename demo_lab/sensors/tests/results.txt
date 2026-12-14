@@ -1,0 +1,13 @@
+test_application (test_sensor_setup.Tests.test_application) ... ok
+test_bank_binding (test_sensor_setup.Tests.test_bank_binding) ... ok
+test_compose_boundaries (test_sensor_setup.Tests.test_compose_boundaries) ... ok
+test_http_real_fields (test_sensor_setup.Tests.test_http_real_fields) ... ok
+test_ignore_other_source (test_sensor_setup.Tests.test_ignore_other_source) ... ok
+test_invalid_status (test_sensor_setup.Tests.test_invalid_status) ... ok
+test_refuse_query (test_sensor_setup.Tests.test_refuse_query) ... ok
+test_wazuh_xml (test_sensor_setup.Tests.test_wazuh_xml) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.018s
+
+OK

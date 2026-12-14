@@ -1,0 +1,73 @@
+name: resilix-bank-sensors
+x-logs: &logs
+  driver: json-file
+  options: {max-size: '10m', max-file: '3'}
+services:
+  tstat:
+    build:
+      context: .
+      dockerfile: tstat/Dockerfile
+    image: resilix-tstat:lab
+    network_mode: 'container:${BANK_NGINX_ID:?Run setup.py start first}'
+    environment:
+      BANK_FRONT_IP: '${BANK_FRONT_IP:?Run setup.py start first}'
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    security_opt: [no-new-privileges:true]
+    init: true
+    volumes:
+      - ./runtime/tstat:/out
+    mem_limit: 768m
+    cpus: 1.0
+    logging: *logs
+  suricata:
+    build:
+      context: .
+      dockerfile: suricata/Dockerfile
+    image: resilix-suricata:lab
+    network_mode: 'container:${BANK_NGINX_ID:?Run setup.py start first}'
+    environment:
+      BANK_FRONT_IP: '${BANK_FRONT_IP:?Run setup.py start first}'
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    security_opt: [no-new-privileges:true]
+    init: true
+    volumes:
+      - ./runtime/suricata:/out
+    mem_limit: 1536m
+    cpus: 1.5
+    logging: *logs
+  wazuh:
+    build:
+      context: .
+      dockerfile: wazuh/Dockerfile
+    image: resilix-wazuh-manager:lab
+    network_mode: none
+    init: true
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./runtime/suricata:/sensor/suricata:ro
+      - ./runtime/bank:/sensor/bank:ro
+      - wazuh_logs:/var/ossec/logs
+    mem_limit: 1536m
+    cpus: 1.5
+    logging: *logs
+  aminer:
+    build:
+      context: .
+      dockerfile: aminer/Dockerfile
+    image: resilix-aminer:lab
+    network_mode: none
+    init: true
+    security_opt: [no-new-privileges:true]
+    environment:
+      AMINER_LEARN: '${AMINER_LEARN:-true}'
+    volumes:
+      - ./runtime/bank:/sensor/bank:ro
+      - aminer_state:/var/lib/aminer
+    mem_limit: 384m
+    cpus: 0.5
+    logging: *logs
+volumes:
+  wazuh_logs:
+  aminer_state:
