@@ -1,11 +1,11 @@
 """Additive SQLite storage owned by FastAPI, using the shared Database transactions.
 
-Delivery/status fields are internal, not a new public status contract. Decision
-storage is prepared for a future verified-identity adapter; no current route can
-authorize a human decision. Tests using this layer do NOT prove authentication.
+Storage for simulated incidents, delivery audit and human decisions.
+The calling route must authenticate and authorize the reviewer.
+Repository tests alone do not prove authentication.
 """
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from .database import canonical, Conflict
 from .schemas import validator
@@ -37,6 +37,15 @@ class SoarRepository:
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     incident_id TEXT NOT NULL, status TEXT NOT NULL,
                     recorded_at TEXT NOT NULL, error_code TEXT
+                );
+                CREATE TABLE IF NOT EXISTS soar_status_events (
+                    status_event_id TEXT PRIMARY KEY,
+                    incident_id TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    response_json TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL,
+                    FOREIGN KEY (incident_id)
+                        REFERENCES soar_incidents(incident_id)
                 );
             ''')
 
@@ -136,28 +145,97 @@ class SoarRepository:
                          'dispatch_completed_at','error_code'), row))
 
     def record_human_decision(self, decision):
-        """Storage primitive only; caller must authenticate/authorize before calling.
+        """Persist an authenticated simulated human decision."""
 
-        Currently unreachable from HTTP: no approved identity provider exists.
-        No claim of verified identity is inferred from a JSON decider_id here.
-        """
-        data = HumanDecision.model_validate(decision).model_dump(mode='json')
-        encoded = canonical(data)
+        data = HumanDecision.model_validate(
+            decision
+        ).model_dump(mode='json')
+
         with self.database.connection(write=True) as conn:
-            row = conn.execute('SELECT dispatch_status,decision_json FROM soar_incidents WHERE incident_id=?',
-                               (data['incident_id'],)).fetchone()
+            row = conn.execute(
+                '''SELECT dispatch_status, decision_json,
+                          dispatch_completed_at, workflow_status
+                   FROM soar_incidents
+                   WHERE incident_id=?''',
+                (data['incident_id'],)
+            ).fetchone()
+
             if row is None:
                 raise Conflict('Incident does not exist')
+
             if row[1] is not None:
-                if row[1] != encoded:
-                    raise Conflict('Final decision is immutable')
-                return json.loads(row[1]), False
-            if row[0] != 'accepted':
-                raise Conflict('A confirmed SOAR acknowledgement is required')
-            status = 'approved_simulation' if data['decision'] == 'approved' else 'rejected_by_human'
-            conn.execute('UPDATE soar_incidents SET decision_json=?,workflow_status=? WHERE incident_id=?',
-                         (encoded, status, data['incident_id']))
-            self._audit(conn, data['incident_id'], status, utc_now())
+                previous = json.loads(row[1])
+
+                fields = (
+                    'incident_id',
+                    'decider_id',
+                    'decision',
+                    'reason',
+                    'simulation',
+                    'execution_allowed',
+                )
+
+                if all(
+                    previous[key] == data[key]
+                    for key in fields
+                ):
+                    return previous, False
+
+                raise Conflict('Final decision is immutable')
+
+            if row[0] != 'accepted' or not row[2]:
+                raise Conflict(
+                    'A confirmed SOAR acknowledgement is required'
+                )
+
+            if row[3] not in (
+                'acknowledged',
+                'awaiting_approval',
+            ):
+                raise Conflict(
+                    'Incident is not awaiting a decision'
+                )
+
+            acknowledged_at = datetime.fromisoformat(
+                row[2].replace('Z', '+00:00')
+            )
+
+            deadline = acknowledged_at + timedelta(minutes=5)
+            now = datetime.now(timezone.utc)
+
+            if now >= deadline:
+                raise Conflict('Human approval deadline expired')
+
+            data['timestamp'] = now.isoformat(
+                timespec='milliseconds'
+            ).replace('+00:00', 'Z')
+
+            encoded = canonical(data)
+
+            status = (
+                'approved_simulation'
+                if data['decision'] == 'approved'
+                else 'rejected_by_human'
+            )
+
+            conn.execute(
+                '''UPDATE soar_incidents
+                   SET decision_json=?, workflow_status=?
+                   WHERE incident_id=?''',
+                (
+                    encoded,
+                    status,
+                    data['incident_id'],
+                )
+            )
+
+            self._audit(
+                conn,
+                data['incident_id'],
+                status,
+                data['timestamp'],
+            )
+
         return data, True
 
     def get_human_decision(self, incident_id):
@@ -166,3 +244,167 @@ class SoarRepository:
             row = conn.execute('SELECT decision_json FROM soar_incidents WHERE incident_id=?',
                                (incident_id,)).fetchone()
         return json.loads(row[0]) if row and row[0] else None
+
+
+    def get_incident_status(self, incident_id):
+        """Return the persisted incident and workflow state."""
+        with self.database.connection() as conn:
+            row = conn.execute(
+                '''SELECT event_id, dispatch_status,
+                          workflow_status, created_at,
+                          dispatch_started_at,
+                          dispatch_completed_at,
+                          error_code, decision_json
+                   FROM soar_incidents
+                   WHERE incident_id=?''',
+                (incident_id,)
+            ).fetchone()
+
+        if row is None:
+            return None
+
+        expires_at = None
+        if row[1] == 'accepted' and row[5]:
+            acknowledged_at = datetime.fromisoformat(
+                row[5].replace('Z', '+00:00')
+            )
+            expires_at = (
+                acknowledged_at + timedelta(minutes=5)
+            ).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+
+        return {
+            'incident_id': incident_id,
+            'event_id': row[0],
+            'dispatch_status': row[1],
+            'workflow_status': row[2],
+            'created_at': row[3],
+            'dispatch_started_at': row[4],
+            'dispatch_completed_at': row[5],
+            'approval_expires_at': expires_at,
+            'error_code': row[6],
+            'decision': json.loads(row[7]) if row[7] else None,
+            'simulation': True,
+            'execution_allowed': False,
+        }
+
+
+    def record_workflow_status(self, payload):
+        """Persist a correlated simulated workflow status."""
+        from .soar_schemas import WorkflowStatusRequest
+
+        data = WorkflowStatusRequest.model_validate(
+            payload
+        ).model_dump(mode='json')
+
+        encoded = canonical(data)
+
+        with self.database.connection(write=True) as conn:
+            previous = conn.execute(
+                """SELECT payload_json, response_json
+                   FROM soar_status_events
+                   WHERE status_event_id=?""",
+                (data['status_event_id'],)
+            ).fetchone()
+
+            if previous:
+                if previous[0] != encoded:
+                    raise Conflict('Status event identifier conflict')
+                return json.loads(previous[1]), False
+
+            row = conn.execute(
+                """SELECT event_id, dispatch_status,
+                          workflow_status, decision_json,
+                          dispatch_completed_at
+                   FROM soar_incidents
+                   WHERE incident_id=?""",
+                (data['incident_id'],)
+            ).fetchone()
+
+            if row is None:
+                raise Conflict('Incident does not exist')
+
+            if row[0] != data['event_id']:
+                raise Conflict('Incident correlation mismatch')
+
+            if row[1] != 'accepted' or not row[4]:
+                raise Conflict('SOAR acknowledgement required')
+
+            if row[3] is not None:
+                raise Conflict('Final human decision is immutable')
+
+            status = data['status']
+            error_code = data['error_code']
+
+            allowed = {
+                'acknowledged': {
+                    'awaiting_approval', 'expired', 'blocked'
+                },
+                'awaiting_approval': {
+                    'expired', 'blocked'
+                },
+            }
+
+            if status not in allowed.get(row[2], set()):
+                raise Conflict('Invalid workflow transition')
+
+            deadline = datetime.fromisoformat(
+                row[4].replace('Z', '+00:00')
+            ) + timedelta(minutes=5)
+
+            now = datetime.now(timezone.utc)
+
+            if status == 'awaiting_approval':
+                if now >= deadline or error_code is not None:
+                    raise Conflict('Invalid approval state')
+
+            elif status == 'expired':
+                if now < deadline:
+                    raise Conflict('Approval deadline not reached')
+                if error_code != 'APPROVAL_EXPIRED':
+                    raise Conflict('Invalid expiration error code')
+
+            elif status == 'blocked':
+                if error_code not in (
+                    'INVALID_HUMAN_DECISION',
+                    'WORKFLOW_ERROR',
+                ):
+                    raise Conflict('Invalid workflow error code')
+
+            stamp = utc_now()
+
+            result = {
+                'status_event_id': data['status_event_id'],
+                'incident_id': data['incident_id'],
+                'status': status,
+                'recorded_at': stamp,
+                'simulation': True,
+                'execution_allowed': False,
+            }
+
+            conn.execute(
+                """UPDATE soar_incidents
+                   SET workflow_status=?, error_code=?
+                   WHERE incident_id=?""",
+                (status, error_code, data['incident_id'])
+            )
+
+            conn.execute(
+                """INSERT INTO soar_status_events
+                   (status_event_id, incident_id, payload_json,
+                    response_json, recorded_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    data['status_event_id'],
+                    data['incident_id'],
+                    encoded,
+                    canonical(result),
+                    stamp,
+                )
+            )
+
+            self._audit(
+                conn, data['incident_id'],
+                status, stamp, error_code
+            )
+
+        return result, True

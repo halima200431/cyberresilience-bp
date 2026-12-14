@@ -20,6 +20,7 @@ from .database import Database, Conflict
 from .soar_repository import SoarRepository
 from .soar_dispatch import SoarDispatcher
 from .soar_routes import register_soar
+from .reviewer_auth import ReviewerAuth
 from .services.splunk_service import send_alert, SplunkError
 from .grc_schemas import RiskContext
 from .risk_evaluation_schemas import RiskEvaluationRequest, RiskEvaluationResponse
@@ -94,6 +95,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         if not app.state.services:
             raise RuntimeError('Service catalog is empty')
         app.state.database.initialize()
+        app.state.reviewer_auth = ReviewerAuth()
         initialize_surveillance(app.state.database)
         app.state.soar_repository = SoarRepository(app.state.database)
         app.state.soar_repository.initialize()

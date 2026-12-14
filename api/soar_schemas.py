@@ -66,3 +66,55 @@ class HumanDecision(HumanDecisionRequest):
         if value is not False:
             raise ValueError('Execution must remain false')
         return value
+
+class WorkflowStatusRequest(SimulatedModel):
+    status_event_id: NonBlank
+    event_id: NonBlank
+    incident_id: NonBlank
+
+    status: Literal[
+        'awaiting_approval',
+        'expired',
+        'blocked',
+    ]
+
+    timestamp: NonBlank
+
+    error_code: Literal[
+        'APPROVAL_EXPIRED',
+        'INVALID_HUMAN_DECISION',
+        'WORKFLOW_ERROR',
+    ] | None = None
+
+    @field_validator('timestamp')
+    @classmethod
+    def utc_timestamp(cls, value):
+        return valid_timestamp(value)
+
+
+class WorkflowStatusResponse(SimulatedModel):
+    status_event_id: NonBlank
+    incident_id: NonBlank
+
+    status: Literal[
+        'awaiting_approval',
+        'expired',
+        'blocked',
+    ]
+
+    recorded_at: NonBlank
+    execution_allowed: Literal[False]
+
+
+class IncidentStatusResponse(SimulatedModel):
+    incident_id: NonBlank
+    event_id: NonBlank
+    dispatch_status: str
+    workflow_status: str
+    created_at: NonBlank
+    dispatch_started_at: str | None
+    dispatch_completed_at: str | None
+    approval_expires_at: str | None
+    error_code: str | None
+    decision: HumanDecision | None
+    execution_allowed: Literal[False]

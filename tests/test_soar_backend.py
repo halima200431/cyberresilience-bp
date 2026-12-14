@@ -1,7 +1,7 @@
 """Backend/SQLite are real in process. n8n delivery and reviewer IDs are fixtures.
 
-No real authentication provider is implemented or simulated as a production
-capability: the HTTP decision route MUST reject every current credential.
+Individual reviewer authentication is limited to local simulation. No production
+authentication capability is claimed.
 """
 import copy
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +28,7 @@ URL = '/api/v1/incidents'
 
 @pytest.fixture
 def backend(tmp_path, model, monkeypatch):
+    monkeypatch.delenv('REVIEWER_ACCOUNTS_PATH', raising=False)
     monkeypatch.setenv('SIMULATION_MODE', 'true')
     monkeypatch.setenv('SPLUNK_ENABLED', 'false')
     monkeypatch.setenv('SOAR_DISPATCH_ENABLED', 'false')
@@ -265,7 +266,7 @@ def test_backend_storage_failure_after_ack_does_not_resend(backend, monkeypatch)
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize('headers,expected', [({},401), ({'Authorization':'Bearer wrong'},401), (AUTH,403)])
+@pytest.mark.parametrize('headers,expected', [({},403), ({'Authorization':'Bearer wrong'},403), (AUTH,403)])
 @pytest.mark.parametrize('decision', ['approved','rejected'])
 def test_http_decisions_always_refuse_unverified_identity(backend, headers, expected, decision):
     client, _, _ = backend
@@ -313,15 +314,18 @@ def test_storage_decisions_idempotence_and_restart_with_explicitly_fictitious_id
             'execution_allowed':False}
     schema('HumanDecision', data)
     recorded, created = repository.record_human_decision(data)
-    assert created and recorded == data
-    assert repository.record_human_decision(data) == (data, False)
+    assert created
+    schema('HumanDecision', recorded)
+    assert recorded['timestamp'].endswith('Z')
+    assert {k:v for k,v in recorded.items() if k != 'timestamp'} == {k:v for k,v in data.items() if k != 'timestamp'}
+    assert repository.record_human_decision(data) == (recorded, False)
     for change in ({'decision':'rejected' if decision=='approved' else 'approved'},
                    {'reason':'changed'}, {'decider_id':'OTHER-FICTITIOUS-ACCOUNT'}):
         with pytest.raises(Conflict):
             repository.record_human_decision({**data, **change})
     with TestClient(create_app(**opts)) as restarted:
         restored = restarted.app.state.soar_repository
-        assert restored.get_human_decision('INC-001') == data
+        assert restored.get_human_decision('INC-001') == recorded
         assert restored.get('INC-001') == GOLDEN['incident']
         state = restored.delivery_state('INC-001')
         assert state['workflow_status'] == ('approved_simulation' if decision=='approved' else 'rejected_by_human')
@@ -356,13 +360,13 @@ def test_invalid_delivery_and_decision_transitions_are_blocked(backend):
             'timestamp':utc_now(),'simulation':True,'execution_allowed':False,'decider_id':'TEST-NOT-VERIFIED'})
 
 
-def test_public_routes_keep_existing_contracts_and_do_not_add_status_interface(backend):
+def test_public_routes_keep_existing_contracts_and_add_status_interface(backend):
     client, _, _ = backend
     paths = client.get('/openapi.json').json()['paths']
     assert set(paths[URL]) == {'post'}
     assert set(paths[URL+'/{incident_id}']) == {'get'}
     assert set(paths[URL+'/{incident_id}/decision']) == {'post'}
-    assert not any('status' in path or 'workflow' in path for path in paths)
+    assert set(paths[URL+'/{incident_id}/status']) == {'get', 'post'}
     assert client.get(URL+'/missing',headers=AUTH).status_code == 404
     assert client.get(URL+'/missing').status_code == 401
     assert client.post(URL,json=GOLDEN['incident']).status_code == 401

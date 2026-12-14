@@ -16,6 +16,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from api.schemas import validator
 from api.soc_grc import SocEvaluationResponse
+from api.soar_schemas import IncidentStatusResponse, WorkflowStatusRequest, WorkflowStatusResponse
 from test_soc_grc_integration import AUTH, client, model, mock_opa, store
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,43 @@ OPENAPI = json.loads((CONTRACTS / 'openapi.json').read_text(encoding='utf-8-sig'
 GOLDEN = json.loads((CONTRACTS / 'examples/golden-path.json').read_text(encoding='utf-8-sig'))
 WEB = json.loads((CONTRACTS / 'examples/qualified-web-v81.json').read_text(encoding='utf-8-sig'))
 NODE = shutil.which('node')
+START = '2026-12-13T12:00:00.000Z'
+DEADLINE = '2026-12-13T12:05:00.000Z'
+
+
+def status_ack(incident, status, recorded_at=START):
+    suffix = 'awaiting' if status == 'awaiting_approval' else status
+    return WorkflowStatusResponse(
+        status_event_id=incident['event_id'] + ':' + suffix,
+        incident_id=incident['incident_id'], status=status, recorded_at=recorded_at,
+        simulation=True, execution_allowed=False).model_dump(mode='json')
+
+
+def backend_http(incident, evaluation, *, decision='approved', reason='Revue simulée justifiée',
+                 final_status='expired'):
+    """Explicit wire fixtures from the current FastAPI models, never form identity."""
+    human = None if decision is None else {
+        'incident_id':incident['incident_id'], 'decider_id':'TEST-BACKEND-REVIEWER',
+        'decision':decision, 'reason':reason, 'timestamp':'2026-12-13T12:00:00.500Z',
+        'simulation':True, 'execution_allowed':False}
+    current = IncidentStatusResponse(
+        incident_id=incident['incident_id'], event_id=incident['event_id'],
+        dispatch_status='accepted', workflow_status=(
+            'awaiting_approval' if human is None else
+            'approved_simulation' if decision == 'approved' else 'rejected_by_human'),
+        created_at='2026-12-13T11:59:59.000Z',
+        dispatch_started_at='2026-12-13T11:59:59.500Z', dispatch_completed_at=START,
+        approval_expires_at=DEADLINE, error_code=None, decision=human,
+        simulation=True, execution_allowed=False).model_dump(mode='json')
+    # GET does not automatically mark an expired row: a subsequent POST does.
+    return {
+        'evaluate': {'status_code':200, 'body':copy.deepcopy(evaluation)},
+        'awaiting': {'status_code':201, 'body':status_ack(incident, 'awaiting_approval')},
+        'decision': {'status_code':200, 'body':current},
+        'deadline_decision': {'status_code':200, 'body':copy.deepcopy(current)},
+        'final_status': {'status_code':201, 'body':status_ack(
+            incident, final_status, '2026-12-13T12:06:01.000Z')},
+    }
 
 
 def schema(name, value):
@@ -34,11 +72,26 @@ def schema(name, value):
 
 def run(**args):
     assert NODE, 'Node.js is required to execute exported n8n Code nodes'
+    expect_error = args.pop('expect_execution_error', False)
+    evaluation = args.pop('evaluation', None)
+    failure = args.pop('http_error', None)
+    backend_decision = args.pop('backend_decision', 'approved')
+    backend_reason = args.pop('backend_reason', 'Revue simulée justifiée')
+    if not args.get('node') and 'http' not in args:
+        args['http'] = backend_http(args['incident'], evaluation, decision=backend_decision,
+                                    reason=backend_reason)
+    if failure:
+        args['http']['evaluate'] = {'error':failure}
     result = subprocess.run([NODE, str(ROOT / 'tests/soar_workflow_runner.cjs')],
                             input=json.dumps(args), text=True, encoding='utf-8',
                             capture_output=True, timeout=15, cwd=ROOT)
     assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
+    result = json.loads(result.stdout)
+    if expect_error:
+        assert result['execution_error'] is not None
+    else:
+        assert result['execution_error'] is None, result['execution_error']
+    return result
 
 
 @pytest.fixture
@@ -49,52 +102,75 @@ def scenario():
     return copy.deepcopy(evaluation['soar_payload']), evaluation
 
 
+def domain_state(result):
+    """Final HTTP node outputs an ACK; inspect the actual domain state upstream."""
+    for name in ('Prepare Final Backend Handoff', 'No Crisis Escalation',
+                 'Prepare Unavailable Error', 'Prepare Invalid Context Error', 'Prepare Human Approval'):
+        if name in result['outputs']:
+            return result['outputs'][name]
+    raise AssertionError('No safe workflow domain state')
+
+
 def assert_safe(result):
-    final = result['final']
+    final = domain_state(result)
     assert final['simulation'] is True
     assert final['human_approval_required'] is True
     assert final['execution_allowed'] is False
     assert final['automatic_activation'] is False
-    handoff = final['backend_handoff']
-    assert handoff['identity_verified'] is False
-    assert handoff['transmission_allowed'] is False
-    assert handoff['delivery_status'] == 'not_sent'
-    assert 'decider_id' not in json.dumps(handoff)
-    assert 'PRIVATE-RESUME-URL' not in json.dumps(handoff)
-    assert 'TEST-SECRET' not in json.dumps(handoff)
-    assert 'headers' not in json.dumps(handoff)
-    assert 'Wait - Human Approval' not in result['trace'] or final['approval_status'] in ('approved','rejected','invalid','expired')
+    # The backend now supplies the verified reviewer ID; the form supplies none.
+    if final.get('identity_verified') is True:
+        assert final['backend_state_verified'] is True
+        fetched = result['outputs'].get('Get Final Backend Decision', result['outputs'].get('Get Backend Decision'))
+        assert final['decider_id'] == fetched['decision']['decider_id']
+        assert final['decision'] == fetched['decision']['decision']
+        assert final['approval_status'] in ('approved','rejected')
+    elif 'identity_verified' in final:
+        assert final['identity_verified'] is False
+        assert final.get('decision') is None
+    # Keep credential/resume redaction checks on the actual public exchanges;
+    # n8n's private execution context legitimately contains its resume URL.
+    published = json.dumps({'requests':result['requests'], 'response':result['response']})
+    assert 'PRIVATE-RESUME-URL' not in published
+    assert 'TEST-SECRET' not in published
+    assert 'headers' not in published
+    assert not any(request['method'] == 'POST' and request['url'].endswith('/decision')
+                   for request in result['requests'])
     if 'Wait - Human Approval' in result['trace']:
         resumed = result['trace'][result['trace'].index('Wait - Human Approval') + 1:]
         assert not any(name.startswith('Respond ') for name in resumed)
-        assert result['trace'][-1] == 'Prepare Final Backend Handoff'
         assert result['trace'].count('Prepare Initial Backend Handoff') == 1
         assert 'Route Initial State' not in resumed
+        if 'Prepare Final Backend Handoff' in resumed:
+            assert resumed.index('Get Backend Decision') < resumed.index('Validate Human Decision')
+        if isinstance(result['final'], dict) and result['final'].get('delivery_status') == 'unconfirmed':
+            assert 'secret-token' not in json.dumps(result['final'])
 
 
 @pytest.mark.parametrize('decision,status', [('approved','approved_simulation'), ('rejected','rejected_by_human')])
 def test_human_decision(scenario, decision, status):
     incident, evaluation = scenario
     result = run(incident=incident, evaluation=evaluation,
-                 submission={'decision':decision, 'reason':'  Revue simulée justifiée  '})
+                 backend_decision=decision,
+                 submission={'confirmation':'Review recorded in FastAPI'})
     assert result['final']['final_status'] == status
     assert result['final']['reason'] == 'Revue simulée justifiée'
     assert_safe(result)
     schema('WebhookAck', result['response']['body'])
     assert result['response']['status'] == 200
-    request = result['final']['backend_handoff']['decision_request']
-    assert request['path'] == f"/api/v1/incidents/{incident['incident_id']}/decision"
-    schema('HumanDecisionRequest', request['body'])
-    assert request['body']['timestamp'] == result['final']['submitted_at']
+    fetched = result['outputs']['Get Backend Decision']
+    schema('HumanDecision', fetched['decision'])
+    assert fetched['decision']['timestamp'] == result['final']['submitted_at']
+    assert result['final']['delivery_status'] == 'decision_read_from_backend'
     pending = result['outputs']['Prepare Human Approval']
     assert pending['approval_timeout_seconds'] == 300
     assert pending['approval_status'] == 'pending'
     initial = result['outputs']['Prepare Initial Backend Handoff']
-    assert initial['backend_handoff']['decision_request'] is None
-    assert initial['backend_handoff']['workflow_state']['approval_status'] == 'pending'
+    assert 'backend_handoff' not in initial
+    assert initial['approval_status'] == 'pending'
     assert result['outputs']['Prepare Final Backend Handoff'] == result['final']
-    assert len(result['requests']) == 1
-    assert result['requests'][0] == {
+    assert len(result['requests']) == 3
+    assert [request['operation'] for request in result['requests']] == ['evaluate','awaiting','decision']
+    assert {key:result['requests'][0][key] for key in ('url','method','body')} == {
         'url':'http://host.docker.internal:8000/api/v1/grc/incidents/evaluate',
         'method':'POST', 'body':{'alert_id':incident['alert_id'], 'incident_id':incident['incident_id']}}
 
@@ -111,7 +187,8 @@ def test_no_escalation(scenario, severity, classification, action):
     evaluation['soar_payload'] = None
     result = run(incident=incident, evaluation=evaluation)
     assert result['final']['final_status'] == 'no_crisis_escalation'
-    assert result['final']['backend_handoff']['decision_request'] is None
+    assert 'backend_handoff' not in result['final']
+    assert [request['operation'] for request in result['requests']] == ['evaluate']
     assert 'Wait - Human Approval' not in result['trace']
     assert_safe(result)
     schema('WebhookAck', result['response']['body'])
@@ -126,11 +203,15 @@ def test_no_escalation(scenario, severity, classification, action):
 ])
 def test_invalid_human_input_blocks(scenario, submission):
     incident, evaluation = scenario
-    result = run(incident=incident, evaluation=evaluation, submission=submission)
-    assert result['final']['final_status'] == 'blocked'
-    assert result['final']['decision'] is None
-    assert result['final']['backend_handoff']['decision_request'] is None
-    validator('error').validate(result['final']['backend_handoff']['error_response'])
+    # Untrusted form fields cannot create/override a backend decision. Pending
+    # remains pending until the backend deadline, then the workflow expires it.
+    result = run(incident=incident, evaluation=evaluation, submission=submission, backend_decision=None)
+    assert domain_state(result)['final_status'] == 'expired'
+    assert domain_state(result)['decision'] is None
+    assert domain_state(result)['identity_verified'] is False
+    assert result['outputs']['Get Backend Decision']['decision'] is None
+    WorkflowStatusRequest.model_validate(result['requests'][-1]['body'])
+    WorkflowStatusResponse.model_validate(result['final'])
     assert_safe(result)
 
 
@@ -142,9 +223,11 @@ def test_invalid_human_input_blocks(scenario, submission):
 def test_expiration_including_backdated_submission(scenario, wait_ms, expired, submission):
     incident, evaluation = scenario
     result = run(incident=incident, evaluation=evaluation, wait_ms=wait_ms,
-                 expired=expired, submission=submission)
-    assert result['final']['final_status'] == 'expired'
-    assert result['final']['backend_handoff']['decision_request'] is None
+                 form_timeout=expired, submission=submission, backend_decision=None)
+    assert domain_state(result)['final_status'] == 'expired'
+    assert domain_state(result)['decision'] is None
+    assert result['final']['status'] == 'expired'
+    assert result['requests'][-1]['operation'] == 'final_status'
     assert_safe(result)
 
 
@@ -259,12 +342,21 @@ def test_no_webhook_response_reachable_after_human_wait():
     assert not responses, f'Respond to Webhook nodes downstream of Wait: {sorted(responses)}'
 
 
-def test_final_handoff_is_terminal_and_human_results_stay_after_wait():
-    _, edges = workflow_graph()
-    assert not edges['Prepare Final Backend Handoff']
-    assert descendants(edges, 'Wait - Human Approval') == {
-        'Validate Human Decision', 'Route Human Decision', 'Record Approved Decision',
-        'Record Rejected Decision', 'Block Invalid Decision', 'Prepare Final Backend Handoff'}
+def test_final_handoff_only_reaches_backend_status_sync_after_wait():
+    nodes, edges = workflow_graph()
+    downstream = descendants(edges, 'Wait - Human Approval')
+    assert {'Validate Human Decision', 'Route Human Decision', 'Record Approved Decision',
+            'Record Rejected Decision', 'Block Invalid Decision', 'Prepare Final Backend Handoff',
+            'Get Backend Decision', 'Wait For Backend Deadline', 'Get Final Backend Decision',
+            'Needs Final Status Sync?', 'Synchronize Final Status', 'Synchronization Unconfirmed'} <= downstream
+    assert edges['Prepare Final Backend Handoff'] == {'Needs Final Status Sync?'}
+    assert edges['Needs Final Status Sync?'] == {'Synchronize Final Status'}
+    assert not edges['Synchronization Unconfirmed']
+    assert not downstream.intersection({'Route Initial State','Prepare Initial Backend Handoff','Webhook'})
+    for name in downstream:
+        if nodes[name]['type'] == 'n8n-nodes-base.httpRequest':
+            assert nodes[name]['parameters'].get('method', 'GET') in ('GET','POST')
+            assert '/status' in nodes[name]['parameters']['url']
     for source in ('Record Approved Decision', 'Record Rejected Decision', 'Block Invalid Decision'):
         assert edges[source] == {'Prepare Final Backend Handoff'}
     initial_sources = {source for source, targets in edges.items()
@@ -276,23 +368,36 @@ def test_final_handoff_is_terminal_and_human_results_stay_after_wait():
         'Respond Accepted', 'Respond No Escalation', 'Respond Dependency Error'}
 
 
-def test_initial_and_final_handoff_preserve_the_same_preparation_contract():
-    nodes, _ = workflow_graph()
-    # Two graph-isolated nodes deliberately share the preparation logic.
-    assert nodes['Prepare Initial Backend Handoff']['parameters'] == nodes['Prepare Final Backend Handoff']['parameters']
+@pytest.mark.parametrize('node', ['Prepare Initial Backend Handoff','Prepare Final Backend Handoff'])
+@pytest.mark.parametrize('field,value', [('simulation',False),('execution_allowed',True),('automatic_activation',True)])
+def test_initial_and_final_handoff_preserve_safety_guards(node, field, value):
+    data = {'simulation':True,'human_approval_required':True,'execution_allowed':False,'automatic_activation':False}
+    result = run(node=node, input={**data, field:value}, expect_execution_error=True)
+    assert result['final'] is None
 
 
 def test_preserve_sprint2_export_and_safety():
     workflow = json.loads(WORKFLOW.read_text(encoding='utf-8'))
     nodes = {n['name']:n for n in workflow['nodes']}
-    assert len(nodes) == 27
+    assert len(nodes) == 36
     assert workflow['active'] is False
     assert nodes['Webhook']['parameters']['authentication'] == 'headerAuth'
     assert nodes['Webhook']['parameters']['path'] == 'resilix-incident'
     assert nodes['Wait - Human Approval']['parameters']['incomingAuthentication'] == 'basicAuth'
     assert nodes['Wait - Human Approval']['parameters']['limitWaitTime'] is True
     assert nodes['Identify Business Service']['parameters']['genericAuthType'] == 'httpBearerAuth'
-    assert [n['name'] for n in workflow['nodes'] if n['type'].endswith('.httpRequest')] == ['Identify Business Service']
+    http = {n['name']:n['parameters'] for n in workflow['nodes'] if n['type'].endswith('.httpRequest')}
+    assert len(http) == 5
+    assert {name:params.get('method','GET') for name,params in http.items()} == {
+        'Identify Business Service':'POST', 'Send Awaiting Approval':'POST',
+        'Get Backend Decision':'GET', 'Get Final Backend Decision':'GET', 'Synchronize Final Status':'POST'}
+    assert all(p['authentication'] == 'genericCredentialType' and p['genericAuthType'] == 'httpBearerAuth'
+               for p in http.values())
+    assert set(http['Identify Business Service']) >= {'jsonBody','url'}
+    assert http['Identify Business Service']['url'].endswith('/api/v1/grc/incidents/evaluate')
+    assert all('/status' in params['url'] for name,params in http.items() if name != 'Identify Business Service')
+    fields = nodes['Wait - Human Approval']['parameters']['formFields']['values']
+    assert [field['fieldLabel'] for field in fields] == ['confirmation']
     assert all('credentials' not in n for n in workflow['nodes'])
     for source, outputs in workflow['connections'].items():
         assert source in nodes
@@ -307,14 +412,16 @@ def test_pending_handoff_uses_internal_state_only(scenario):
     incident, evaluation = scenario
     result = run(incident=incident, evaluation=evaluation)
     pending = result['outputs']['Prepare Human Approval']
-    handoff = run(node='Prepare Initial Backend Handoff', input=pending)['final']['backend_handoff']
-    assert handoff['workflow_state']['processing_status'] == 'awaiting_approval'
-    assert handoff['workflow_state']['approval_status'] == 'pending'
-    assert handoff['workflow_state']['recorded_at'] == pending['approval_requested_at']
-    assert handoff['decision_request'] is None
-    assert handoff['error_response'] is None
-    assert handoff['transmission_allowed'] is False
-    assert 'PRIVATE-RESUME-URL' not in json.dumps(handoff)
+    handoff = run(node='Prepare Initial Backend Handoff', input=pending)['final']
+    assert handoff == pending
+    awaiting = next(request['body'] for request in result['requests'] if request['operation'] == 'awaiting')
+    WorkflowStatusRequest.model_validate(awaiting)
+    assert awaiting['status'] == 'awaiting_approval'
+    assert awaiting['timestamp'] == pending['approval_requested_at']
+    assert awaiting['incident_id'] == incident['incident_id']
+    assert 'decision' not in awaiting and 'decider_id' not in awaiting
+    assert 'PRIVATE-RESUME-URL' not in json.dumps(awaiting)
+    WorkflowStatusResponse.model_validate(result['outputs']['Send Awaiting Approval'])
 
 
 def test_invalid_risk_id_even_when_all_correlations_match(scenario):
@@ -346,9 +453,10 @@ def test_real_fastapi_response_through_simulated_graph(client, severity):
     evaluation = response.json()
     incident = {**GOLDEN['incident'], 'severity':severity}
     result = run(incident=incident, evaluation=evaluation)
-    assert result['final']['risk_score'] == evaluation['assessment']['risk_score'] == 16
-    assert result['final']['risk_assessment_level'] == evaluation['assessment']['risk_level'] == 'critical'
-    assert result['final']['rto_minutes'] == 240
-    assert result['final']['rpo_minutes'] == 60
-    assert result['final']['final_status'] == ('approved_simulation' if severity == 'critical' else 'no_crisis_escalation')
+    state = domain_state(result)
+    assert state['risk_score'] == evaluation['assessment']['risk_score'] == 16
+    assert state['risk_assessment_level'] == evaluation['assessment']['risk_level'] == 'critical'
+    assert state['rto_minutes'] == 240
+    assert state['rpo_minutes'] == 60
+    assert state['final_status'] == ('approved_simulation' if severity == 'critical' else 'no_crisis_escalation')
     assert_safe(result)
