@@ -872,6 +872,21 @@
                                        200
                                    ],
                       "id":  "3c063056-360c-4784-b3d7-69bb8bc40ad2"
+                  },
+                  {
+                    "parameters": {
+                      "jsCode": "// Confirm only an exact, correlated and safe backend status acknowledgement.\n// Raw response data or HTTP errors must never escape through the error branch.\nconst ack = $input.first().json;\nconst state = $('Prepare Final Backend Handoff').first().json;\nconst fields = ['status_event_id', 'incident_id', 'status', 'recorded_at',\n                'simulation', 'execution_allowed'];\nfunction utcTimestamp(value) {\n  if (typeof value !== 'string' ||\n      !/^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/.test(value)) return false;\n  const time = Date.parse(value);\n  return Number.isFinite(time) &&\n    new Date(time).toISOString().slice(0, 19) === value.slice(0, 19).toUpperCase();\n}\nif (state.backend_state_verified !== true ||\n    state.needs_status_sync !== true ||\n    !['acknowledged', 'awaiting_approval'].includes(state.backend_workflow_status) ||\n    !['expired', 'blocked'].includes(state.final_status) ||\n    state.simulation !== true || state.human_approval_required !== true ||\n    state.execution_allowed !== false || state.automatic_activation !== false ||\n    !ack || typeof ack !== 'object' || Array.isArray(ack) ||\n    Object.keys(ack).length !== fields.length ||\n    !fields.every(key => Object.prototype.hasOwnProperty.call(ack, key)) ||\n    ack.incident_id !== state.incident_id ||\n    ack.status_event_id !== state.event_id + ':' + state.final_status ||\n    ack.status !== state.final_status ||\n    ack.simulation !== true || ack.execution_allowed !== false ||\n    !utcTimestamp(ack.recorded_at)) {\n  throw new Error('Final status acknowledgement invalid');\n}\nreturn [{json: ack}];\n"
+                    },
+                    "type": "n8n-nodes-base.code",
+                    "typeVersion": 2,
+                    "position": [
+                      5904,
+                      -480
+                    ],
+                    "id": "d7700213-4d90-4cf3-a3c0-86297165b075",
+                    "name": "Verify Final Status",
+                    "onError": "continueErrorOutput",
+                    "notes": "Validate the complete correlated status ACK before successful completion. Errors remain sanitized by Synchronization Unconfirmed."
                   }
               ],
     "connections":  {
@@ -1326,9 +1341,7 @@
                                                      },
                         "Synchronize Final Status":  {
                                                          "main":  [
-                                                                      [
-
-                                                                      ],
+                                                                      [{"node": "Verify Final Status", "type": "main", "index": 0}],
                                                                       [
                                                                           {
                                                                               "node":  "Synchronization Unconfirmed",
@@ -1337,7 +1350,19 @@
                                                                           }
                                                                       ]
                                                                   ]
-                                                     }
+                                                     },
+                        "Verify Final Status": {
+                          "main": [
+                            [],
+                            [
+                              {
+                                "node": "Synchronization Unconfirmed",
+                                "type": "main",
+                                "index": 0
+                              }
+                            ]
+                          ]
+                        }
                     },
     "active":  false,
     "settings":  {

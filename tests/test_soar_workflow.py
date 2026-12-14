@@ -1,10 +1,11 @@
 """RESILIXAI-165: simulated exported n8n graph, not a real n8n execution.
 
-Code/IF/Switch/response expressions come from the committed workflow. HTTP and
+Code/IF/Switch/response expressions come from the exported workflow. HTTP and
 Wait are substituted. The final tests additionally use real FastAPI in process,
 a temporary SQLite database and mocked (or explicitly enabled live) OPA.
 """
 import copy
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,8 @@ from api.schemas import validator
 from api.soc_grc import SocEvaluationResponse
 from api.soar_schemas import IncidentStatusResponse, WorkflowStatusRequest, WorkflowStatusResponse
 from test_soc_grc_integration import AUTH, client, model, mock_opa, store
+from test_soar_backend import backend, dispatch, create
+from test_soar_reviewer_status import reviewer_file
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / 'soar/workflows/incident-intake.json'
@@ -350,10 +353,17 @@ def test_final_handoff_only_reaches_backend_status_sync_after_wait():
     assert {'Validate Human Decision', 'Route Human Decision', 'Record Approved Decision',
             'Record Rejected Decision', 'Block Invalid Decision', 'Prepare Final Backend Handoff',
             'Get Backend Decision', 'Wait For Backend Deadline', 'Get Final Backend Decision',
-            'Needs Final Status Sync?', 'Synchronize Final Status', 'Synchronization Unconfirmed'} <= downstream
+            'Needs Final Status Sync?', 'Synchronize Final Status', 'Verify Final Status',
+            'Synchronization Unconfirmed'} <= downstream
     assert edges['Prepare Final Backend Handoff'] == {'Needs Final Status Sync?'}
     assert edges['Needs Final Status Sync?'] == {'Synchronize Final Status'}
     assert not edges['Synchronization Unconfirmed']
+    workflow = json.loads(WORKFLOW.read_text(encoding='utf-8'))
+    success = workflow['connections']['Synchronize Final Status']['main'][0]
+    assert [target['node'] for target in success] == ['Verify Final Status']
+    assert workflow['connections']['Verify Final Status']['main'][0] == []
+    assert nodes['Verify Final Status']['onError'] == 'continueErrorOutput'
+    assert edges['Verify Final Status'] == {'Synchronization Unconfirmed'}
     assert not downstream.intersection({'Route Initial State','Prepare Initial Backend Handoff','Webhook'})
     for name in downstream:
         if nodes[name]['type'] == 'n8n-nodes-base.httpRequest':
@@ -381,7 +391,7 @@ def test_initial_and_final_handoff_preserve_safety_guards(node, field, value):
 def test_preserve_sprint2_export_and_safety():
     workflow = json.loads(WORKFLOW.read_text(encoding='utf-8'))
     nodes = {n['name']:n for n in workflow['nodes']}
-    assert len(nodes) == 36
+    assert len(nodes) == 37  # 36 original nodes plus the authorized final-ACK safety guard.
     assert workflow['active'] is False
     assert nodes['Webhook']['parameters']['authentication'] == 'headerAuth'
     assert nodes['Webhook']['parameters']['path'] == 'resilix-incident'
@@ -481,6 +491,7 @@ def test_pending_review_waits_for_backend_deadline_and_synchronizes_expiration(s
     assert acknowledgement.incident_id == final_request['incident_id']
     assert acknowledgement.status_event_id == final_request['status_event_id']
     assert acknowledgement.status == final_request['status']
+    assert result['trace'][-1] == 'Verify Final Status'
     assert_safe(result)
 
 
@@ -625,7 +636,10 @@ def test_simulator_is_deterministic_and_requires_explicit_operation_mocks(scenar
 
 
 @pytest.mark.parametrize('field,value', [('incident_id','OTHER'),('status_event_id','OTHER'),
-    ('status','awaiting_approval'),('simulation',False),('execution_allowed',True)])
+    ('status','awaiting_approval'),('simulation',False),('simulation',1),
+    ('execution_allowed',True),('execution_allowed',0),('recorded_at','bad-date'),
+    ('recorded_at','2026-02-30T12:00:00Z'),
+    ('private_form_url','https://example.invalid/PRIVATE-RESUME-URL')])
 def test_invalid_final_acknowledgement_cannot_confirm_synchronization(scenario, field, value):
     incident, evaluation = scenario
     http = backend_http(incident, evaluation, decision=None)
@@ -635,3 +649,118 @@ def test_invalid_final_acknowledgement_cannot_confirm_synchronization(scenario, 
     assert result['final'].get('delivery_status') == 'unconfirmed', (
         'Production workflow lacks final backend acknowledgement validation: '
         f'{field}={value!r} was returned as a successful terminal output')
+    assert result['trace'][-1] == 'Synchronization Unconfirmed'
+    assert 'PRIVATE-RESUME-URL' not in json.dumps(result['final'])
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('missing', ['status_event_id','incident_id','status','recorded_at','simulation','execution_allowed'])
+def test_incomplete_final_acknowledgement_is_unconfirmed(scenario, missing):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    del http['final_status']['body'][missing]
+    result = run(incident=incident, http=http)
+    assert result['trace'][-1] == 'Synchronization Unconfirmed'
+    assert result['final']['delivery_status'] == 'unconfirmed'
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('body', [None, [], 'secret-token raw invalid response'])
+def test_nonobject_final_acknowledgement_is_unconfirmed_and_redacted(scenario, body):
+    incident, evaluation = scenario
+    http = backend_http(incident, evaluation, decision=None)
+    http['final_status']['body'] = body
+    result = run(incident=incident, http=http)
+    assert result['final']['delivery_status'] == 'unconfirmed'
+    assert 'secret-token' not in json.dumps(result['final'])
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('decision', ['approved','rejected'])
+def test_form_cannot_override_verified_backend_decision(scenario, decision):
+    incident, evaluation = scenario
+    result = run(incident=incident, evaluation=evaluation, backend_decision=decision,
+        submission={'decision':'rejected' if decision == 'approved' else 'approved',
+                    'decider_id':'FORGED-FORM-IDENTITY', 'reason':'Untrusted form reason'})
+    assert result['final']['decision'] == decision
+    assert result['final']['decider_id'] == 'TEST-BACKEND-REVIEWER'
+    assert result['final']['reason'] == 'Revue simulée justifiée'
+    assert_safe(result)
+
+
+@pytest.mark.parametrize('decision', ['approved','rejected',None])
+def test_real_fastapi_status_and_decision_responses_through_simulated_graph(
+        backend, reviewer_file, monkeypatch, decision):
+    """Real API/SQLite/authentication of a temporary synthetic reviewer account.
+
+    Its actual wire responses are replayed offline; no real n8n is contacted.
+    Both clocks are frozen so backend deadline behavior remains deterministic.
+    """
+    from fastapi.testclient import TestClient
+    import api.soar_repository as repository_module
+    from api.reviewer_auth import ReviewerAuth
+
+    elapsed = [0]
+
+    class BackendClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            stamp = datetime(2026, 12, 13, 12, tzinfo=timezone.utc) + timedelta(milliseconds=elapsed[0])
+            return stamp if tz is None else stamp.astimezone(tz)
+
+    monkeypatch.setattr(repository_module, 'datetime', BackendClock)
+    client, _, _ = backend
+    dispatch(client)
+    response = create(client)
+    assert response.status_code == 201, response.text
+    incident = response.json()
+    evaluation = client.post('/api/v1/grc/incidents/evaluate',
+        json={'alert_id':incident['alert_id'],'incident_id':incident['incident_id']}, headers=AUTH)
+    assert evaluation.status_code == 200
+    http = backend_http(incident, evaluation.json(), decision=None)
+    url = '/api/v1/incidents/' + incident['incident_id'] + '/status'
+    awaiting_body = {'status_event_id':incident['event_id'] + ':awaiting',
+        'incident_id':incident['incident_id'], 'event_id':incident['event_id'],
+        'status':'awaiting_approval', 'timestamp':START, 'error_code':None, 'simulation':True}
+    awaiting = client.post(url, json=awaiting_body, headers=AUTH)
+    assert awaiting.status_code == 201, awaiting.text
+    WorkflowStatusResponse.model_validate(awaiting.json())
+    http['awaiting'] = {'status_code':awaiting.status_code, 'body':awaiting.json()}
+    elapsed[0] = 1000
+    if decision is not None:
+        path, password = reviewer_file
+        client.app.state.reviewer_auth = ReviewerAuth(path)
+        reviewer = TestClient(client.app, client=('127.0.0.1',50000))
+        try:
+            recorded = reviewer.post('/api/v1/incidents/' + incident['incident_id'] + '/decision',
+                json={'decision':decision,'reason':'Actual API with synthetic reviewer',
+                      'timestamp':START,'simulation':True}, auth=('test_reviewer',password))
+        finally:
+            reviewer.close()
+        assert recorded.status_code == 201, recorded.text
+        assert recorded.json()['decider_id'] == 'TEST-REVIEWER-001'
+    current = client.get(url, headers=AUTH)
+    assert current.status_code == 200
+    IncidentStatusResponse.model_validate(current.json())
+    http['decision'] = {'status_code':current.status_code, 'body':current.json()}
+    if decision is None:
+        elapsed[0] = 361000
+        deadline_response = client.get(url, headers=AUTH)
+        assert deadline_response.status_code == 200
+        http['deadline_decision'] = {'status_code':200,'body':deadline_response.json()}
+        final_body = {'status_event_id':incident['event_id'] + ':expired',
+            'incident_id':incident['incident_id'], 'event_id':incident['event_id'],
+            'status':'expired', 'timestamp':'2026-12-13T12:06:01.000Z',
+            'error_code':'APPROVAL_EXPIRED', 'simulation':True}
+        acknowledgement = client.post(url, json=final_body, headers=AUTH)
+        assert acknowledgement.status_code == 201, acknowledgement.text
+        http['final_status'] = {'status_code':201, 'body':acknowledgement.json()}
+    result = run(incident=incident, http=http)
+    assert domain_state(result)['approval_status'] == (decision or 'expired')
+    assert_safe(result)
+    if decision is not None:
+        assert result['final']['decider_id'] == recorded.json()['decider_id']
+        assert result['final']['submitted_at'] == recorded.json()['timestamp']
+    else:
+        assert result['final'] == acknowledgement.json()
+        assert client.get(url,headers=AUTH).json()['workflow_status'] == 'expired'
