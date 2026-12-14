@@ -15,6 +15,7 @@ from jsonschema import ValidationError as SchemaError
 from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
 from .proactive_routes import initialize_surveillance, register_surveillance
 from .soc_grc import register_soc_grc, validate_v81_link, QualificationError
+from .business_priority import register_business_priority
 from .prediction import Predictor
 from .database import Database, Conflict
 from .soar_repository import SoarRepository
@@ -345,6 +346,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
     register_surveillance(app, authorized, verify_service, ApiError)
     evaluate_soc_incident = register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, documented_errors)
     register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_errors)
+    register_business_priority(app, authorized, evaluate_registered_risk, evaluate_soc_incident, ApiError, documented_errors)
     return app
 
 
