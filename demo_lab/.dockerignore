@@ -1,0 +1,13 @@
+*
+!__init__.py
+!requirements.txt
+!Dockerfile
+!gunicorn.conf.py
+!webapp/
+!webapp/**
+!nginx/
+!nginx/**
+!tests/
+!tests/**
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,158 @@
+Date UTC: 2026-12-13T16:57:28.309212+00:00
+Commande: compose exec -T webapp python -c <read-only SQLite snapshot; see validate.SNAPSHOT>
+{
+  "accounts": [
+    [
+      11,
+      2610400,
+      2610400
+    ],
+    [
+      12,
+      8600300,
+      8600300
+    ],
+    [
+      21,
+      3475000,
+      3475000
+    ],
+    [
+      22,
+      4500000,
+      4500000
+    ]
+  ],
+  "transactions": 16,
+  "completed": 3,
+  "integrity": "ok",
+  "foreign_keys": "ok"
+}
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:31.527818+00:00
+Commande: compose exec -T webapp python -c <read-only SQLite snapshot after normal transfer>
+{
+  "accounts": [
+    [
+      11,
+      2610300,
+      2610300
+    ],
+    [
+      12,
+      8600400,
+      8600400
+    ],
+    [
+      21,
+      3475000,
+      3475000
+    ],
+    [
+      22,
+      4500000,
+      4500000
+    ]
+  ],
+  "transactions": 18,
+  "completed": 4,
+  "integrity": "ok",
+  "foreign_keys": "ok"
+}
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:31.531432+00:00
+Commande: Compare exact cents, ledger and duplicate-confirmation invariants
+{
+  "transfer_cents": 100,
+  "ledger_rows_added": 2,
+  "completed_transfers_added": 1,
+  "duplicate_confirmation_added_zero": true
+}
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:33.764851+00:00
+Commande: docker compose --project-name resilix-demo-lab --env-file demo_lab/.env -f demo_lab/docker-compose.yml restart webapp nginx
+ Container resilix-demo-lab-nginx-1  Restarting
+ Container resilix-demo-lab-webapp-1  Restarting
+ Container resilix-demo-lab-nginx-1  Started
+ Container resilix-demo-lab-webapp-1  Started
+
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:41.206505+00:00
+Commande: docker compose --project-name resilix-demo-lab --env-file demo_lab/.env -f demo_lab/docker-compose.yml up -d --wait --wait-timeout 100 webapp nginx
+ Container resilix-demo-lab-webapp-1  Running
+ Container resilix-demo-lab-nginx-1  Running
+ Container resilix-demo-lab-webapp-1  Waiting
+ Container resilix-demo-lab-webapp-1  Healthy
+ Container resilix-demo-lab-nginx-1  Waiting
+ Container resilix-demo-lab-webapp-1  Waiting
+ Container resilix-demo-lab-nginx-1  Healthy
+ Container resilix-demo-lab-webapp-1  Healthy
+
+Code de sortie: 0
+
+Date UTC: 2026-12-13T16:58:42.238868+00:00
+Commande: Compare SQLite snapshot after real restart and non-destructive worker initialization
+{
+  "before_restart": {
+    "accounts": [
+      [
+        11,
+        2610300,
+        2610300
+      ],
+      [
+        12,
+        8600400,
+        8600400
+      ],
+      [
+        21,
+        3475000,
+        3475000
+      ],
+      [
+        22,
+        4500000,
+        4500000
+      ]
+    ],
+    "transactions": 18,
+    "completed": 4,
+    "integrity": "ok",
+    "foreign_keys": "ok"
+  },
+  "after_restart": {
+    "accounts": [
+      [
+        11,
+        2610300,
+        2610300
+      ],
+      [
+        12,
+        8600400,
+        8600400
+      ],
+      [
+        21,
+        3475000,
+        3475000
+      ],
+      [
+        22,
+        4500000,
+        4500000
+      ]
+    ],
+    "transactions": 18,
+    "completed": 4,
+    "integrity": "ok",
+    "foreign_keys": "ok"
+  },
+  "identical": true
+}
+Code de sortie: 0
