@@ -9,6 +9,32 @@ La partie SOAR compatible avec les interfaces présentes est implémentée.
 L'US ne peut pas être déclarée intégrée de bout en bout : l'attribution humaine
 vérifiée, la transmission et la persistance métier restent bloquées côté interfaces.
 
+**Évolution backend après `157765a` :** la création/lecture d'incident, son stockage
+et un dispatch local après création avec activation explicite sont maintenant
+implémentés. Le POST de décision existe mais refuse toute identité non vérifiée.
+Les callbacks de statuts et le handoff restent bloqués selon le choix de
+l'utilisatrice. Voir le [périmètre backend actuel](backend-soar-integration.md)
+et sa [validation](../evidence/soar/RESILIXAI-155-159-160-backend-validation.md).
+Les essais manuels n8n décrits ci-dessous précèdent ce nouveau chemin backend.
+
+**Recette backend réelle du 14 décembre :** RESILIXAI-155 est techniquement
+réussie, sous réserve de validation collective. L'utilisatrice rapporte le
+critique `INC-S3-DISPATCH-4dda1bfc` en HTTP 201, accepted/acknowledged,
+error_code=None, en 3,479 secondes, puis rejeu HTTP 200 ; elle confirme
+manuellement le dispatch automatique et le formulaire fonctionnel.
+Pour `INC-S3-HIGH-640b8216`, escalation_required=false et soar_payload=null,
+avec création de revue non critique rejetée en HTTP 422. Avec webhook indisponible,
+`INC-S3-FAIL-fd3fee56` est conservé en HTTP 201, failed/dispatch_failed,
+SOAR_HTTP_ERROR après 1,083 seconde, puis rejeu HTTP 200.
+Les deux incidents persistés restent consultables après redémarrage de FastAPI,
+leurs rejeux donnent HTTP 200 et l'audit final compte exactement une réservation
+dispatching par incident. Ces résultats sont rapportés, sans capture ou sortie
+brute inventée ; le [relevé détaillé](../evidence/soar/RESILIXAI-155-159-160-backend-validation.md)
+distingue observations HTTP/SQLite et confirmations manuelles.
+La création explicite reste nécessaire, sans garantie générale de traitement
+exactement une fois dans n8n ni reprise automatique après livraison incertaine.
+159 et 160 ne sont pas déclarés terminés. Aucun test n'est relancé ici.
+
 ## Contrats examinés avant modification
 
 - `docs/contracts/incident.schema.json` : entrée stricte de douze champs, inchangée.
@@ -134,7 +160,9 @@ La requête de décision préparée utilise la route **proposée**
 `HumanDecision` n'est pas construit : seul un backend authentifiant réellement
 une personne pourra attribuer `decider_id` et enregistrer la décision.
 
-La requête reste bloquée même après une approbation locale. Aucun nœud HTTP
+La requête reste bloquée même après une approbation locale. La route backend
+prévue est désormais enregistrée mais retourne 403 faute d'identité individuelle.
+Aucun nœud HTTP
 n'appelle cette route, et aucun envoi ni réessai automatique n'est activé.
 Les erreurs de validation à l'entrée renvoient directement l'enveloppe 422,
 sans attribuer une corrélation fiable à un message invalide.
@@ -191,8 +219,9 @@ d'indisponibilité backend/OPA dans n8n réel n'est ajouté.
 
 Le [bilan des neuf sous-tâches](../evidence/soar/RESILIXAI-127-validation.md)
 distingue les validations locales des critères non satisfaits. RESILIXAI-155
-reste partielle pour le dispatch automatique, RESILIXAI-159 pour l'identité
-vérifiée, et RESILIXAI-160 non terminée pour la transmission et la persistance.
+dispose désormais d'une recette technique réussie du dispatch backend, sous
+réserve de validation collective ; RESILIXAI-159 reste bloquée
+pour l'identité vérifiée et RESILIXAI-160 partielle pour les retours et décisions.
 L'US n'est pas déclarée entièrement terminée et aucun statut Jira n'est modifié.
 
 ## Erreurs et traçabilité
@@ -210,8 +239,10 @@ SOAR : leur corps, les headers, l'URL de reprise et le message brut ne sont pas
 copiés dans le retour préparé. Le timeout de l'appel est de dix secondes.
 Il n'existe pas de décision OPA de remplacement si le backend est indisponible.
 
-Les statuts sont conservés dans les données de l'exécution, pas dans un journal
-métier durable. Les paramètres de conservation de l'export restent désactivés.
+Les statuts n8n restent dans les données de l'exécution, sans callback approuvé.
+Le backend conserve désormais les incidents et ses propres états de livraison
+dans SQLite, sans prétendre connaître les décisions ou expirations du formulaire.
+Les paramètres de conservation de l'export restent désactivés.
 Cela réduit l'historique disponible et ne garantit ni suppression physique
 ni audit immuable. Une exécution
 active peut toujours contenir les headers du webhook et l'URL de reprise ;
@@ -220,13 +251,16 @@ ne jamais exporter ses données brutes ou une capture contenant ces informations
 
 ## Interfaces manquantes et responsabilités
 
-1. Envoi effectif FastAPI → n8n et corrélation persistante incident/alerte.
+1. Validation collective de la recette technique 155 réussie du 14 décembre ;
+   l'évaluation SOC–GRC reste sans dispatch et la création de l'incident reste explicite.
 2. Lecture d'un snapshot GRC/OPA déjà persisté, si l'on souhaite éviter une
    nouvelle évaluation backend à réception dans n8n.
-3. Route de décision humaine implémentée, authentification individuelle et rôles.
+3. Authentification individuelle et rôles : le POST de décision prévu est
+   implémenté en refus explicite tant qu'aucun fournisseur n'est validé.
 4. Contrat et endpoint pour statuts, erreurs, audit et accusé de livraison backend.
-5. Idempotence/déduplication persistante par événement, stratégie de reprise et
-   réessai contrôlé après échec. Aucun stockage métier parallèle n'est ajouté au SOAR.
+5. Déduplication n8n et stratégie de reprise après erreur : les réservations
+   persistantes backend empêchent déjà un deuxième envoi automatique ; elles
+   ne garantissent pas une livraison exactement une fois.
 6. Preuves de livraison/persistance et audit nominatif à fournir après intégration
    des interfaces absentes. La recette locale du formulaire est désormais confirmée
    par l'utilisatrice, sans preuve de ces capacités backend.

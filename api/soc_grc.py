@@ -110,3 +110,6 @@ def register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, docume
         except (ValidationError, ValueError, KeyError):
             raise ApiError(502, 'UPSTREAM_ERROR', 'Invalid correlated decision') from None
         return SocEvaluationResponse(**result, source_alert=alert, soar_payload=soar_payload)
+
+    # Reuse by incident creation without changing this read-only route's behavior.
+    return evaluate_soc_incident

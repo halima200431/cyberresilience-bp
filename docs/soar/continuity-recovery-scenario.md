@@ -32,8 +32,11 @@ de perte de données admissible ; il ne constitue pas un délai d'attente.
 
 1. Le SOC prépare et qualifie explicitement l'alerte fictive. Le backend
    l'enregistre, attribue l'identifiant d'incident et évalue le contexte GRC/OPA.
-   L'envoi automatique de l'incident à n8n reste une interface à intégrer ;
-   pour la démonstration, envoyer manuellement les douze champs contractuels.
+   Le nouveau POST `/api/v1/incidents` persiste l'incident de revue de crise et
+   peut déclencher son envoi automatique si le dispatch local est explicitement
+   activé. Il ne crée pas automatiquement d'incident depuis l'évaluation SOC.
+   Ce chemin backend reste à recetter en n8n réel ; les essais précédents
+   utilisaient l'envoi manuel des douze champs au webhook.
 2. n8n valide le message puis consulte le connecteur FastAPI. Le service,
    le risque, l'attaque, les identifiants et la sévérité doivent correspondre.
    Toute incohérence suspend le parcours, sans décision inventée.

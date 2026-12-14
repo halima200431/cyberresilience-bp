@@ -1452,7 +1452,7 @@ Les résultats automatisés précédents restent : **73 tests SOAR**, **537 test
 applicatifs réussis, 2 ignorés et 27 sous-tests réussis**. Aucun test n'est relancé
 pour cette finalisation documentaire ; aucune capture ou trace manuelle n'est inventée.
 
-Le [bilan des neuf sous-tâches](../docs/evidence/soar/RESILIXAI-127-validation.md)
+Le [bilan des neuf sous-tâches au commit 157765a](../docs/evidence/soar/RESILIXAI-127-validation.md)
 laisse explicitement ouverts les critères non satisfaits : dispatch automatique
 absent (155), identité individuelle vérifiée absente (159), transmission et
 persistance effective des décisions dans FastAPI absentes (160). Les handoffs
@@ -1463,3 +1463,50 @@ pendant le Wait. Les URL de reprise restent privées. La conservation d'historiq
 est désactivée dans l'export ; cela réduit la traçabilité disponible sans garantir
 l'effacement physique ni un audit immuable. Aucun secret, credential d'instance
 ou lien privé ne doit être ajouté aux fichiers à versionner.
+
+### Extension backend compatible — RESILIXAI-155/159/160
+
+Après l'analyse préalable et le choix de conserver les interfaces communes,
+FastAPI implémente POST/GET incident, un stockage SQLite additif et un dispatch
+local après création, désactivé par défaut. La route SOC–GRC consultée par n8n
+reste sans dispatch, et la réservation transactionnelle empêche un second envoi.
+Le POST de décision prévu retourne 403 sans identité individuelle vérifiée.
+
+L'utilisatrice a choisi de conserver ce refus et le blocage du handoff plutôt
+que d'introduire une architecture d'authentification ou un nouveau callback de
+statut. La persistance de fixtures de décisions est testée au niveau interne ;
+aucune décision humaine authentifiée ni expiration n8n n'est reçue par FastAPI.
+Le workflow et ses 27 nœuds ne sont pas modifiés pour cette extension.
+
+Voir l'[analyse préalable](../docs/soar/backend-integration-analysis.md),
+le [fonctionnement et la recette minimale](../docs/soar/backend-soar-integration.md)
+et les [preuves backend/SOAR](../docs/evidence/soar/RESILIXAI-155-159-160-backend-validation.md).
+Les essais n8n manuels rapportés plus haut précèdent cette extension et ne sont
+pas présentés comme sa validation réseau réelle. Aucune publication automatique.
+
+### Recette technique réelle RESILIXAI-155 — 14 décembre 2026
+
+**Réussie, sous réserve de validation collective.** L'utilisatrice rapporte :
+
+- Critique `INC-S3-DISPATCH-4dda1bfc` : HTTP 201 ; accepted/acknowledged,
+  error_code=None ; durée 3,479 secondes ; rejeu identique HTTP 200.
+  Dispatch automatique vers n8n et formulaire fonctionnel confirmés manuellement.
+- High `INC-S3-HIGH-640b8216` : escalation_required=false, soar_payload=null ;
+  tentative de création de revue de crise non critique HTTP 422.
+- Webhook indisponible, `INC-S3-FAIL-fd3fee56` : HTTP 201 et incident conservé ;
+  failed/dispatch_failed, SOAR_HTTP_ERROR ; durée 1,083 seconde ; rejeu HTTP 200.
+- Après redémarrage de FastAPI : les deux incidents persistés restent consultables
+  et leurs rejeux donnent chacun HTTP 200. Audit final : exactement une réservation
+  dispatching par incident, pour le critique et l'incident en échec.
+
+Les observations HTTP/SQLite sont le relevé fourni par l'utilisatrice, distinct
+de ses confirmations manuelles. Aucune capture ou preuve brute supplémentaire
+n'est inventée. Le [relevé détaillé](../docs/evidence/soar/RESILIXAI-155-159-160-backend-validation.md)
+complète désormais les essais antérieurs et le bilan RESILIXAI-127.
+
+La création explicite de l'incident reste nécessaire. Aucune garantie générale
+de traitement exactement une fois dans n8n ni reprise automatique après livraison
+incertaine n'est revendiquée. RESILIXAI-159 reste non terminé et RESILIXAI-160
+partiel : identité vérifiée et transmission des décisions humaines restent bloquées.
+Les 600 tests antérieurs sont conservés sans réexécution ; aucun code fonctionnel
+n'est modifié. Seul `git diff --check` est exécuté après cette mise à jour.
