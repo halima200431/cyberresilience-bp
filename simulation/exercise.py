@@ -57,6 +57,10 @@ def events(folder):
     return [read(f) for f in sorted(folder.glob('event-*.json'))]
 
 
+def alerts(folder):
+    return [read(f) for f in sorted(folder.glob('alert-*.json'))]
+
+
 def history():
     return sorted(RUNS.glob('*/state.json'),key=lambda p:read(p)['started'],reverse=True)
 
@@ -210,7 +214,7 @@ def worker(uid):
                 delay-=tick
     try:
         with single_writer(RUNS/'worker.lock'):
-            from simulation import models
+            from simulation import models, prealert
             from simulation.transport import publish
             update(status='Vérification bancaire',bank=bank())
             wait(0)
@@ -222,6 +226,7 @@ def worker(uid):
             executor=ThreadPoolExecutor(max_workers=1)
             pending=[]
             delivery=None
+            emitted={a['event_id'] for a in alerts(folder)}
             for i,r in enumerate(stream,1):
                 wait(0)
                 stamp=now()
@@ -238,8 +243,18 @@ def worker(uid):
                     phase='Frontière exclue des délais'
                 if r['T3'] is not None:
                     phase='Phase critique annotée'
+                if r.get('phase') in ('A','B','D'):
+                    phase={'A':'Phase A · flux normaux annotés','B':'Phase B · flux DDoS annotés','D':'Phase D · retour à la normale'}[r['phase']]
                 update(status='Lecture',phase=phase,scenario=r['scenario'],completed=i,metrics=metrics(rows))
                 pending.append(r)
+                # Causal pre-alert / alert: model outputs only, never the annotations.
+                for a in prealert.detect(rows,state['contract']):
+                    if a['event_id'] not in emitted:
+                        a['detected_utc']=now()
+                        save(folder/f"alert-{a['scenario']}-{a['episode']:02}.json",a)
+                        emitted.add(a['event_id'])
+                        pending.append(a)
+                        state.setdefault('alerts',[]).append({k:a[k] for k in ('event_id','scenario','historical','score','admissible','status')})
                 if delivery is None or (delivery.done() and delivery.result()):
                     delivery=executor.submit(publish,folder,pending)
                     pending=[]

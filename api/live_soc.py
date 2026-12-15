@@ -136,6 +136,11 @@ def snapshot(runtime=RUNTIME, now=None):
     now=time.time() if now is None else now
     health={}; reports={}
     for key in REPORTS: health[key],reports[key]=read_report(runtime,key,now)
+    # The standalone extractor (rf_network_features) is no longer launched by soc_manager: the RF
+    # bank experiment embeds its own capture (rf_bank_capture_v2). Its old report is not a fault
+    # while the replacement is fresh. No second concurrent capture is started.
+    if health['rf_capture']['availability'] in ('STALE','MISSING') and health['rf_bank']['availability']=='FRESH':
+        health['rf_capture'].update(availability='SUPERSEDED',superseded_by='rf_bank')
     p=reports['pipeline']; f=reports['features']; a=reports['coverage']; v=reports['v81']; rf=reports['rf']; c=reports['rf_capture']; validation=reports['rf_validation']; smoke=reports['rf_smoke']
     windows=[]; totals=defaultdict(int); quality=defaultdict(int)
     for w in rows(p.get('windows'),30):

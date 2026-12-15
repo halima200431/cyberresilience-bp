@@ -33,11 +33,11 @@ def export(folder):
 
 def soc(folder,rows):
     eligible={}
-    for r in candidates(rows):
+    for r in candidates(rows,ex.read(folder/'state.json').get('contract')):
         eligible.setdefault(r['scenario'],r)
     st.subheader('Qualification SOC et continuité')
     if not eligible:
-        st.caption('Aucun signal corroboré à soumettre pour le moment. Aucune alerte créée.')
+        st.caption('Aucune préalerte ou alerte admissible pour le moment. Aucune alerte créée.')
     for name,row in eligible.items():
         uid=folder.name
         key=uid+name
@@ -45,7 +45,7 @@ def soc(folder,rows):
         st.markdown(f"**{name.title()}** · observation {row['seq']} · {date(row['historical'])}")
         if not report:
             web=row['kind']=='WEB'
-            st.caption('Priorité V8.1, comparateur et règle concordants.' if web else 'RF E0, HistGradientBoosting et XGBoost concordants. La classe seule ne démontre aucun impact critique.')
+            st.caption('Préalerte V8.1 admissible : franchissement strict du seuil gelé, maintien 120 s. Comparateurs et règle SIEM consignés comme corroboration, non requis.' if web else 'Classe DDoS RF E0 admissible. Comparateurs consignés comme corroboration. La classe seule ne démontre aucun impact critique.')
             with st.form('review'+key):
                 severity=st.selectbox('Gravité retenue',['medium','high'] if web else ['medium','high','critical'])
                 reason=st.text_area('Justification SOC et impact documenté, sans données sensibles')
