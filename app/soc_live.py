@@ -134,6 +134,7 @@ def ai_panel(d,performance=False):
     st.subheader('Analyse proactive V8.1')
     health=d['health']['v81']['availability']
     state='Expérimental' if latest else ('Aucun score récent' if health=='FRESH' else 'Rapport '+STATE_LABELS.get(health,'indisponible').lower())
+    review = d.get('v81_review') or {}
     history = v['history']['scores']
     displayed = latest or (history[-1] if history else None)
 
@@ -143,6 +144,10 @@ def ai_panel(d,performance=False):
         else state
     )
 
+    candidate = review.get('candidate')
+    if (latest and review.get('status') == 'REVIEW_CANDIDATE' and candidate
+            and pd.Timestamp(candidate['window_end_utc']) == pd.Timestamp(latest['window_end_utc'])):
+        display_state = 'Préalerte expérimentale'
     metrics([
         ('État', display_state),
         ('Score de fenêtre', f"{displayed['score']:.6f}" if displayed else None),
@@ -182,7 +187,7 @@ def ai_panel(d,performance=False):
         fig.add_hline(y=threshold,line_dash='dot',line_color=COLORS[2])
         chart(fig,'v81_current')
         if any(r['prioritaire'] for r in fresh):
-            st.warning('Franchissement ou maintien expérimental. Renforcer la surveillance, vérifier les sources puis rechercher une alerte concordante dans Alertes et qualification.')
+            st.caption('Franchissement ou maintien brut du modèle : consulter les contrôles de préalerte ci-dessous avant toute qualification.')
         if performance:
             chart(px.bar(frame,x='window_end_utc',y='inference_ms',labels={'window_end_utc':'Fin de fenêtre UTC','inference_ms':'Inférence (ms)'},color_discrete_sequence=COLORS),'v81_current_ms')
     if history:
@@ -227,6 +232,37 @@ def ai_panel(d,performance=False):
                 'Dernières fenêtres historisées disponibles. '
                 'Résultats expérimentaux, couverture partielle.'
             )
+
+    st.markdown('**Préalerte V8.1 · qualification expérimentale**')
+    status = review.get('status')
+    labels = {'BLOCKED':'Contrôles en attente', 'NO_SCORE':'Aucun score',
+              'NO_RECENT_SCORE':'Aucun score récent', 'BELOW_THRESHOLD':'Pas de priorité récente',
+              'REVIEW_CANDIDATE':'Signal expérimental à examiner'}
+    st.caption(labels.get(status, 'API à actualiser') + ' · couverture non certifiée · aucune action automatique')
+    st.caption('Maintien : 120 s après un franchissement strict, interrompu par toute fenêtre manquante. Ce n’est pas une exigence de 120 s consécutives au-dessus du seuil.')
+    for reason in review.get('blockers', []):
+        st.caption(reason)
+    candidate = review.get('candidate')
+    if status == 'REVIEW_CANDIDATE' and candidate:
+        st.warning('Préalerte expérimentale : qualification humaine nécessaire. Ne constitue pas une attaque confirmée.')
+        metrics([('Score déclencheur', f"{candidate['trigger_score']:.6f}"),
+                 ('Score courant', f"{candidate['score']:.6f}"),
+                 ('Seuil strict', f"{review['threshold']:.6f}")])
+        st.caption('Fenêtre déclencheuse UTC : '+candidate['trigger_window_utc']+
+                   ' · calcul UTC : '+candidate['trigger_scored_utc'])
+        st.download_button('Exporter la preuve V8.1 (expérimentale)',
+                           json.dumps(review, ensure_ascii=False, indent=2),
+                           file_name='v81_prealerte_'+candidate['candidate_id'][:12]+'.json',
+                           mime='application/json', key='v81_review_export')
+        st.caption('Examiner les observations concordantes dans Alertes et qualification. Le parcours GRC/OPA/SOAR existant reste soumis à une qualification explicite.')
+    with st.expander('Diagnostic de couverture V8.1'):
+        st.caption('La réconciliation des journaux ne prouve pas la complétude des capteurs ni l’équivalence avec l’entraînement.')
+        table([{'Source': r['source'], 'Capteur actif':r['container_running'],
+                'Lecture utilisable':r['read_usable'], 'Chevauchement stable':r['stable_overlap'],
+                'Observations':r['records_in_windows']} for r in d['pipeline']['sources']])
+        st.write('Zéros certifiés autorisés :', fmt(d['coverage_audit']['authorized_zero_count']))
+        st.write('Fenêtres totalement observées :', fmt(d['features']['fully_observed_windows']))
+        st.caption('Comparaison à l’entraînement : '+('descriptive uniquement' if v.get('reference_available') else 'référence indisponible'))
 
     st.subheader('Random Forest E0')
     bank=rf.get('bank_experiment') or {}
