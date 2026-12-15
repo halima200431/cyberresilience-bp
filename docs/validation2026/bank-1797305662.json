@@ -1,0 +1,178 @@
+{
+  "generated_utc": "2026-12-15T03:36:29.235408+00:00",
+  "training_comparison_status": "DESCRIPTIVE_ONLY",
+  "window_states": {
+    "EMPTY_RECONCILED_NOT_SCORED": 25,
+    "ACTIVE_RECONCILED": 4,
+    "awaiting_stable_overlap": 1
+  },
+  "source_production_observed": {
+    "suricata": {
+      "records_in_horizon": 90,
+      "parsed_records_reported_all_times": 4118,
+      "completeness": "NOT_ESTABLISHED"
+    },
+    "tstat": {
+      "records_in_horizon": 5,
+      "parsed_records_reported_all_times": 142,
+      "completeness": "NOT_ESTABLISHED"
+    },
+    "wazuh": {
+      "records_in_horizon": 0,
+      "parsed_records_reported_all_times": 36,
+      "completeness": "NOT_ESTABLISHED"
+    },
+    "aminer": {
+      "records_in_horizon": 2,
+      "parsed_records_reported_all_times": 41,
+      "completeness": "NOT_ESTABLISHED"
+    }
+  },
+  "event_to_index_latency": {
+    "suricata": {
+      "indexed_records": 90,
+      "negative_or_invalid_lag": 0,
+      "event_to_index_p50_s": 22.162,
+      "event_to_index_max_s": 50.787,
+      "index_after_window_end": 59
+    },
+    "tstat": {
+      "indexed_records": 5,
+      "negative_or_invalid_lag": 0,
+      "event_to_index_p50_s": 33.486,
+      "event_to_index_max_s": 40.695,
+      "index_after_window_end": 5
+    },
+    "wazuh": {
+      "indexed_records": 0,
+      "negative_or_invalid_lag": 0,
+      "event_to_index_p50_s": null,
+      "event_to_index_max_s": null,
+      "index_after_window_end": 0
+    },
+    "aminer": {
+      "indexed_records": 2,
+      "negative_or_invalid_lag": 0,
+      "event_to_index_p50_s": 40.345,
+      "event_to_index_max_s": 44.36,
+      "index_after_window_end": 2
+    }
+  },
+  "live_scoring_ready": false,
+  "authorized_zero_count": 0,
+  "coverage": "UNVERIFIED_PARTIAL",
+  "bank_snapshot_active_distribution": {
+    "flows": {
+      "n": 4,
+      "min": 1.0,
+      "p50": 1.0,
+      "p95": 1.8499999999999996,
+      "max": 2.0
+    },
+    "incomplete_tcp": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "udp": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "max_client_targets": {
+      "n": 4,
+      "min": 1.0,
+      "p50": 1.0,
+      "p95": 1.0,
+      "max": 1.0
+    },
+    "max_client_ports": {
+      "n": 4,
+      "min": 1.0,
+      "p50": 1.0,
+      "p95": 1.0,
+      "max": 1.0
+    },
+    "alerts": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.5,
+      "p95": 1.0,
+      "max": 1.0
+    },
+    "suricata": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "aminer": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.5,
+      "p95": 1.0,
+      "max": 1.0
+    },
+    "high_alerts": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "scan_alerts": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "auth_failures": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "web_alerts": {
+      "n": 4,
+      "min": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    }
+  },
+  "request_utc": "2026-12-15T03:34:22.019607+00:00",
+  "method": "HEAD /",
+  "http_status": 200,
+  "scores": [
+    {
+      "input_sha256": "95adc6a148d646ff167ca438c34614160425c5f89f2e89644ecc88c0720ee956",
+      "window_end_utc": "2026-12-15T03:34:30+00:00",
+      "scored_utc": "2026-12-15T03:36:29.235408+00:00",
+      "conditional_snapshot_score": 0.0002686714331227421,
+      "active_history_rows": 4,
+      "reconciled_history_slots": 11,
+      "snapshot_zero_source_slots": 27,
+      "technical_wazuh_records_in_history": 0,
+      "transform_and_inference_ms": 22.547,
+      "window_end_to_score_seconds": 119.235,
+      "scope": "LOCAL_BANK_RECONCILED_SNAPSHOT_EXPERIMENT_ONLY",
+      "policy": "active_buckets_reconciled_snapshot_v1",
+      "model_sha256": "71d0cf081ea3f2fe20e7ca6bfc541a61f527ae4b4dcc586d66b7b03edba1d8f9",
+      "live_scoring_ready": false,
+      "coverage": "UNVERIFIED_PARTIAL",
+      "timing_class": "RECENT_EXPERIMENT",
+      "close_to_pipeline_s": 101.70839309692383,
+      "pipeline_to_audit_s": 15.656194925308228,
+      "audit_to_transform_s": 1.8482377529144287,
+      "transform_wall_s": 0.022582054138183594
+    }
+  ],
+  "scope": "isolated snapshot, concurrent bank activity, no event attribution"
+}

@@ -1,0 +1,68 @@
+{
+  "scope": "SINGLE_SYNTHETIC_FIXTURE_ONLY",
+  "model_input_authorized": false,
+  "version": "98a5ebad0df579cc8b43eedd3421b3ae87699901",
+  "pcap_sha256": "4b74e719127a675b1f472112aff412c2f963e03af3b376610ab1c4a5bc32ad19",
+  "reference_sha256": "0e131a6887a29283ea12aa84cd68f2a47908d480afbd4d956481054d9a96a049",
+  "original_mismatches": 25,
+  "after_two_fin": [
+    "Fwd PSH Flags",
+    "Bwd PSH Flags",
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Packet Length Variance",
+    "Down/Up Ratio",
+    "Subflow Fwd Packets",
+    "Subflow Fwd Bytes",
+    "Subflow Bwd Packets",
+    "Subflow Bwd Bytes",
+    "Active Mean",
+    "Active Max",
+    "Active Min"
+  ],
+  "missing": [
+    "Fwd Header Length.1"
+  ],
+  "excluded_trailing_packets": 1,
+  "after_ratio_and_psh": [
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Packet Length Variance",
+    "Subflow Fwd Packets",
+    "Subflow Fwd Bytes",
+    "Subflow Bwd Packets",
+    "Subflow Bwd Bytes",
+    "Active Mean",
+    "Active Max",
+    "Active Min"
+  ],
+  "after_modern_short_flow_conventions": [
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Packet Length Variance"
+  ],
+  "remaining_differences": [],
+  "modern_matching_columns": 77,
+  "historical": {
+    "train.csv": {
+      "sha256": "3a48927cee2f3e7d1a15756d5a3aa3efb6bfdc2c19f53713961e15adfc71ab1b",
+      "rows": 178465,
+      "repeated_header_equal": 178465,
+      "ratio_evaluable": 178465,
+      "integer_ratio_matches": 178465,
+      "real_ratio_matches": 102475,
+      "short_with_nonzero_subflow": 77742,
+      "short_count": 77742
+    },
+    "test.csv": {
+      "sha256": "6f7d3c0663535a69dc4aee9ea39ea326b633ec5098fe3b5c9c831f4aa5e3819b",
+      "rows": 44617,
+      "repeated_header_equal": 44617,
+      "ratio_evaluable": 44617,
+      "integer_ratio_matches": 44617,
+      "real_ratio_matches": 25519,
+      "short_with_nonzero_subflow": 19602,
+      "short_count": 19602
+    }
+  }
+}

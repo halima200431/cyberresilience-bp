@@ -40,6 +40,13 @@ def priority_mock(client, mode='ok'):
 def risk_body():
     return dict(incident_id='INC-PRIORITY', service_id='SVC-PORTAL-DEMO', attack_type='DDoS', severity='critical', simulation=True)
 
+def test_local_priority_rejects_unconfirmed_upstream(monkeypatch):
+    from api.business_priority import local_priority,OPAInvalidDecision
+    monkeypatch.setattr('api.business_priority.subprocess.run',lambda *a,**k: pytest.fail('unexpected OPA call'))
+    with pytest.raises(OPAInvalidDecision):
+        local_priority({'opa_decision':{'simulation':True,'execution_allowed':True}},5)
+
+
 
 def test_risk_priority(client):
     priority_mock(client)

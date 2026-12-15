@@ -93,6 +93,8 @@ def test_persistence_across_restart(tmp_path,trained):
 
 def test_local_e0_if_available(tmp_path,monkeypatch):
     path=ROOT/'models/random_forest.joblib';test=ROOT/'data/processed/test.csv'
+    if not test.exists():
+        test=ROOT.parent/'cyberresilience-bp/data/processed/test.csv'
     if not path.exists() or not test.exists():pytest.skip('Local E0 model/test.csv not versioned')
     monkeypatch.setenv('SIMULATION_MODE','true')
     m=joblib.load(path);x=pd.read_csv(test).loc[:,list(FEATURES)];pred=m.predict(x)

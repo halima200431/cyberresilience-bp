@@ -1,0 +1,612 @@
+"""Local SOC console. Read-only auto-refresh; existing workflows remain explicit."""
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import json
+import os
+from urllib.parse import quote
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+from dotenv import load_dotenv
+from app.integration import ROOT, Client, APIError, now, incident_id
+from app.components.presentation import palette_css
+from app.components.identity import brand
+from app.components.charts import COLORS, show as studio_chart
+from app.views import workspaces, operations, reports
+from app import science
+
+load_dotenv(ROOT/'.env',override=False)
+st.set_page_config(page_title='RESILIX AI | SOC',page_icon=str(ROOT/'app/assets/logo.svg'),layout='wide',initial_sidebar_state='expanded')
+if st.session_state.get('studio_theme') not in ('light','dark'):st.session_state['studio_theme']='light'
+st.session_state['_table_sequence']=0
+st.session_state.setdefault('receipts',[])
+st.session_state.setdefault('evaluations',{})
+PAGES=['Overview','IA & SOC','Simulations de sécurité','Réseau & capteurs','Incidents','GRC & OPA','SOAR','Continuité','Performance IA','Rapports','État des services','Archives et validation']
+LIVE={'Overview','IA & SOC','Réseau & capteurs','Performance IA','État des services','Incidents','SOAR','Continuité'}
+if st.session_state.get('studio_nav') not in PAGES:st.session_state['studio_nav']='Overview'
+with st.sidebar:
+    brand()
+    st.caption('Centre opérationnel · Banque fictive')
+    theme=st.radio('Thème',['light','dark'],format_func=lambda x:'Clair' if x=='light' else 'Sombre',horizontal=True,key='studio_theme')
+    page=st.radio('Navigation',PAGES,format_func=lambda x:'Vue d’ensemble' if x=='Overview' else x,key='studio_nav',label_visibility='collapsed')
+    st.divider()
+    st.caption('Supervision bancaire')
+    auto=st.toggle('Actualisation automatique (15 s)',value=True,disabled=page not in LIVE)
+    if st.button('Actualiser maintenant',use_container_width=True):st.rerun()
+    st.link_button('Banque fictive','http://127.0.0.1:8080',use_container_width=True)
+    st.link_button('Orchestration n8n','http://127.0.0.1:5678',use_container_width=True)
+    st.link_button('Splunk local','http://127.0.0.1:8000',use_container_width=True)
+    if st.session_state.receipts:st.download_button('Exporter les preuves de session',json.dumps({'scope':'local_simulation','receipts':st.session_state.receipts},ensure_ascii=False,indent=2),file_name='resilix_session.json',mime='application/json')
+
+# The Studio V6 palette remains the single source of theme values.
+st.markdown('<style>'+palette_css(theme)+(ROOT/'app/styles/theme.css').read_text(encoding='utf-8')+''' 
+[data-testid="stMainBlockContainer"]{max-width:1560px;padding-top:2.6rem}
+[data-testid="stAppDeployButton"],.stDeployButton{display:none!important}
+[data-testid="stMetricValue"]{font-size:clamp(1.1rem,2.2vw,1.85rem)}
+[data-testid="stMetricValue"]>div{white-space:normal;overflow-wrap:anywhere}
+.soc-kicker{font-size:.72rem;font-weight:700;letter-spacing:.17em;color:var(--teal);text-transform:uppercase}
+.soc-head{border-bottom:1px solid var(--line);padding-bottom:.8rem;margin-bottom:1.15rem}.soc-head h1{font-size:2.45rem;margin:.25rem 0}.soc-head p{margin:0;color:var(--muted)}
+.stApp [data-testid="stSidebar"] label[data-baseweb="radio"]{padding:.38rem .55rem;border-radius:10px}.stApp [data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked){background:var(--selected)}
+.soc-footer{border-top:1px solid var(--line);padding-top:1rem;margin-top:2rem;color:var(--muted);font-size:.75rem}
+</style>''',unsafe_allow_html=True)
+
+DESCRIPTIONS={'Simulations de sécurité':'Rejeu historique et préparation de la continuité bancaire.','Overview':'Situation observée, activité et qualité des données.','IA & SOC':'Surveillance des signaux et qualification SOC.','Réseau & capteurs':'Journaux rapprochés, fraîcheur et télémétrie.','Incidents':'Suivi des dossiers, gravité et escalade.','GRC & OPA':'Risques métier, BIA et politiques.','SOAR':'Escalade, orchestration et approbation.','Continuité':'Objectifs BIA et mesures recommandées pour les dossiers.','Performance IA':'Latences mesurées sur les fenêtres disponibles.','Rapports':'Dossiers de preuve et exports.','État des services':'Disponibilité, fraîcheur et qualité des données.','Archives et validation':'Résultats historiques et tests hors ligne.'}
+page_title='Vue d’ensemble' if page=='Overview' else page
+st.markdown(f'<div class="soc-head"><div class="soc-kicker">RESILIX AI / SUPERVISION</div><h1>{page_title}</h1><p>{DESCRIPTIONS[page]}</p></div>',unsafe_allow_html=True)
+
+def client():return Client(os.getenv('RESILIX_API_URL','http://127.0.0.1:8010'),os.getenv('API_TOKEN',''))
+def fmt(v):return '—' if v is None else str(v)
+def metric(label,v):st.metric(label,fmt(v))
+def metrics(items):
+    for col,(label,value) in zip(st.columns(len(items)),items):
+        with col:metric(label,value)
+STATE_LABELS={'MISSING':'Absent','STALE':'Périmé','FRESH':'Récent','BLOCKED':'Bloqué','OFFLINE_ARTIFACT':'Pièce hors ligne','INVALID_OR_UNAVAILABLE':'Invalide / indisponible'}
+KIND_LABELS={'http_access':'Accès HTTP','application':'Application bancaire','stats':'Statistiques capteur','ids_observation':'Observation IDS','flow_observation':'Flux réseau','manager_observation':'Observation Wazuh','analysis_observation':'Observation AMiner'}
+def table(items):
+    if items:st.dataframe(pd.DataFrame(items),use_container_width=True,hide_index=True)
+    else:st.caption('Aucune donnée disponible dans ce périmètre.')
+def chart(fig,key,height=310):
+    studio_chart(fig,key,height=height)
+
+def pipeline_panel(d):
+    p=d['pipeline']; sources=p['sources']; windows=p['windows']; live=d['health']['pipeline']['availability']=='FRESH'
+    metrics([('Observations · fenêtres',sum(sum(w[s] for s in ('nginx','application','suricata','tstat','wazuh','aminer')) for w in windows) if windows else None),('Fenêtres disponibles',p['window_count']),('Sources avec données',sum((s['records_in_windows'] or 0)>0 for s in sources) if windows else None),('Collecte', 'Récent' if live else 'À vérifier')])
+    st.caption('Fenêtres de 30 s · 15 dernières minutes disponibles.')
+    a,b=st.columns([1.7,1])
+    with a:
+        st.subheader('Activité observée')
+        if windows:
+            frame=pd.DataFrame(windows);frame['start_utc']=pd.to_datetime(frame['start_utc'],utc=True)
+            chart(px.bar(frame,x='start_utc',y=['nginx','application','suricata','tstat','wazuh','aminer'],labels={'start_utc':'UTC','value':'Observations','variable':'Source'},color_discrete_sequence=COLORS),'soc_activity')
+        else:st.info('Pas de série fraîche disponible.')
+    with b:
+        st.subheader('Sources de télémétrie')
+        available=[{'Source':s['source'],'Observations':s['records_in_windows']} for s in sources if s['records_in_windows'] is not None]
+        if available:
+            source_frame=pd.DataFrame(available).sort_values('Observations')
+            fig=px.bar(source_frame,x='Observations',y='Source',orientation='h',text='Observations',color_discrete_sequence=COLORS)
+            fig.update_traces(textposition='auto');chart(fig,'soc_sources')
+        else:st.info('Collecte non confirmée.')
+    st.subheader('Dernières observations normalisées')
+    st.caption('Métadonnées minimales · 100 dernières observations au maximum · pas de données brutes ni de secrets.')
+    table([{'Heure UTC':e['utc'],'Source':e['source'],'Type':KIND_LABELS.get(e['kind'],e['kind']),'Statut HTTP':e['http_status'],'Contrôle santé':('Oui' if e['health_check'] else 'Non') if e['health_check'] is not None else '—'} for e in reversed(p['events'])])
+
+def archive_ai_panel(d,performance=False):
+    v=d['v81']; rf=d['rf']; current=v['current_scores']; hist=v['history']['scores']; smoke=rf['smoke_scores']
+    st.subheader('V8.1 · analyse proactive expérimentale')
+    st.caption('Observations réelles de la banque fictive · expérience rétrospective · couverture non certifiée. Ce score n’est ni une probabilité calibrée, ni une alerte.')
+    latest=max(current,key=lambda x:x['window_end_utc']) if current else None
+    metrics([('Dernier score de la fenêtre disponible',f"{latest['score']:.6f}" if latest else None),('Fenêtres actives admissibles',v['eligible_active_windows']),('Scores historisés',v['history_score_count']),('Latence fin de fenêtre → score',f"{latest['delay_seconds']:.1f} s" if latest and latest['delay_seconds'] is not None else None)])
+    if hist:
+        frame=pd.DataFrame(hist);frame['window_end_utc']=pd.to_datetime(frame['window_end_utc'],utc=True)
+        st.caption('Historique local (100 fenêtres uniques au maximum, dernière révision) · les points anciens ne sont pas des scores en direct.')
+        chart(px.scatter(frame,x='window_end_utc',y='score',labels={'window_end_utc':'Fin de fenêtre UTC','score':'Score brut'},color_discrete_sequence=COLORS),'v81_history')
+        if performance:
+            a,b=st.columns(2)
+            with a:chart(px.bar(frame,x='window_end_utc',y='inference_ms',labels={'window_end_utc':'Fin de fenêtre UTC','inference_ms':'Transformation + inférence (ms)'},color_discrete_sequence=COLORS),'v81_inference')
+            with b:chart(px.bar(frame,x='window_end_utc',y='delay_seconds',labels={'window_end_utc':'Fin de fenêtre UTC','delay_seconds':'Délai (s)'},color_discrete_sequence=COLORS),'v81_delay')
+        table(hist[-20:])
+    else:
+        st.info('Aucun historique V8.1 lisible.')
+        if current:table(current)
+    st.subheader('RF bancaire · archives expérimentales')
+    batches=d.get('rf_experimental_archive')
+    if batches is None:st.caption('Historique de capture indisponible sur cette instance.')
+    else:
+        st.caption('Vingt derniers lots au maximum, sans certification des entrées.')
+        table([{'Fin UTC':b['capture_end_utc'],'Calcul UTC':b['scored_utc'],'Flux':b['scored_flows'],
+                'Prédictions DDoS':sum(s['label']=='DDoS' for s in b['scores']),'Durée du lot (ms)':b['batch_inference_ms']} for b in batches])
+    st.divider();st.subheader('Random Forest E0 · test hors ligne uniquement')
+    st.caption('Résultats synthétiques hors ligne. Les flux bancaires expérimentaux sont affichés dans IA & SOC.')
+    metrics([('Modèle chargé (rapport RF récent)', 'Vérifié' if rf['model_loaded'] is True else 'Non confirmé'),('Colonnes candidates (capture récente)',rf['candidate_feature_count']),('Écarts de référence (test)',rf['different_features']),('Caractéristiques certifiées',0)])
+    table([{'Classe de test':r['label'],'Score brut':r['score'],'Inférence (ms)':r['inference_ms'],'Date UTC':r['scored_utc']} for r in smoke])
+    if smoke:st.caption('Origine : trace TCP synthétique · test de fonctionnement uniquement · classification BENIGN/DDoS, score brut non calibré.')
+    else:st.info('Aucun résultat synthétique disponible.')
+    if performance:st.caption('MTTD/lead time et performances prédictives : non mesurés sur la banque. Les mesures ci-dessus ne constituent pas un benchmark opérationnel.')
+
+def ai_panel(d,performance=False):
+    v=d['v81']; rf=d['rf']; current=v['current_scores']
+    threshold=json.loads((ROOT/'ai/proactive_v81/evidence/selection_frozen.json').read_text(encoding='utf8'))['policies']['ai']['threshold']
+    rows=science.observations(current,pd.Timestamp.now(tz='UTC'),threshold)
+    fresh=[r for r in rows if r['recent']]
+    latest=fresh[-1] if fresh else None
+    st.subheader('Analyse proactive V8.1')
+    health=d['health']['v81']['availability']
+    state='Expérimental' if latest else ('Aucun score récent' if health=='FRESH' else 'Rapport '+STATE_LABELS.get(health,'indisponible').lower())
+    history = v['history']['scores']
+    displayed = latest or (history[-1] if history else None)
+
+    display_state = (
+        'Historique expérimental'
+        if not latest and displayed
+        else state
+    )
+
+    metrics([
+        ('État', display_state),
+        ('Score de fenêtre', f"{displayed['score']:.6f}" if displayed else None),
+        ('Délai fenêtre → score',
+         f"{displayed['delay_seconds']:.1f} s"
+         if displayed and displayed['delay_seconds'] is not None
+         else None)
+    ])
+
+    if displayed:
+        metrics([
+            ('Scores historisés', v.get('history_score_count')),
+            ('Seuil de décision', f"{threshold:.6f}"),
+            ('Dernière fenêtre UTC',
+             pd.Timestamp(displayed['window_end_utc']).strftime('%H:%M:%S'))
+        ])
+
+    if not latest and displayed:
+        st.caption(
+            'Dernier score historique disponible. '
+            'Aucun nouveau score récent.'
+        )
+
+    if not latest:
+        st.caption('Le direct affiche les fenêtres actives rapprochées dont la clôture remonte à 180 s au maximum.')
+        history=v['history']['scores']
+        if history:
+            previous=history[-1]
+            delay=previous['delay_seconds']
+            timing=f" · délai de {delay:.1f} s" if delay is not None else ''
+            st.markdown(f"**Historique V8.1** · fenêtre du {pd.Timestamp(previous['window_end_utc']):%d/%m/%Y à %H:%M:%S} UTC · score {previous['score']:.6f}{timing}")
+    st.caption(f"Seuil strict {threshold:.8f} · maintien 120 s sans trou · {len(rows)-len(fresh)} fenêtres différées ou anciennes · {fmt(v.get('history_score_count'))} scores historisés, révisions incluses.")
+    if latest:st.caption(f"Fenêtre UTC {latest['window_end_utc']} · âge {latest['age_s']} s · couverture partielle")
+    if fresh:
+        frame=pd.DataFrame(fresh);frame['window_end_utc']=pd.to_datetime(frame['window_end_utc'],utc=True)
+        fig=px.scatter(frame,x='window_end_utc',y='score',symbol='prioritaire',labels={'window_end_utc':'Fin de fenêtre UTC','score':'Score brut'},color_discrete_sequence=COLORS)
+        fig.add_hline(y=threshold,line_dash='dot',line_color=COLORS[2])
+        chart(fig,'v81_current')
+        if any(r['prioritaire'] for r in fresh):
+            st.warning('Franchissement ou maintien expérimental. Renforcer la surveillance, vérifier les sources puis rechercher une alerte concordante dans Alertes et qualification.')
+        if performance:
+            chart(px.bar(frame,x='window_end_utc',y='inference_ms',labels={'window_end_utc':'Fin de fenêtre UTC','inference_ms':'Inférence (ms)'},color_discrete_sequence=COLORS),'v81_current_ms')
+    if history:
+        with st.expander('Historique des scores V8.1', expanded=not bool(latest)):
+            historical = pd.DataFrame(history[-20:])
+            historical['window_end_utc'] = pd.to_datetime(
+                historical['window_end_utc'], utc=True
+            )
+
+            fig_history = px.line(
+                historical,
+                x='window_end_utc',
+                y='score',
+                markers=True,
+                labels={
+                    'window_end_utc': 'Fin de fenêtre UTC',
+                    'score': 'Score brut V8.1'
+                },
+                color_discrete_sequence=COLORS
+            )
+
+            fig_history.add_hline(
+                y=threshold,
+                line_dash='dot',
+                line_color=COLORS[2]
+            )
+
+            fig_history.update_yaxes(range=[0, 1])
+
+            chart(fig_history, 'v81_history_display')
+
+            table([
+                {
+                    'Fenêtre UTC': r['window_end_utc'],
+                    'Score V8.1': round(r['score'], 6),
+                    'Délai (s)': r['delay_seconds']
+                }
+                for r in reversed(history[-20:])
+            ])
+
+            st.caption(
+                'Dernières fenêtres historisées disponibles. '
+                'Résultats expérimentaux, couverture partielle.'
+            )
+
+    st.subheader('Random Forest E0')
+    bank=rf.get('bank_experiment') or {}
+    st.caption(f"Flux avec données · {fmt(bank.get('data_bearing_flows'))}   |   Connexions en quarantaine · {fmt(bank.get('quarantined_tuples'))}   |   Pertes · {fmt(bank.get('drops'))}")
+    current_scores = bank.get('scores') or []
+    archive = d.get('rf_experimental_archive')
+
+    # Regrouper les lots historiques et le lot courant sans doublons.
+    unique_batches = {}
+    for batch in (archive or []) + ([bank] if current_scores else []):
+        if batch.get('scores') and batch.get('capture_end_utc'):
+            key = (batch['capture_end_utc'], batch.get('scored_utc'))
+            unique_batches[key] = batch
+
+    batches = sorted(
+        unique_batches.values(),
+        key=lambda b: b['capture_end_utc'],
+        reverse=True
+    )
+
+    scores = [
+        score
+        for batch in batches
+        for score in batch['scores']
+    ]
+
+    benign = sum(r['label'] == 'BENIGN' for r in scores)
+    ddos = sum(r['label'] == 'DDoS' for r in scores)
+
+    states = {
+        'BANK_EXPERIMENT_SCORED': 'Expérimental',
+        'CAPTURING': 'Collecte',
+        'NO_DATA_BEARING_FLOWS': 'En attente de flux',
+        'CAPTURE_QUALITY_BLOCKED': 'Qualité insuffisante',
+        'BLOCKED_CAPTURE': 'Capture indisponible',
+        'BLOCKED_MODEL': 'Modèle indisponible',
+        'STOPPED': 'Arrêté',
+        'UNAVAILABLE': 'Indisponible'
+    }
+
+    current_state = states.get(bank.get('status'), 'Indisponible')
+    display_state = current_state
+
+    if scores and bank.get('status') in (
+        'NO_DATA_BEARING_FLOWS',
+        'CAPTURING',
+        'BANK_EXPERIMENT_SCORED'
+    ):
+        display_state = 'Expérimental'
+
+    metrics([
+        ('Modèle', 'Vérifié' if bank.get('model_loaded') or rf['model_loaded'] is True else 'Non confirmé'),
+        ('Scoring bancaire', display_state),
+        ('Flux scorés', len(scores) if archive is not None or scores else None)
+    ])
+
+    if scores:
+        metrics([
+            ('Classe DDoS (modèle)', ddos),
+            ('Classe BENIGN (modèle)', benign),
+            ('Flux du lot courant', bank.get('scored_flows'))
+        ])
+
+        latest_batch = batches[0]
+
+        st.caption(
+            "Cumul des lots bancaires disponibles dans l'archive récente "
+            "· classifications expérimentales"
+        )
+
+        st.caption(
+            "Capture actuelle : " + current_state
+            + " · Dernier lot analysé : "
+            + latest_batch['capture_end_utc']
+        )
+
+        table([
+            {
+                'Date UTC': batch['capture_end_utc'],
+                'Classe du modèle': r['label'],
+                'Score DDoS brut': round(r['score'], 6)
+            }
+            for batch in batches
+            for r in batch['scores']
+        ])
+    else:
+        st.caption('Aucun flux bancaire analysé disponible dans les lots consultés.')
+    with st.expander('Qualité et disponibilité IA'):
+        st.caption('V8.1 : résultat expérimental, non assimilable à une alerte. RF : équivalence CICIDS2017 et représentativité non démontrées.')
+        st.write('Caractéristiques RF candidates :',fmt(rf['candidate_feature_count']))
+        st.write('Caractéristiques RF certifiées : 0')
+        st.caption('Les résultats synthétiques et comparaisons historiques sont dans Archives et validation.')
+
+
+def readiness_panel():
+    import time
+    from datetime import datetime
+    st.subheader('Qualification SOC en continu')
+    try:
+        path=ROOT/'demo_lab/sensors/runtime/soc_live_readiness/latest.json'
+        if path.stat().st_size>2000000:raise ValueError('size')
+        d=json.loads(path.read_text(encoding='utf-8'))
+        ts=datetime.fromisoformat(d['generated_utc'])
+        if ts.tzinfo is None or not -5<=time.time()-ts.timestamp()<=180 or d.get('scope')!='LOCAL_SIMULATED_SOC_READINESS':raise ValueError('scope or freshness')
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        st.caption('Supervision des qualifications indisponible.');return
+    s=d.get('signals') or {}
+    labels={'application_refusals':'Refus application','http_5xx':'Erreurs HTTP 5xx','suricata_review':'Signaux IDS','wazuh_review':'Signaux Wazuh hors relais IDS','aminer_review':'Signaux AMiner hors apprentissage','tstat_incomplete':'Flux TCP incomplets'}
+    st.caption('Signaux à examiner · fenêtre de collecte récente · '+d['generated_utc'])
+    table([{'Signal':label,'Nombre observé':s.get(k)} for k,label in labels.items()])
+    metrics([('Alertes qualifiées récentes',d.get('recent_qualified_alerts')),('Revue de crise automatique','Activée' if d.get('auto_crisis_review') else 'Désactivée')])
+    decisions=d.get('decisions') or []
+    table([{'Alerte':r.get('alert_id'),'Gravité':r.get('severity'),'Risque':r.get('risk_id'),'Décision OPA':r.get('action'),'Suivi':r.get('status')} for r in decisions if isinstance(r,dict)])
+    rf=d.get('rf') or {}
+    with st.expander('État de la capture et de la qualification'):
+        st.write('Capture RF :',fmt(rf.get('status')),'— trames :',fmt(rf.get('frames')))
+        st.write('État qualification :',fmt(d.get('status')))
+
+
+def incident_queue(api):
+    alerts=api.get('/api/v1/alerts')
+    incidents=api.get('/api/v1/dashboard/incidents',limit=100,offset=0)
+    if not isinstance(alerts,list) or not isinstance(incidents,list):raise ValueError('format')
+    critical=sum(i.get('severity')=='critical' for i in incidents)
+    st.subheader('Centre de traitement SOC')
+    readiness_panel()
+    metrics([('Alertes enregistrées',len(alerts)),('Dossiers affichés',len(incidents)),('Dossiers critiques',critical)])
+    st.caption('Dossiers persistés, toutes origines · 100 incidents au maximum · lecture backend actualisée.')
+    if page=='Overview' and incidents:
+        progress=[]
+        for item in incidents[:5]:
+            key=quote(item['incident_id'],safe='')
+            try:
+                state=api.get('/api/v1/incidents/'+key+'/status')
+                dec=api.get('/api/v1/dashboard/incidents/'+key+'/evaluation')['opa_decision']
+                progress.append({'Dossier':item['incident_id'],'Escalade OPA':dec.get('escalation_required'),
+                                 'Livraison':state.get('dispatch_status'),'Workflow':state.get('workflow_status'),
+                                 'Revue humaine':(state.get('decision') or {}).get('decision','Sans décision')})
+            except (APIError,ValueError,TypeError,KeyError,AttributeError):
+                progress.append({'Dossier':item['incident_id'],'Workflow':'Lecture indisponible'})
+        st.caption('Suivi des cinq derniers dossiers au maximum · simulations')
+        table(progress)
+    table([{'Incident':i.get('incident_id'),'Gravité':i.get('severity'),'Service':i.get('service_id'),'Date UTC':i.get('timestamp')} for i in incidents[:20]])
+    return incidents
+
+
+def case_status(api,iid,continuity=False):
+    key=quote(iid,safe='')
+    state=api.get('/api/v1/incidents/'+key+'/status')
+    evaluation=api.get('/api/v1/dashboard/incidents/'+key+'/evaluation')
+    dec=evaluation['opa_decision']; ctx=evaluation['context']; decision=state.get('decision') or {}
+    metrics([('Escalade OPA','Requise' if dec.get('escalation_required') is True else 'Non requise' if dec.get('escalation_required') is False else 'Non confirmée'),('Livraison n8n',state.get('dispatch_status')),('Workflow',state.get('workflow_status')),('Revue humaine',decision.get('decision','En attente'))])
+    metrics([('Risque',ctx.get('risk_id')),('RTO (min)',ctx.get('rto_minutes')),('RPO (min)',ctx.get('rpo_minutes'))])
+    if continuity:
+        st.subheader('Mesure de continuité recommandée')
+        st.write(ctx.get('workaround') or 'Non renseignée')
+        st.write('Exécution autorisée :', 'Non' if dec.get('execution_allowed') is False else 'Non confirmée')
+    if state.get('approval_expires_at'):st.caption('Échéance UTC : '+state['approval_expires_at'])
+    with st.expander('Détails de la décision OPA'):
+        st.json(dec)
+    return state
+
+
+# Actions use the existing authenticated API and the existing repository's
+# atomic claim. Refresh is strictly read-only; no implicit POST or retries.
+def dispatch_eligible(state):
+    return (state.get('simulation') is True and state.get('execution_allowed') is False
+            and state.get('dispatch_status') in ('pending','disabled')
+            and state.get('dispatch_started_at') is None)
+
+
+def review_eligible(state):
+    return (state.get('simulation') is True and state.get('execution_allowed') is False
+            and state.get('dispatch_status')=='accepted'
+            and state.get('workflow_status') in ('acknowledged','awaiting_approval')
+            and state.get('decision') is None)
+
+
+def escalation_form(api, prefix):
+    st.subheader('Qualification et escalade')
+    alerts=api.get('/api/v1/alerts')
+    if not alerts:
+        st.caption('Aucune alerte qualifiée enregistrée.')
+        return
+    choices={a['alert_id']:a for a in alerts}
+    aid=st.selectbox('Alerte SOC enregistrée',list(choices),key=prefix+'_alert',format_func=lambda k:f"{k} · {choices[k]['severity']} · {choices[k]['attack_type']}")
+    alert=choices[aid]
+    if prefix=='soc' and alert.get('simulation') is True and aid.startswith('ALT-LIVE-'):
+        with st.expander('Revue des précurseurs du portail'):
+            st.caption('Proximité temporelle uniquement. Vérifier le service, la chronologie, une seconde source et les causes légitimes avant toute évaluation. Préparer les contacts PCA sans activer de mesure.')
+            end=pd.Timestamp(alert['timestamp'])
+            signals=api.get('/api/v1/live/overview')['v81']['history']['scores']
+            matches=[s for s in signals if end-pd.Timedelta(minutes=5)<=pd.Timestamp(s['window_end_utc'])<=end and pd.Timestamp(s['scored_utc'])<=end]
+            table(matches)
+            if matches and st.button('Consigner la revue de contexte en session',key='link_'+aid):
+                receipt=dict(alert_id=aid,scope='EXPERIMENTAL_CONTEXT_ONLY',signals=matches,execution_allowed=False)
+                if receipt not in st.session_state.receipts:
+                    st.session_state.receipts.append(receipt)
+                st.success('Contexte lié à la preuve de session. Aucune décision déclenchée.')
+    st.caption('Horodatage source : '+str(alert.get('timestamp','—'))+' · dossier de simulation' if alert.get('simulation') is True else 'Origine à examiner')
+    iid=incident_id(alert)
+    cases=api.get('/api/v1/dashboard/incidents',limit=100,offset=0)
+    existing=next((i for i in cases if i.get('alert_id')==aid),None)
+    if existing:
+        st.info('Incident existant : '+existing['incident_id']+' · consulter le suivi SOAR.')
+        return
+    if st.button('Évaluer GRC / OPA',key=prefix+'_evaluate'):
+        evaluation=api.post('/api/v1/grc/incidents/evaluate',{'alert_id':aid,'incident_id':iid})
+        st.session_state.evaluations[iid]=evaluation
+    evaluation=st.session_state.evaluations.get(iid)
+    if not evaluation:return
+    ctx=evaluation['context']; dec=evaluation['opa_decision']; payload=evaluation.get('soar_payload')
+    metrics([('Risque',ctx.get('risk_id')),('RTO (min)',ctx.get('rto_minutes')),('RPO (min)',ctx.get('rpo_minutes')),('Escalade','Requise' if dec.get('escalation_required') is True else 'Non requise')])
+    st.write(dec.get('reason',''))
+    if (payload and payload.get('alert_id')==aid and payload.get('incident_id')==iid
+            and payload.get('simulation') is True and payload.get('human_approval_required') is True
+            and dec.get('escalation_required') is True and dec.get('execution_allowed') is False):
+        if st.button('Créer le dossier et transmettre à SOAR',key=prefix+'_create',type='primary'):
+            api.post('/api/v1/incidents',payload)
+            st.session_state.evaluations.pop(iid,None)
+            st.rerun()
+
+
+def soar_console():
+    try:
+        api=client()
+        enabled=os.getenv('SOAR_DISPATCH_ENABLED','false').lower()=='true'
+        st.caption('Dispatch configuré dans cette session : '+('Activé' if enabled else 'Désactivé')+' · mode simulation')
+        st.subheader('Pilotage des incidents')
+        incidents=api.get('/api/v1/dashboard/incidents',limit=100,offset=0)
+        if incidents:
+            iid=st.selectbox('Dossier SOAR',[r['incident_id'] for r in incidents],key='soar_control_case')
+            base='/api/v1/incidents/'+quote(iid,safe='')
+            def status_panel():
+                try:case_status(api,iid,True)
+                except (APIError,ValueError,KeyError,TypeError):st.error('Statut indisponible.')
+            if auto and hasattr(st,'fragment'):st.fragment(run_every='15s')(status_panel)()
+            else:status_panel()
+            state=api.get(base+'/status')
+            if enabled and dispatch_eligible(state):
+                if st.button('Déclencher la revue de crise n8n',key='soar_send_once',type='primary'):
+                    fresh=api.get(base+'/status')
+                    if dispatch_eligible(fresh):
+                        payload=api.get(base)
+                        if payload.get('simulation') is not True or payload.get('human_approval_required') is not True:raise ValueError('incident')
+                        api.post('/api/v1/incidents',payload)
+                        st.rerun()
+            elif state.get('dispatch_status') in ('failed','unconfirmed'):
+                st.caption('Livraison non confirmée : contrôler le dossier, aucun renvoi automatique.')
+            if review_eligible(state):
+                st.subheader('Décision humaine')
+                with st.form('soar_control_reviewer',clear_on_submit=True):
+                    user=st.text_input('Compte individuel habilité')
+                    password=st.text_input('Mot de passe',type='password')
+                    decision=st.radio('Décision',['approved','rejected'],format_func=lambda v:'Approuver' if v=='approved' else 'Rejeter')
+                    reason=st.text_area('Justification')
+                    submit=st.form_submit_button('Enregistrer la décision')
+                if submit:
+                    if not user.strip() or not password or not reason.strip():st.error('Compte, mot de passe et justification requis.')
+                    elif review_eligible(api.get(base+'/status')):
+                        api.post(base+'/decision',{'decision':decision,'reason':reason,'timestamp':now(),'simulation':True},reviewer=(user,password))
+                        st.rerun()
+                    else:st.info('Statut modifié ; actualiser le dossier.')
+            st.link_button('Consulter les exécutions n8n','http://127.0.0.1:5678')
+        else:st.caption('Aucun incident enregistré.')
+        st.divider()
+        escalation_form(api,'soar')
+    except (APIError,ValueError,KeyError,TypeError):st.error('Opération non confirmée. Actualiser le dossier avant toute nouvelle action.')
+
+
+def live_cases(continuity=False):
+    try:
+        api=client();incidents=incident_queue(api)
+        if incidents:
+            ids=[i['incident_id'] for i in incidents]
+            iid=st.selectbox('Dossier à suivre',ids,key='live_case_continuity' if continuity else 'live_case_soar')
+            case_status(api,iid,continuity)
+        else:st.info('Aucun dossier enregistré.')
+    except (APIError,ValueError,KeyError,TypeError):st.error('Lecture des dossiers indisponible.')
+
+
+def refresh_cases(continuity=False):
+    if auto and hasattr(st,'fragment'):
+        @st.fragment(run_every='15s')
+        def refresh():live_cases(continuity)
+        refresh()
+    else:live_cases(continuity)
+
+def health_panel(d):
+    st.subheader('Inventaire des services')
+    inv=d.get('supervision')
+    if inv:
+        labels={'PRESENT':'Processus présent','STARTING_OR_WAITING':'Démarrage / saisie','ABSENT':'Absent','UNKNOWN':'Inconnu','RUNNING':'En cours','NOT_RUNNING':'Arrêté'}
+        st.caption('Inventaire UTC : '+inv['generated_utc']+' · présence du processus ≠ disponibilité fonctionnelle.')
+        table([{'Service':r['service'],'Présence':labels[r['state']],'Console gérée':'Oui' if r['managed_console'] else 'Non'} for r in inv['processes']])
+        table([{'Conteneur':r['service'],'État Docker':labels[r['state']]} for r in inv['containers']])
+        if inv['legacy_process_present']:st.warning('Une ancienne instance de collecte ou de modèle a été repérée. Vérifier avant tout démarrage.')
+    else:st.info('Inventaire absent ou périmé. Démarrer le moniteur ZIP 07-08.')
+    st.subheader('Fraîcheur des rapports locaux')
+    st.caption('Seuil de fraîcheur : 180 s. Un rapport récent ne prouve pas qu’un service est encore actif. Le test RF synthétique est une pièce hors ligne, jamais un signal de santé live.')
+    labels={'pipeline':'Live Pipeline / Splunk','features':'Feature Engineering','coverage':'Audit couverture','v81':'V8.1 qualifié','rf':'Random Forest','rf_capture':'Extracteur RF','rf_validation':'Validation RF','rf_smoke':'Test RF synthétique','rf_bank':'RF bancaire expérimental'}
+    table([{'Module':labels[k],'Disponibilité':STATE_LABELS.get(r['availability'],r['availability']),'État rapporté':r['reported_state'],'Dernier rapport UTC':r['generated_utc'],'Âge (s)':r['age_seconds']} for k,r in d['health'].items()])
+    st.subheader('Capteurs · dernier audit')
+    table(d['pipeline']['sources'])
+    st.caption('La présence Docker d’OPA et n8n ne garantit pas leur disponibilité métier. Leurs opérations restent dans les espaces dédiés.')
+
+def live_view():
+    try:
+        d=client().get('/api/v1/live/overview')
+        if d.get('scope')!='LOCAL_BANK_SOC_READ_ONLY' or d.get('schema_version')!=1:raise ValueError('schema')
+    except (APIError,ValueError,TypeError,AttributeError):
+        st.error('API de supervision indisponible. Vérifie le backend et la configuration locale. Aucun résultat substitué.');return
+    st.caption('Dernière lecture UTC : '+d['generated_utc'])
+    if page=='Overview':
+        monitored={k:x['availability'] for k,x in d['health'].items() if k in ('pipeline','features','coverage','v81','rf_bank')}
+        st.caption('Rapports récents · '+str(sum(v=='FRESH' for v in monitored.values()))+'/'+str(len(monitored))+' · consulter État des services pour le détail')
+        pipeline_panel(d)
+        try:incident_queue(client())
+        except (APIError,ValueError,KeyError,TypeError):st.info('Dossiers indisponibles.')
+        ai_panel(d)
+    elif page=='Réseau & capteurs':
+        pipeline_panel(d);st.subheader('Qualité et rapprochement');table([{'Type':k,'Observations':v} for k,v in d['pipeline']['quality'].items()]);table([{'Contrôle':k,'Nombre':v} for k,v in d['coverage_audit']['counts'].items()]);table(d['pipeline']['sources'])
+    elif page=='IA & SOC':
+        ai_panel(d);readiness_panel()
+    elif page=='Performance IA':ai_panel(d,True)
+    elif page=='État des services':health_panel(d)
+    elif page=='Archives et validation':archive_ai_panel(d,True)
+
+def business_view(mode):
+    try:
+        api=client();api.get('/health');alerts=api.get('/api/v1/alerts')
+        if not isinstance(alerts,list):raise ValueError('alerts')
+    except (APIError,ValueError):
+        api=None;alerts=[]
+    if mode=='Rapports':reports.render(api,alerts,api is not None);return
+    if mode=='Continuité':workspaces.render('Comparaison et RTO',api,alerts);return
+    if api is None:st.warning('Connexion au backend non confirmée. Aucune opération déclenchée.');return
+    try:
+        if mode=='Incidents':operations.incidents(api)
+        elif mode=='GRC & OPA':
+            sub=st.radio('Espace métier',['Évaluation GRC / BIA','Décisions OPA'],horizontal=True)
+            if sub=='Décisions OPA':operations.policies(api)
+            else:workspaces.render('GRC / BIA / OPA',api,alerts)
+        elif mode=='SOAR':workspaces.render('SOAR et revue humaine',api,alerts)
+        elif mode=='SOC historique':workspaces.render('SOC et IA',api,alerts)
+        elif mode=='Recette':workspaces.render('Scénarios de recette',api,alerts)
+    except (APIError,ValueError,KeyError,OSError,TypeError):st.error('Opération non confirmée. Vérifier localement avant toute répétition.')
+
+if page=='Simulations de sécurité':
+    from app import exercises
+    exercises.render()
+elif page=='Performance IA':
+    science.render()
+    st.subheader('Banque locale · mesures courantes')
+    if auto and hasattr(st,'fragment'):st.fragment(run_every='15s')(live_view)()
+    else:live_view()
+elif page=='IA & SOC':
+    mode=st.radio('Mode',['Surveillance bancaire','Alertes et qualification'],horizontal=True)
+    if mode=='Alertes et qualification':
+        try:escalation_form(client(),'soc')
+        except (APIError,ValueError,KeyError,TypeError):st.error('Alertes ou évaluation indisponibles.')
+    elif auto and hasattr(st,'fragment'):st.fragment(run_every='15s')(live_view)()
+    else:live_view()
+elif page=='SOAR':
+    soar_console()
+elif page=='Incidents':
+    refresh_cases()
+    with st.expander('Détails des dossiers'):
+        if st.checkbox('Ouvrir les preuves',key='show_case_proofs'):business_view('Incidents')
+elif page=='Continuité':refresh_cases(True)
+elif page=='Archives et validation':
+    archive=st.radio('Archives',['Validation des modèles','Comparaison historique / RTO','Scénarios de recette','Qualification historique'],horizontal=True)
+    if archive=='Validation des modèles':live_view()
+    elif archive=='Comparaison historique / RTO':business_view('Continuité')
+    elif archive=='Qualification historique':business_view('SOC historique')
+    else:business_view('Recette')
+elif page in LIVE:
+    if auto and hasattr(st,'fragment'):st.fragment(run_every='15s')(live_view)()
+    else:
+        if auto:st.caption('Version Streamlit sans fragments : actualisation manuelle disponible.')
+        live_view()
+else:business_view(page)
+st.markdown('<div class="soc-footer">RESILIX AI · Centre opérationnel bancaire</div>',unsafe_allow_html=True)

@@ -1,0 +1,14 @@
+{
+  "scope": "MONDAY_BENIGN_ONLY_REPEATED_FLOWS_RETAINED",
+  "sha256": "96f26aea87d513073769b48ce204c2921791149e1c6225f7db65a3fed7973820",
+  "model": "000a90eeae683176b4de16798a7af352efc66dc5d9016f19069a5857ca868b87",
+  "total": 529918,
+  "finite": 529481,
+  "friday_matches": 2293,
+  "scored": 527188,
+  "TN": 526859,
+  "FP": 329,
+  "FPR": 0.0006240657981592904,
+  "coverage": 0.9948482595420424,
+  "inference_s": 2.021609300049022
+}

@@ -141,12 +141,17 @@ def test_env_example_has_no_tokens():
 
 def test_actual_opa_policy_if_available(golden, tmp_path):
     opa = shutil.which("opa")
-    if opa is None:
+    import os
+    if opa is None and os.getenv('RESILIX_LIVE_OPA')!='true':
         pytest.skip("OPA CLI not installed or not on PATH")
     payload = tmp_path / "input.json"
     payload.write_text(json.dumps(golden["opa_input"]), encoding="utf-8")
     policies = ROOT / "grc" / "policies"
-    result = subprocess.run([opa, "eval", "--format=json", "--data", str(policies / "classification.rego"), "--data", str(policies / "escalation.rego"), "--input", str(payload), "data.resilix.incident.decision"], check=True, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    if opa:
+        cmd=[opa, "eval", "--format=json", "--data", str(policies / "classification.rego"), "--data", str(policies / "escalation.rego"), "--input", str(payload), "data.resilix.incident.decision"]
+    else:
+        cmd=['docker','exec','-i','resilix-opa','opa','eval','--format=json','--data','/policies/classification.rego','--data','/policies/escalation.rego','--stdin-input','data.resilix.incident.decision']
+    result=subprocess.run(cmd,input=None if opa else payload.read_text(encoding='utf8'),check=True,capture_output=True,text=True,encoding='utf8',timeout=30)
     actual = json.loads(result.stdout)["result"][0]["expressions"][0]["value"]
     validate("opa-decision", actual)
     assert actual == golden["expected_opa_decision"]
