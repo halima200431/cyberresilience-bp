@@ -16,9 +16,14 @@ def verified(path, sha):
     return path
 
 
+def local(key):
+    # Evidence keys are stored with Windows separators; '/' is accepted on Windows too.
+    return ROOT.parent / Path(*key.replace('\\', '/').split('/'))
+
+
 def sources(task):
     evidence = json.loads((DOC / (task + '.json')).read_bytes())
-    files = {Path(k).name: verified(ROOT.parent / k, sha)
+    files = {local(k).name: verified(local(k), sha)
              for k, sha in evidence['sources'].items()}
     return evidence, files
 
@@ -97,9 +102,15 @@ def ddos():
     raw.columns = raw.columns.str.strip()
     # Source wall clock has minute precision and no zone. Never infer an absolute UTC time.
     minutes = pd.to_datetime(raw.Timestamp,format='%m/%d/%Y %H:%M')
-    t0 = minutes[raw.Label.str.strip()=='DDoS'].min()
+    attack = minutes[raw.Label.str.strip()=='DDoS']
+    t0, t_end = attack.min(), attack.max()
     delta = (minutes-t0).dt.total_seconds()
-    segment = raw.loc[delta.between(-120,180),names].apply(pd.to_numeric,errors='coerce')
+    after = (minutes-t_end).dt.total_seconds()
+    # Protocol fixed before scoring: phase A (-120..-60 s), start of phase B (0..180 s),
+    # phase D return to normal (+60..+180 s after the last annotated DDoS minute).
+    # The label only delimits the excerpt; it is never a model input.
+    window = delta.between(-120,180) | after.between(60,180)
+    segment = raw.loc[window,names].apply(pd.to_numeric,errors='coerce')
     def keys(df):
         return pd.util.hash_pandas_object(df.astype('float64'),index=False)
     valid = segment[np.isfinite(segment).all(axis=1)]
@@ -116,7 +127,9 @@ def ddos():
     forest = rf.load_model(ROOT,names)
     forest.n_jobs=1
     yield dict(total=len(indices),model=rf.MODEL_SHA,sources=evidence['sources'],base=len(names),
-               eligible=len(valid),segment=len(segment),p99=p99.to_dict(),precision='minute',zone='unknown')
+               eligible=len(valid),segment=len(segment),p99=p99.to_dict(),precision='minute',zone='unknown',
+               protocol='ddos-phases-v2',attack_end=t_end.isoformat(timespec='minutes'),
+               phases={'A':'BENIGN avant attaque','B':'Début DDoS annoté (3 min)','D':'Retour à la normale'})
     with threadpool_limits(limits=2):
         models = {'RF E0':forest, 'HistGradientBoosting':HistGradientBoostingClassifier(random_state=42,early_stopping=False),
                   'XGBoost':XGBClassifier(n_estimators=100,max_depth=6,random_state=42,n_jobs=2)}
@@ -134,7 +147,8 @@ def ddos():
                 if key=='RF E0':
                     main_ms = (time.perf_counter()-start)*1000
             flags['P99'] = bool((row[cols]>p99).any(axis=1).iloc[0])
-            yield dict(scenario='Friday',historical=minutes[i].isoformat(timespec='minutes'),
+            phase='A' if delta[i]<0 else ('B' if minutes[i]<=t_end else 'D')
+            yield dict(scenario='Friday',phase=phase,historical=minutes[i].isoformat(timespec='minutes'),
                        logical_s=int(delta[i]),T0=t0.isoformat(timespec='minutes') if delta[i]>=0 else None,T3=None,
                        observation=row.iloc[0].to_dict(),source_row=int(i),scores=scores,decisions=flags,
                        truth=raw.at[i,'Label'].strip(),main_ms=main_ms,processing_ms=(time.perf_counter()-start)*1000)

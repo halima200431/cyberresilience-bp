@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Etat','Demarrer','Verifier','Tests','Rejeu','Banque','Continu','SimulationWEB','SimulationDDoS','VerifierSimulation')][string]$Action='Etat',
+param([ValidateSet('Etat','Demarrer','Verifier','Tests','Rejeu','Banque','Continu','SimulationWEB','SimulationDDoS','VerifierSimulation','EvaluerSimulation','TestsExercices')][string]$Action='Etat',
       [ValidatePattern('^[a-f0-9]{32}$')][string]$RunId)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -28,6 +28,15 @@ try {
             if($RunId){$check+=$RunId}
             Invoke-ResilixPython $backend $check
         }
+        'EvaluerSimulation' {
+            $ids=@(); if($RunId){$ids+=$RunId}
+            Invoke-ResilixPython $backend (@('-m','simulation.audit')+$ids)
+            Invoke-ResilixPython $backend (@('scripts/evaluation_exercices.py')+$ids)
+        }
+        'TestsExercices' {
+            $env:RESILIX_TEST_EXERCISES='1'
+            Invoke-ResilixPython $backend @('-m','pytest','-q','--tb=short','-rs','tests/test_exercises.py','tests/test_exercise_prealert.py','tests/test_surveillance_exercises.py','tests/test_live_soc.py')
+        }
         'Etat' {Invoke-ResilixPython $backend @('-m','app.soc_manager','status')}
         'Demarrer' {
             Invoke-ResilixPython $backend @('-m','app.soc_manager','start','--python',$backend,'--python-v81',$proactive,'--allow-local-bank-experiment')
@@ -47,7 +56,7 @@ try {
             Invoke-ResilixPython $proactive @('-m','pytest','-q','--tb=short','-o','pythonpath=ai/proactive_v81','ai/proactive_v81/tests')
             docker exec resilix-opa opa test /policies/incident_test.rego /policies/classification.rego /policies/escalation.rego /policies/business_priority.rego /policies/business_priority_test.rego
             if($LASTEXITCODE -ne 0){throw 'Echec OPA'}
-            $tests=Get-ChildItem tests/test_*.py | Where-Object Name -Match '^test_(backend|bank_forward|baseline|bia|business_priority|collection|coverage|feature|grc|live|native|opa|rf_|risk_evaluation|science|soar|soc_|reporting|integration_contracts|surveillance_v81|dashboard_integration_128|publish_api_v81)'
+            $tests=Get-ChildItem tests/test_*.py | Where-Object Name -Match '^test_(backend|bank_forward|baseline|bia|business_priority|collection|coverage|feature|grc|live|native|opa|rf_|risk_evaluation|science|soar|soc_|reporting|integration_contracts|surveillance_v81|dashboard_integration_128|publish_api_v81|exercise|surveillance_exercises)'
             Invoke-ResilixPython $backend (@('-m','pytest','-q','--tb=short','-rs')+$tests.FullName)
         }
     }

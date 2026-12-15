@@ -83,3 +83,11 @@ def test_ui_entrypoint():
     text=(root/'app/soc_live.py').read_text(encoding='utf-8');ast.parse(text)
     assert 'st.fragment' in text and "workspaces.render('SOAR et revue humaine'" in text
     assert "client().get('/api/v1/live/overview')" in text
+
+
+def test_rf_capture_superseded_only_when_bank_rf_is_fresh(tmp_path):
+    write(tmp_path,'rf_capture',generated_utc=s.utc(NOW-500))
+    assert s.snapshot(tmp_path,NOW)['health']['rf_capture']['availability']=='STALE'
+    write(tmp_path,'rf_bank')
+    h=s.snapshot(tmp_path,NOW)['health']
+    assert h['rf_bank']['availability']=='FRESH' and h['rf_capture']['availability']=='SUPERSEDED' and h['rf_capture']['superseded_by']=='rf_bank'

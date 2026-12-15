@@ -4,6 +4,7 @@ import math
 import sys
 from collections import Counter
 from statistics import median
+from simulation.models import local
 from simulation.exercise import ROOT,directory,events,metrics,read,save,now
 
 def audit(uid):
@@ -19,7 +20,7 @@ def audit(uid):
                 delivery=read(folder/'delivery.json'),indexation=read(folder/'indexed.json'),
                 main_median_ms=median(r['main_ms'] for r in rows),processing_median_ms=median(r['processing_ms'] for r in rows))
     if state['kind']=='WEB':
-        paths=[ROOT.parent/k for k in state['contract']['sources'] if k.endswith('test_scored.csv')]
+        paths=[local(k) for k in state['contract']['sources'] if k.endswith('test_scored.csv')]
         checks=0
         for path in paths:
             with path.open(encoding='utf-8-sig') as f:
@@ -45,5 +46,6 @@ def audit(uid):
     return report
 
 if __name__=='__main__':
-    for uid in sys.argv[1:]:
+    from simulation.exercise import history
+    for uid in sys.argv[1:] or [p.parent.name for p in history() if read(p)['status']=='Terminé'][:2]:
         print(audit(uid))

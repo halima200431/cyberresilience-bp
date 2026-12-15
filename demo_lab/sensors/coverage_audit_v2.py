@@ -106,8 +106,34 @@ def native_rows(source, lo, hi, health, runtime=None):
     runtime = native.RUNTIME if runtime is None else runtime
     issues = Counter(); rows = {}; identities = {}; all_count = 0
     diagnostic = {'identical_duplicates_collapsed':0, 'conflicting_duplicates':0}
-    stream = (tstat_snapshot(runtime,health,lo,hi,issues,diagnostic) if source=='tstat'
-              else native.snapshot(runtime,source,issues))
+    if source == 'tstat':
+        stream = tstat_snapshot(
+            runtime, health, lo, hi, issues, diagnostic
+        )
+    elif source == 'aminer':
+        since = datetime.fromtimestamp(
+            lo - 300, timezone.utc
+        ).isoformat()
+
+        text, bounded = native.docker_text(
+            'logs', '--since', since,
+            '--tail', str(native.MAX_DOCKER_LINES),
+            'resilix-bank-sensors-aminer-1'
+        )
+
+        diagnostic.update(
+            snapshot_mode='TEMPORAL',
+            snapshot_since_utc=since,
+            snapshot_lines=len(text.splitlines()),
+            snapshot_bounded=bounded
+        )
+
+        if bounded:
+            issues['bounded_snapshot_possible_gap'] += 1
+
+        stream = native.aminer_records(text, issues)
+    else:
+        stream = native.snapshot(runtime, source, issues)
     for item in stream:
         all_count += 1
         if all_count > MAX_RECORDS:
@@ -125,7 +151,7 @@ def native_rows(source, lo, hi, health, runtime=None):
             if identities[key] != event_digest:
                 issues['conflicting_native_identity'] += 1
                 diagnostic['conflicting_duplicates'] += 1
-            elif source == 'suricata':
+            elif source in ('suricata', 'aminer'):
                 diagnostic['identical_duplicates_collapsed'] += 1
             else:
                 issues['duplicate_native_identity'] += 1
@@ -244,7 +270,7 @@ def collect(previous, snapshot_path=fe.INPUT, db_path=fe.DB, clock=time.time):
                            'Poll overlap checks detect visible loss or late additions only; no extrapolation to an unseen interval.',
                            'Native records may be incomplete, delayed, filtered or rotated. No scores or SOC decisions.',
                            'Tstat active run is associated by container start time; archive errors are reported separately and the horizon must follow the active run. This is not proof of exhaustive production.',
-                           'Suricata identical identities are collapsed only in the audit; original logs and upstream delivery remain unchanged.']}, continuity_state
+                           'Suricata and AMiner identical identities are collapsed only in the audit; original logs and upstream delivery remain unchanged. AMiner uses a bounded temporal snapshot with a 300-second margin; production completeness remains unverified.']}, continuity_state
 
 
 def main():

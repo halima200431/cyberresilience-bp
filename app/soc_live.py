@@ -61,7 +61,7 @@ def metric(label,v):st.metric(label,fmt(v))
 def metrics(items):
     for col,(label,value) in zip(st.columns(len(items)),items):
         with col:metric(label,value)
-STATE_LABELS={'MISSING':'Absent','STALE':'Périmé','FRESH':'Récent','BLOCKED':'Bloqué','OFFLINE_ARTIFACT':'Pièce hors ligne','INVALID_OR_UNAVAILABLE':'Invalide / indisponible'}
+STATE_LABELS={'SUPERSEDED':'Remplacé par RF bancaire','MISSING':'Absent','STALE':'Périmé','FRESH':'Récent','BLOCKED':'Bloqué','OFFLINE_ARTIFACT':'Pièce hors ligne','INVALID_OR_UNAVAILABLE':'Invalide / indisponible'}
 KIND_LABELS={'http_access':'Accès HTTP','application':'Application bancaire','stats':'Statistiques capteur','ids_observation':'Observation IDS','flow_observation':'Flux réseau','manager_observation':'Observation Wazuh','analysis_observation':'Observation AMiner'}
 def table(items):
     if items:st.dataframe(pd.DataFrame(items),use_container_width=True,hide_index=True)
@@ -343,7 +343,7 @@ def ai_panel(d,performance=False):
             {
                 'Date UTC': batch['capture_end_utc'],
                 'Classe du modèle': r['label'],
-                'Score DDoS brut': round(r['score'], 6)
+                'Score DDoS brut': round(r['score'], 6) if isinstance(r.get('score'), (int, float)) else None
             }
             for batch in batches
             for r in batch['scores']
@@ -620,12 +620,30 @@ elif page=='Performance IA':
     if auto and hasattr(st,'fragment'):st.fragment(run_every='15s')(live_view)()
     else:live_view()
 elif page=='IA & SOC':
-    mode=st.radio('Mode',['Surveillance bancaire','Alertes et qualification'],horizontal=True)
-    if mode=='Alertes et qualification':
-        try:escalation_form(client(),'soc')
-        except (APIError,ValueError,KeyError,TypeError):st.error('Alertes ou évaluation indisponibles.')
-    elif auto and hasattr(st,'fragment'):st.fragment(run_every='15s')(live_view)()
-    else:live_view()
+    mode = st.radio(
+        'Mode',
+        ['Surveillance bancaire', 'Alertes et qualification'],
+        horizontal=True
+    )
+
+    if mode == 'Alertes et qualification':
+        try:
+            escalation_form(client(), 'soc')
+        except (APIError, ValueError, KeyError, TypeError):
+            st.error('Alertes ou evaluation indisponibles.')
+    else:
+        st.caption(
+            'Surveillance bancaire en direct | '
+            'Observations reelles | Couverture partielle'
+        )
+
+        if hasattr(st, 'fragment'):
+            st.caption('Actualisation automatique : 3 secondes')
+            st.fragment(run_every='3s')(live_view)()
+        else:
+            st.button('Actualiser', key='bank_manual_refresh')
+            live_view()
+
 elif page=='SOAR':
     soar_console()
 elif page=='Incidents':

@@ -4,20 +4,23 @@ import os
 import secrets
 import sys
 from simulation.exercise import directory, events, read, save, ROOT, now, single_writer
+from simulation.prealert import admissible, QUALIFICATION_TYPE
 
 
-def candidates(rows):
+def candidates(rows,contract=None):
+    """Source windows of admissible pre-alerts (WEB) and alerts (DDoS), first episode first.
+
+    WEB: frozen V8.1 decision alone (strict crossing, 120 s hold). Comparators and the SIEM rule
+    are recorded as corroboration but are not required, otherwise no anticipation is possible.
+    DDoS: RF E0 class DDoS (argmax), comparators recorded as corroboration.
+    """
+    rows=list(rows)
     for r in rows:
         if r['simulation'] is not True or r['execution_allowed'] is not False:
             raise ValueError('scope')
-        flags=r['decisions']
-        if r['kind']=='WEB':
-            if (flags['V8.1'] and r['inference']['event']['priority']==1 and
-                r['scores']['V8.1']==r['inference']['event']['score'] and
-                (flags['RF V8'] or flags['LSTM']) and flags['SIEM']):
-                yield r
-        elif r['kind']=='DDoS' and flags['RF E0'] and flags['HistGradientBoosting'] and flags['XGBoost']:
-            yield r
+    by={r['event_id']:r for r in rows if 'event_id' in r}
+    for a in admissible(rows,contract):
+        yield by[a['source_event']]
 
 
 def review(uid,scenario,severity,reason,confirm,dispatch=False):
@@ -33,7 +36,7 @@ def review(uid,scenario,severity,reason,confirm,dispatch=False):
     state=read(folder/'state.json')
     if state['status'] not in ('Lecture','Pause','Terminé','Finalisation'):
         raise ValueError('not eligible')
-    row=next(r for r in candidates(events(folder)) if r['scenario']==scenario)
+    row=next(r for r in candidates(events(folder),state.get('contract')) if r['scenario']==scenario)
     if row['run_id']!=uid or row['kind']!=state['kind']:
         raise ValueError('correlation')
     web=row['kind']=='WEB'
@@ -42,6 +45,8 @@ def review(uid,scenario,severity,reason,confirm,dispatch=False):
     if dispatch and severity!='critical':
         raise ValueError('not critical')
     load_dotenv(ROOT/'.env',override=False)
+    # Exercise-only Splunk scope, captured before the API is isolated from Splunk.
+    exercise_splunk={k:v for k,v in os.environ.items() if k.startswith('SPLUNK_')}
     os.environ.update(SIMULATION_MODE='true',SPLUNK_ENABLED='false',SOAR_DISPATCH_ENABLED='false',
                       OPA_URL='http://127.0.0.1:8181',OPA_DECISION_PATH='/v1/data/resilix/incident/decision')
     token=secrets.token_urlsafe(32)
@@ -60,6 +65,7 @@ def review(uid,scenario,severity,reason,confirm,dispatch=False):
             if web:
                 score=adapt(row['inference'],uid,service,test_only=True)
                 post('surveillance',score)
+            signal=next(a for a in admissible(events(folder),state.get('contract')) if a['source_event']==row['event_id'])
             alert=dict(schema_version='1.0',event_id=score['event_id'] if web else 'EVT-'+row['event_id'],
                 alert_id='ALT-'+suffix,detector='gradient_boosting' if web else 'random_forest',
                 model_version='8.1' if web else 'rf-e0-v1',predicted_label='ATTACK',
@@ -68,7 +74,8 @@ def review(uid,scenario,severity,reason,confirm,dispatch=False):
                 timestamp=score['decision_timestamp'] if web else row['available_utc'].replace('+00:00','Z'),
                 simulation=True)
             post('alerts',alert)
-            result=dict(run_id=uid,scenario=scenario,source_event=row['event_id'],T4=utc_now(),T5=None,T6=None,T7=None,
+            result=dict(run_id=uid,scenario=scenario,source_event=row['event_id'],signal=signal['event_id'],
+                        signal_type=signal['record_type'],T4=utc_now(),T5=None,T6=None,T7=None,
                         qualification=reason,alert=alert,execution_allowed=False,simulation=True,soar='Non demandé')
             save(report,result)
             incident='INC-'+suffix
@@ -91,7 +98,23 @@ def review(uid,scenario,severity,reason,confirm,dispatch=False):
                 if data['dispatch_status']=='accepted':
                     result['T6']=data['dispatch_completed_at']
                 save(report,result)
+            publish_qualification(folder,result,exercise_splunk)
             return result
+
+
+def publish_qualification(folder,result,env):
+    """SOC decision trail to the exercise Splunk scope. HEC receipt is not proof of indexing."""
+    from simulation.transport import publish
+    ev=result.get('evaluation') or {}
+    record=dict(record_type='qualification',sourcetype=QUALIFICATION_TYPE,
+                event_id=f"{result['run_id']}-QUAL-{result['scenario']}",run_id=result['run_id'],
+                scenario=result['scenario'],signal=result['signal'],alert_id=result['alert']['alert_id'],
+                severity=result['alert']['severity'],T4=result['T4'],T5=result['T5'],T6=result['T6'],
+                risk_score=(ev.get('assessment') or {}).get('risk_score'),
+                opa_action=(ev.get('opa_decision') or {}).get('recommended_action'),
+                soar=result['soar'],available_utc=now(),simulation=True,execution_allowed=False)
+    save(folder/f"qualification-{result['scenario']}.json",record)
+    return publish(folder,[record],env)
 
 
 def decide(uid,scenario,username,password,decision,reason):
