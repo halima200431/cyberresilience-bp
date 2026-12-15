@@ -1,0 +1,95 @@
+{
+  "utc": "2026-12-15T09:57:55.559559+00:00",
+  "database": {
+    "observations": {
+      "before": 4399,
+      "after": 4503,
+      "missing_or_modified": 0
+    },
+    "scores": {
+      "before": 47,
+      "after": 53,
+      "missing_or_modified": 0
+    },
+    "batches": {
+      "before": 7,
+      "after": 11,
+      "missing_or_modified": 0
+    },
+    "alerts": {
+      "before": 9,
+      "after": 9,
+      "missing_or_modified": 0
+    },
+    "detections": {
+      "before": 4,
+      "after": 4,
+      "missing_or_modified": 0
+    },
+    "surveillance_v81": {
+      "before": 21,
+      "after": 21,
+      "missing_or_modified": 0
+    },
+    "soar_incidents": {
+      "before": 5,
+      "after": 5,
+      "missing_or_modified": 0
+    },
+    "soar_audit": {
+      "before": 25,
+      "after": 25,
+      "missing_or_modified": 0
+    },
+    "soar_status_events": {
+      "before": 9,
+      "after": 9,
+      "missing_or_modified": 0
+    }
+  },
+  "wazuh": {
+    "interval_start": "2026-12-15 09:53:30",
+    "interval_end": "2026-12-15 09:57:31",
+    "inputs": {
+      "application.jsonl": {
+        "events": 0,
+        "drops": [
+          0
+        ]
+      },
+      "http.jsonl": {
+        "events": 4,
+        "drops": [
+          0
+        ]
+      },
+      "eve.json": {
+        "events": 6,
+        "drops": [
+          0
+        ]
+      }
+    },
+    "analysis": {
+      "events_received": 7036,
+      "events_dropped": 0,
+      "alerts_written": 599
+    },
+    "active_file_records": 36,
+    "dated_today": 36,
+    "identical_in_store": 36,
+    "issues": {}
+  },
+  "previous_recent_n": 43,
+  "previous_recent_median_s": 136.53,
+  "new_n": 6,
+  "new_medians": {
+    "window_end_to_score_seconds": 91.786,
+    "close_to_pipeline_s": 82.16899943351746,
+    "pipeline_to_audit_s": 8.869045495986938,
+    "audit_to_transform_s": 0.8508282899856567,
+    "transform_and_inference_ms": 31.531
+  },
+  "descriptive_change_pct": 32.77228447960155,
+  "live_scoring_ready": false
+}

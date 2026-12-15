@@ -1,0 +1,94 @@
+[
+  {
+    "expected": "BENIGN",
+    "response": {
+      "schema_version": "1.0",
+      "event_id": "RF-LAB-9e81a51a5ee84807b3c888518d69165b",
+      "detector": "random_forest",
+      "model_version": "rf-e0-v1",
+      "predicted_label": "BENIGN",
+      "attack_score": 0.0,
+      "service_id": "SVC-PORTAL-DEMO",
+      "timestamp": "2026-12-15T01:49:35.555023Z",
+      "simulation": true,
+      "detection_id": "DET-bc3067eed307461db28ff205a1d401d6",
+      "alert": null
+    }
+  },
+  {
+    "expected": "BENIGN",
+    "response": {
+      "schema_version": "1.0",
+      "event_id": "RF-LAB-af9e40cf8b3e4d459853b9ca204b0a95",
+      "detector": "random_forest",
+      "model_version": "rf-e0-v1",
+      "predicted_label": "BENIGN",
+      "attack_score": 4.1356492969396195e-05,
+      "service_id": "SVC-PORTAL-DEMO",
+      "timestamp": "2026-12-15T01:49:35.673910Z",
+      "simulation": true,
+      "detection_id": "DET-7ef523ddd2dc4323b2a60f71eaf69bab",
+      "alert": null
+    }
+  },
+  {
+    "expected": "ATTACK",
+    "response": {
+      "schema_version": "1.0",
+      "event_id": "RF-LAB-d5a803eb64fa4f758b4661ce5d2989c5",
+      "detector": "random_forest",
+      "model_version": "rf-e0-v1",
+      "predicted_label": "ATTACK",
+      "attack_score": 1.0,
+      "service_id": "SVC-PORTAL-DEMO",
+      "timestamp": "2026-12-15T01:49:35.721683Z",
+      "simulation": true,
+      "detection_id": "DET-ab1d99455a2647638f02217a9a421c83",
+      "alert": {
+        "schema_version": "1.0",
+        "event_id": "RF-LAB-d5a803eb64fa4f758b4661ce5d2989c5",
+        "detector": "random_forest",
+        "model_version": "rf-e0-v1",
+        "predicted_label": "ATTACK",
+        "attack_score": 1.0,
+        "service_id": "SVC-PORTAL-DEMO",
+        "timestamp": "2026-12-15T01:49:35.721683Z",
+        "simulation": true,
+        "alert_id": "ALT-b809533d5fd949ffb2b362e52b300936",
+        "severity": "high",
+        "attack_type": "DDoS",
+        "attack_type_source": "simulation_context"
+      }
+    }
+  },
+  {
+    "expected": "ATTACK",
+    "response": {
+      "schema_version": "1.0",
+      "event_id": "RF-LAB-86c9b715d7f44ed9af87016a4734af3a",
+      "detector": "random_forest",
+      "model_version": "rf-e0-v1",
+      "predicted_label": "ATTACK",
+      "attack_score": 0.9999920208779827,
+      "service_id": "SVC-PORTAL-DEMO",
+      "timestamp": "2026-12-15T01:49:37.825665Z",
+      "simulation": true,
+      "detection_id": "DET-c6dc2683225b4baa970f151914c36487",
+      "alert": {
+        "schema_version": "1.0",
+        "event_id": "RF-LAB-86c9b715d7f44ed9af87016a4734af3a",
+        "detector": "random_forest",
+        "model_version": "rf-e0-v1",
+        "predicted_label": "ATTACK",
+        "attack_score": 0.9999920208779827,
+        "service_id": "SVC-PORTAL-DEMO",
+        "timestamp": "2026-12-15T01:49:37.825665Z",
+        "simulation": true,
+        "alert_id": "ALT-ad4556b8e5854614bec1e97cce3809b8",
+        "severity": "high",
+        "attack_type": "DDoS",
+        "attack_type_source": "simulation_context"
+      }
+    }
+  }
+]

@@ -1,0 +1,100 @@
+{
+  "utc": "2026-12-15T10:06:10.331784+00:00",
+  "database": {
+    "observations": {
+      "before": 4399,
+      "after": 4610,
+      "missing_or_modified": 0
+    },
+    "scores": {
+      "before": 47,
+      "after": 58,
+      "missing_or_modified": 0
+    },
+    "batches": {
+      "before": 7,
+      "after": 16,
+      "missing_or_modified": 0
+    },
+    "alerts": {
+      "before": 9,
+      "after": 9,
+      "missing_or_modified": 0
+    },
+    "detections": {
+      "before": 4,
+      "after": 4,
+      "missing_or_modified": 0
+    },
+    "surveillance_v81": {
+      "before": 21,
+      "after": 21,
+      "missing_or_modified": 0
+    },
+    "soar_incidents": {
+      "before": 5,
+      "after": 5,
+      "missing_or_modified": 0
+    },
+    "soar_audit": {
+      "before": 25,
+      "after": 25,
+      "missing_or_modified": 0
+    },
+    "soar_status_events": {
+      "before": 9,
+      "after": 9,
+      "missing_or_modified": 0
+    }
+  },
+  "wazuh": {
+    "interval_start": "2026-12-15 10:04:31",
+    "interval_end": "2026-12-15 10:05:31",
+    "inputs": {
+      "application.jsonl": {
+        "events": 0,
+        "drops": [
+          0
+        ]
+      },
+      "http.jsonl": {
+        "events": 4,
+        "drops": [
+          0
+        ]
+      },
+      "eve.json": {
+        "events": 6,
+        "drops": [
+          0
+        ]
+      }
+    },
+    "analysis": {
+      "events_received": 7124,
+      "events_dropped": 0,
+      "alerts_written": 599
+    },
+    "active_file_records": 36,
+    "dated_today": 36,
+    "identical_in_store": 36,
+    "issues": {}
+  },
+  "previous_recent_n": 43,
+  "previous_recent_median_s": 136.53,
+  "new_n": 9,
+  "new_medians": {
+    "window_end_to_score_seconds": 90.281,
+    "close_to_pipeline_s": 81.37207007408142,
+    "pipeline_to_audit_s": 11.104460000991821,
+    "audit_to_transform_s": 0.8221137523651123,
+    "transform_and_inference_ms": 27.351
+  },
+  "descriptive_change_pct": 33.87460631363069,
+  "live_scoring_ready": false,
+  "series": [
+    1797307320,
+    1797307414,
+    1797329001
+  ]
+}

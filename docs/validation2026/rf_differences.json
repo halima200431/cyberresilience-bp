@@ -1,0 +1,141 @@
+{
+  "scope": "RF_SYNTHETIC_MODERN_REFERENCE_SMOKE_ONLY",
+  "origin": "SYNTHETIC_FIXTURE_NOT_BANK_TRAFFIC",
+  "matched_features": 52,
+  "different_features": 25,
+  "missing_original_features": [
+    "Fwd Header Length.1"
+  ],
+  "differences": [
+    {
+      "feature": "Flow Duration",
+      "candidate": 90000.0,
+      "modern_reference": 80000.0
+    },
+    {
+      "feature": "Total Fwd Packets",
+      "candidate": 6.0,
+      "modern_reference": 5.0
+    },
+    {
+      "feature": "Fwd Packet Length Mean",
+      "candidate": 1.8333333333333333,
+      "modern_reference": 2.2
+    },
+    {
+      "feature": "Fwd Packet Length Std",
+      "candidate": 4.4907311951024935,
+      "modern_reference": 4.919349550499537
+    },
+    {
+      "feature": "Flow Bytes/s",
+      "candidate": 255.55555555555557,
+      "modern_reference": 287.5
+    },
+    {
+      "feature": "Flow Packets/s",
+      "candidate": 111.11111111111111,
+      "modern_reference": 112.5
+    },
+    {
+      "feature": "Fwd IAT Total",
+      "candidate": 90000.0,
+      "modern_reference": 70000.0
+    },
+    {
+      "feature": "Fwd IAT Mean",
+      "candidate": 18000.0,
+      "modern_reference": 17500.0
+    },
+    {
+      "feature": "Fwd IAT Std",
+      "candidate": 8366.600265340756,
+      "modern_reference": 9574.27107756338
+    },
+    {
+      "feature": "Fwd PSH Flags",
+      "candidate": 1.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Bwd PSH Flags",
+      "candidate": 1.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Fwd Header Length",
+      "candidate": 120.0,
+      "modern_reference": 100.0
+    },
+    {
+      "feature": "Fwd Packets/s",
+      "candidate": 66.66666666666667,
+      "modern_reference": 62.5
+    },
+    {
+      "feature": "Bwd Packets/s",
+      "candidate": 44.44444444444444,
+      "modern_reference": 50.0
+    },
+    {
+      "feature": "ACK Flag Count",
+      "candidate": 9.0,
+      "modern_reference": 8.0
+    },
+    {
+      "feature": "Down/Up Ratio",
+      "candidate": 0.6666666666666666,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Average Packet Size",
+      "candidate": 2.3,
+      "modern_reference": 2.5555555555555554
+    },
+    {
+      "feature": "Avg Fwd Segment Size",
+      "candidate": 1.8333333333333333,
+      "modern_reference": 2.2
+    },
+    {
+      "feature": "Subflow Fwd Packets",
+      "candidate": 6.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Subflow Fwd Bytes",
+      "candidate": 11.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Subflow Bwd Packets",
+      "candidate": 4.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Subflow Bwd Bytes",
+      "candidate": 12.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Active Mean",
+      "candidate": 90000.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Active Max",
+      "candidate": 90000.0,
+      "modern_reference": 0.0
+    },
+    {
+      "feature": "Active Min",
+      "candidate": 90000.0,
+      "modern_reference": 0.0
+    }
+  ],
+  "reference_version": "98a5ebad0df579cc8b43eedd3421b3ae87699901",
+  "reference_sha256": "0e131a6887a29283ea12aa84cd68f2a47908d480afbd4d956481054d9a96a049",
+  "pcap_sha256": "4b74e719127a675b1f472112aff412c2f963e03af3b376610ab1c4a5bc32ad19",
+  "training_equivalence": "NOT_ESTABLISHED",
+  "certified_features": 0
+}

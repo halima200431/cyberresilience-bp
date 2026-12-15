@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "scope": "RF_LOCAL_BANK_LOOPBACK_EXPERIMENT_ONLY",
+  "origin": "OBSERVED_LOCAL_BANK_TCP_METADATA",
+  "generated_utc": "2026-12-15T03:30:21.596690+00:00",
+  "status": "BANK_EXPERIMENT_SCORED",
+  "coverage": "UNVERIFIED_PARTIAL",
+  "training_equivalence": "NOT_ESTABLISHED",
+  "live_scoring_ready": false,
+  "rf_ready": false,
+  "model_input_authorized": false,
+  "certified_features": 0,
+  "model_integrity": "VERIFIED_LOADED",
+  "model_sha256": "000a90eeae683176b4de16798a7af352efc66dc5d9016f19069a5857ca868b87",
+  "scores": [
+    {
+      "label": "BENIGN",
+      "score": 0.0
+    },
+    {
+      "label": "BENIGN",
+      "score": 0.0
+    }
+  ],
+  "scored_flows": 2,
+  "reason": null,
+  "capture_start_utc": "2026-12-15T03:29:51.457819+00:00",
+  "capture_end_utc": "2026-12-15T03:30:21.483516+00:00",
+  "frames": 22,
+  "drops": 0,
+  "quarantined_tuples": 0,
+  "complete_flows": 2,
+  "unfinished_flows": 0,
+  "data_bearing_flows": 2,
+  "batch_inference_ms": 85.31540000694804,
+  "scored_utc": "2026-12-15T03:30:21.681751+00:00",
+  "batch_id": "316fedc1278e4724932bf6b37c9a2698"
+}

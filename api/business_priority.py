@@ -1,5 +1,8 @@
 """Optional read-only business priority API; no changes to US-09 or dispatch."""
 from typing import Annotated, Literal
+import json
+import os
+import subprocess
 
 import httpx
 from fastapi import Depends, Request
@@ -39,10 +42,31 @@ class PrioritizedIncident(SocEvaluationResponse):
     business_priority: BusinessPriority
 
 
-def evaluate_priority(client, evaluation):
-    """Only send the server-generated evaluation to the separate OPA policy."""
-    payload = evaluation.model_dump(mode='json')
-    payload = {key: payload[key] for key in ('context', 'assessment', 'opa_decision')}
+def local_priority(payload, timeout):
+    """Explicit lab backend for the supplemental decision. Never mutate OPA."""
+    decision=payload['opa_decision']
+    if (decision.get('simulation') is not True or decision.get('human_approval_required') is not True
+            or decision.get('execution_allowed') is not False or decision.get('input_valid') is not True):
+        raise OPAInvalidDecision('Unconfirmed upstream decision')
+    try:
+        result=subprocess.run(['docker','exec','-i','resilix-opa','opa','eval','--format=raw',
+                               '--data','/policies/business_priority.rego','--stdin-input',
+                               'data.resilix.priority.decision'],
+                              input=json.dumps(payload,allow_nan=False).encode(),capture_output=True,
+                              check=True,timeout=timeout)
+        return json.loads(result.stdout)
+    except (OSError,subprocess.SubprocessError):
+        raise OPAUnavailable('Local OPA priority evaluation unavailable') from None
+    except ValueError:
+        raise OPAInvalidDecision('Invalid local OPA priority response') from None
+
+
+def priority_result(client,payload):
+    mode=os.getenv('RESILIX_PRIORITY_ENGINE','http')
+    if mode=='opa-cli' and client.transport is None and client.base_url=='http://127.0.0.1:8181' and os.getenv('SIMULATION_MODE','').lower()=='true':
+        return local_priority(payload,client.timeout)
+    if mode not in ('http','opa-cli'):
+        raise OPAUnavailable('Unknown priority engine')
     try:
         with httpx.Client(timeout=client.timeout, transport=client.transport,
                           follow_redirects=False, trust_env=False) as http:
@@ -54,9 +78,15 @@ def evaluate_priority(client, evaluation):
         raise OPAUnavailable('OPA priority service unavailable')
     if response.status_code != 200:
         raise OPAInvalidDecision('Unexpected priority response')
+    return response.json()['result']
+
+
+def evaluate_priority(client, evaluation):
+    """Only send the server-generated evaluation to the separate OPA policy."""
+    payload = evaluation.model_dump(mode='json')
+    payload = {key: payload[key] for key in ('context', 'assessment', 'opa_decision')}
     try:
-        body = response.json()
-        raw = body['result']
+        raw = priority_result(client,payload)
         priority = BusinessPriority.model_validate(raw)
         # Check exact booleans, not numeric equivalents.
         for key, value in {'simulation': True, 'human_approval_required': True,

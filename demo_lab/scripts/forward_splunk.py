@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from demo_lab.scripts.manage import LAB, ROOT
 from splunk.publish_v81 import send_envelopes, SplunkError
+from demo_lab.scripts.collection_guard import single_writer, Receipts
 
 FIELDS = {
     'http_access': {'kind','component','simulation','timestamp','timestamp_unix_s','request_id','method','path','status','duration_s','response_bytes','peer_ip','peer_port','server_port','protocol','upstream_duration_s'},
@@ -43,6 +44,19 @@ def envelope(line):
 
 
 def main():
+    runtime = LAB/'runtime'
+    try:
+        with single_writer(runtime/'forward_splunk.lock'), Receipts(runtime/'forward_splunk.sqlite3') as receipts:
+            if receipts.unresolved():
+                print('BLOCKED: unresolved HEC receipts. Verify indexation manually; no replay.', flush=True)
+                return 1
+            return run(receipts)
+    except (RuntimeError, OSError) as exc:
+        print('BLOCKED: collector or receipt store unavailable (' + type(exc).__name__ + ')', flush=True)
+        return 1
+
+
+def run(receipts):
     load_dotenv(ROOT/'.env', override=True)
     url = urlsplit(os.getenv('SPLUNK_HEC_URL',''))
     if url.scheme != 'https' or url.hostname not in ('localhost','127.0.0.1') or url.port != 8088 or url.path != '/services/collector/event':
@@ -63,12 +77,17 @@ def main():
         for line in child.stdout:
             item=envelope(line)
             if item is None: continue
+            event_id = item['event']['observation_id']
+            if not receipts.begin(event_id):
+                print('Duplicate skipped:', event_id, flush=True)
+                continue
             try:
                 send_envelopes([item])
             except SplunkError as exc:
                 print(f'HEC delivery not confirmed; stopped after {sent} accepted events: {exc}',flush=True)
                 print('Check Splunk before any manual replay. No automatic retry.',flush=True)
                 return 1
+            receipts.accepted(event_id)
             sent+=1
             print(f'HEC accepted #{sent}: {item["event"]["kind"]} {item["event"]["observation_id"]}',flush=True)
         print(f'Docker log stream ended (exit={child.wait()}); accepted={sent}',flush=True)

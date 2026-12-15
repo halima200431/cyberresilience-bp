@@ -6,10 +6,13 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 HERE=Path(__file__).resolve().parent
 LAB=HERE.parent
 BANK=HERE/'runtime'/'bank'
+sys.path.insert(0, str(LAB.parent))
+from demo_lab.scripts.collection_guard import single_writer
 
 # Reuse allowlisted telemetry; never copy request bodies, passwords, cookies or unknown fields.
 HTTP={'kind','component','simulation','timestamp','timestamp_unix_s','request_id','method','path','status','duration_s','response_bytes','peer_ip','peer_port','server_port','protocol','upstream_duration_s'}
@@ -48,6 +51,15 @@ def apache_line(obj):
     return f'{addr} - - [{stamp}] "{method} {path} {protocol}" {status} {size} "-" "-"\n'
 
 def main():
+    if not BANK.is_dir(): raise SystemExit('Run setup.py start first')
+    try:
+        with single_writer(BANK.parent/'feed_bank.lock'):
+            run()
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None
+
+
+def run():
     ap=argparse.ArgumentParser(description=__doc__); ap.add_argument('--max-mb',type=int,default=50); a=ap.parse_args()
     if not 1<=a.max_mb<=200: raise SystemExit('max-mb must be 1..200')
     if not BANK.is_dir(): raise SystemExit('Run setup.py start first')
