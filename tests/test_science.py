@@ -51,6 +51,7 @@ def test_idle_panel_keeps_archives_separate(monkeypatch):
     app.run()
     assert not app.exception
     values={x.label:x.value for x in app.metric}
-    assert values['Score de fenêtre']=='—' and values['Flux scorés']=='0'
+    assert values['Score de fenêtre']=='0.002000' and values['Flux scorés']=='1'
     assert any('Historique V8.1' in x.value and '0.002000' in x.value for x in app.markdown)
-    assert any('Historique RF' in x.value and '1 BENIGN' in x.value for x in app.markdown)
+    assert values['Classe BENIGN (modèle)']=='1'
+    assert values['Flux du lot courant']=='0'

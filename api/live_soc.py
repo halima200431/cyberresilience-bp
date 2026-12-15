@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import HTTPException, Request, Depends
 from fastapi.security import HTTPBearer
 from app.soc_manager import read_status
+from api.v81_review_signal import review_signal
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / 'demo_lab/sensors/runtime'
@@ -179,6 +180,7 @@ def snapshot(runtime=RUNTIME, now=None):
     return {'schema_version':1,'scope':'LOCAL_BANK_SOC_READ_ONLY','generated_utc':utc(now),'live_scoring_ready':False,'rf_ready':False,'v81_ready':False,'coverage':'UNVERIFIED_PARTIAL',
             'supervision':read_status(runtime,now),'health':health,'pipeline':{'window_count':count(p.get('window_count')),'windows':windows,'total_inserted':counter(obj(p.get('counters')).get('total_inserted')),'quality':dict(quality),'sources':source,'events':events},
             'rf_experimental_archive':bank_rf_history(runtime,now),
+            'v81_review':review_signal(runtime,reports,health,now),
             'features':{'window_count':count(f.get('window_count')),'fully_observed_windows':count(obj(f.get('v81')).get('fully_observed_windows')),'summary_mismatches':count(f.get('window_summary_mismatches'))},
             'coverage_audit':{'counts':counts(a.get('source_window_states'),('OBSERVED_RECORDS_RECONCILED','ZERO_IN_RECONCILED_SNAPSHOT','AWAITING_STABLE_OVERLAP','SOURCE_READ_UNRELIABLE')),'authorized_zero_count':count(a.get('authorized_zero_count'))},
             'v81':{'current_scores':current,'history':history(runtime),'history_score_count':count(v.get('history_score_count')),'eligible_active_windows':count(v.get('eligible_active_windows')),'reference_available':v.get('training_comparison_status')=='DESCRIPTIVE_ONLY' if v else None},
