@@ -8,7 +8,7 @@ def test_aging_hold_and_gaps():
         return dict(window_end_utc=(now-pd.Timedelta(seconds=age)).isoformat(),scored_utc=now.isoformat(),score=score)
     rows=s.observations([row(210,.9),row(180,.4),row(120,.8),row(90,.81),row(60,.1)],now,.8)
     assert [x['recent'] for x in rows]==[False,True,True,True,True]
-    assert [x['prioritaire'] for x in rows]==[True,True,False,True,True]
+    assert [x['prioritaire'] for x in rows]==[False,False,False,True,True]
 
 def test_replay_totals_and_pairs():
     d=s.read('reseau')

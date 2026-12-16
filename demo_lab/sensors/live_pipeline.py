@@ -35,6 +35,14 @@ FIELDS = {
 }
 KINDS = {'nginx':{'http_access'},'application':{'application'},'suricata':{'stats','ids_observation'},'tstat':{'flow_observation'},'wazuh':{'manager_observation'},'aminer':{'analysis_observation'}}
 LIMIT=5000
+MAX_CYCLE_ROWS=50000
+MAX_CYCLE_BYTES=64*1024*1024
+MAX_SEARCH_CALLS=127
+
+
+class PartitionedRows(list):
+    pass
+
 OVERLAP=120
 HOLD=60
 WIDTH=30
@@ -97,7 +105,9 @@ def cursor(db, default):
 
 def ingest(db, rows, end):
     """Transaction: invalid data and collisions are counted, not silently passed as coverage."""
-    if len(rows)>LIMIT: raise PipelineError('Search cap reached; checkpoint unchanged')
+    allowed = MAX_CYCLE_ROWS if isinstance(rows, PartitionedRows) else LIMIT
+    if len(rows)>allowed:
+        raise PipelineError('Search cap reached; checkpoint unchanged')
     counts=Counter()
     with db:
         for row in rows:
@@ -165,10 +175,83 @@ def atomic_json(path, data):
 def query(lo,hi):
     assert type(lo) is int and type(hi) is int and lo<hi
     clause=' OR '.join('sourcetype="'+PREFIX+s+'"' for s in SOURCES)
-    return f'search index=resilix_web ({clause}) earliest=1 latest=now _index_earliest={lo} _index_latest={hi} | eval event_epoch=_time, index_epoch=_indextime | fields sourcetype event_epoch index_epoch _raw | head {LIMIT+1}'
+    return f'search index=resilix_web ({clause}) earliest=1 latest=now _index_earliest={lo} _index_latest={hi} | eval event_epoch=_time, index_epoch=_indextime | where index_epoch >= {lo} AND index_epoch < {hi} | fields sourcetype event_epoch index_epoch _raw | head {LIMIT+1}'
 
 def search(pin, auth, lo, hi):
-    return search_local(pin,auth,query(lo,hi))
+    if type(lo) is not int or type(hi) is not int or lo >= hi:
+        raise PipelineError('Invalid search interval')
+
+    collected = PartitionedRows()
+    calls = 0
+    total_bytes = 0
+
+    def fetch(start, end):
+        nonlocal calls, total_bytes
+
+        calls += 1
+
+        if calls > MAX_SEARCH_CALLS:
+            raise PipelineError(
+                'Search subdivision limit; checkpoint unchanged'
+            )
+
+        try:
+            page = search_local(pin, auth, query(start, end))
+
+        except PipelineError as exc:
+
+            if str(exc) not in (
+                'Search cap reached; checkpoint unchanged',
+                'response size limit'
+            ):
+                raise
+
+            if end - start <= 1:
+                raise PipelineError(
+                    'Single-second search saturated; checkpoint unchanged'
+                ) from exc
+
+            mid = start + (end - start) // 2
+
+            print(
+                f'SEARCH_SPLIT: [{start}, {end}) '
+                f'-> [{start}, {mid}) + [{mid}, {end})',
+                flush=True
+            )
+
+            fetch(start, mid)
+            fetch(mid, end)
+            return
+
+        if len(page) > LIMIT:
+            raise PipelineError('Unexpected search page size')
+
+        if len(collected) + len(page) > MAX_CYCLE_ROWS:
+            raise PipelineError(
+                'Aggregate row limit; checkpoint unchanged'
+            )
+
+        total_bytes += len(
+            json.dumps(page, ensure_ascii=True).encode('utf-8')
+        )
+
+        if total_bytes > MAX_CYCLE_BYTES:
+            raise PipelineError(
+                'Aggregate size limit; checkpoint unchanged'
+            )
+
+        collected.extend(page)
+
+    fetch(lo, hi)
+
+    if calls > 1:
+        print(
+            f'SEARCH_RECOVERED: rows={len(collected)} '
+            f'calls={calls}',
+            flush=True
+        )
+
+    return collected
 
 def search_local(pin,auth,spl):
     # Dedicated loopback TLS connection, certificate compared with selected local Docker container before sending credentials.

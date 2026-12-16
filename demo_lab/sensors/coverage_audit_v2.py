@@ -106,7 +106,19 @@ def native_rows(source, lo, hi, health, runtime=None):
     runtime = native.RUNTIME if runtime is None else runtime
     issues = Counter(); rows = {}; identities = {}; all_count = 0
     diagnostic = {'identical_duplicates_collapsed':0, 'conflicting_duplicates':0}
-    if source == 'tstat':
+    if source == 'suricata':
+        # A maintenance rotation discards no archive, but changes the live
+        # observation horizon. Never qualify a window crossing this boundary.
+        marker = runtime / 'suricata' / 'rotation_boundary.json'
+        if marker.exists():
+            boundary = json.loads(marker.read_text(encoding='utf-8'))['resume_epoch']
+            if type(boundary) not in (int, float) or not 0 < boundary < 4102444800:
+                raise ValueError('invalid rotation boundary')
+            diagnostic['rotation_resume_epoch'] = boundary
+            if lo < boundary:
+                issues['window_horizon_precedes_suricata_rotation'] += 1
+        stream = native.snapshot(runtime, source, issues)
+    elif source == 'tstat':
         stream = tstat_snapshot(
             runtime, health, lo, hi, issues, diagnostic
         )
@@ -117,7 +129,6 @@ def native_rows(source, lo, hi, health, runtime=None):
 
         text, bounded = native.docker_text(
             'logs', '--since', since,
-            '--tail', str(native.MAX_DOCKER_LINES),
             'resilix-bank-sensors-aminer-1'
         )
 

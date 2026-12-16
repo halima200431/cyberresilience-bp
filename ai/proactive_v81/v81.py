@@ -9,7 +9,6 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from threadpoolctl import threadpool_limits
 import proactive as p
 import web_proactive as v6
-import v8
 import v8_data as d
 
 STEP=30
@@ -40,6 +39,7 @@ def matrix(rows,variant):
     return np.column_stack(parts).astype(np.float32),names
 
 def fit(variant,train,allowed,groups,mat):
+    import v8  # Offline benchmark only; frozen inference does not require PyTorch.
     if not train or len(set(train))!=len(train) or not set(train)<=set(allowed):raise ValueError('held-out scenario in training')
     yy=np.concatenate([v8.labels(groups[s]) for s in train]);keep=yy>=0;y=yy[keep]
     ids=np.concatenate([np.repeat(s,len(groups[s])) for s in train])[keep]
@@ -72,6 +72,7 @@ def decisions(t,score,threshold,hold,rule):
     return {'raw':raw,'ai':ai,'hybrid':ai|rule,'rules':rule}
 
 def assess(g,flags,ep,baseline):
+    import v8  # Offline benchmark only; frozen inference does not require PyTorch.
     m=v8.metrics(g,flags,ep,STEP);t=v8.timing(m,baseline);return dict(metrics=m,timing=t,checks=v8.gate(m,t))
 
 def rank(r):
@@ -81,9 +82,12 @@ def rank(r):
     return (g['coverage'],all(g.values()),g['precision'] and g['workload'],g['reduction'] and g['paired_all'],val('recall'),val('f1'),val('precision'),-(m['workload'] if m['workload'] is not None else 1e9))
 
 def candidate_key(variant,alpha,hold):return (variant,float(alpha),int(hold))
-def compact(r):return {**v8.flatten(r['metrics']),**v8.timeflat(r['timing']),**{'gate_'+k:v for k,v in r['checks'].items()}}
+def compact(r):
+    import v8
+    return {**v8.flatten(r['metrics']),**v8.timeflat(r['timing']),**{'gate_'+k:v for k,v in r['checks'].items()}}
 
 def cv_search(groups,ep,dev,mat,out):
+    import v8  # Offline benchmark only; frozen inference does not require PyTorch.
     # Every fixed candidate uses identical outer folds as V8. Selecting on their pooled scores is exploratory.
     # A second procedure selects on each fold's calibration environment only, then measures untouched holdout.
     g={s:groups[s] for s in dev};baseflags={s:rules(g[s]) for s in dev};baseline=v8.metrics(g,baseflags,ep,STEP)
@@ -135,6 +139,7 @@ def compare_ref(groups,ep,base):
     return ref['cv'],mm
 
 def freeze_and_test(groups,ep,mat,selected,raw_selected,train,cal,test,out,reference=True):
+    import v8  # Offline benchmark only; frozen inference does not require PyTorch.
     # Write frozen hyperparameters BEFORE evaluating historical test.
     choices={**selected,'raw_classifier':raw_selected};models=out/'models';models.mkdir()
     frozen={};trained={};g={s:groups[s] for s in (*train,cal)}
@@ -185,6 +190,7 @@ def run(groups,ep,out,dev=DEV,train=p.TRAIN,cal=p.VALID[0],test=TEST,reference=T
     return dict(cv=choices,historical_test=results,rules_cv=baseline,rules_test=rule,experimental_pass=passed,decision='EXPERIMENTAL_TARGETS_MET_NEEDS_INDEPENDENT_LAB' if any(passed.values()) else 'TARGETS_NOT_ALL_MET',independent_test=False,operational_approval=False)
 
 def main(args):
+    import v8  # Offline benchmark only; frozen inference does not require PyTorch.
     out=args.out;out.mkdir(parents=True,exist_ok=False);report=dict(status='RUNNING',targets=v8.TARGETS,versions=dict(python=platform.python_version(),numpy=np.__version__,sklearn=sklearn.__version__),scope='network only, 30s active windows, reconnaissance target',limitations=['Development scenarios already used in V7/V8; pooled CV selection optimistic; calibration-only CV also reported','Wheeler and Wilson reused, not independent','Persistence is a decision policy, not raw classifier recall','Hybrid is AI policy OR offline scan/web rules, not live Splunk','No missing-window predictions; unannotated is not necessarily benign','No attack prevention or RTO proof; lab remains required','No WEB branch fusion; no new dataset'])
     p.dump(out/'report.json',report)
     try:

@@ -230,7 +230,7 @@ def main():
                         rows=fe.read_rows(fe.DB,cutoff-900,cutoff)
                         out=evaluate(a,up,rows,engine,db,time.time(),reference)
                     except (OSError,RuntimeError,ValueError,KeyError,TypeError,AttributeError,OverflowError,sqlite3.Error,subprocess.SubprocessError) as e:
-                        out={'scope':SCOPE,'generated_utc':lp.utc(time.time()),'status':'BLOCKED','reason':str(e)[:150] if isinstance(e,ValueError) else type(e).__name__,'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'authorized_zero_count':0,'model_ready_windows':0,'scores':[]}
+                        out={'schema_version':1,'scope':SCOPE,'generated_utc':lp.utc(time.time()),'status':'BLOCKED','reason':str(e)[:150] if isinstance(e,ValueError) else type(e).__name__,'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'authorized_zero_count':0,'model_ready_windows':0,'scores':[]}
                     lp.atomic_json(STATE/'latest.json',out)
                     print(json.dumps({k:out.get(k) for k in ('status','reason','window_states','eligible_active_windows','new_scores','history_score_count','training_comparison_status','authorized_zero_count','live_scoring_ready')},sort_keys=True),flush=True)
                     if args.once:return int(out['status']=='BLOCKED')

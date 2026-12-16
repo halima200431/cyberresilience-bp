@@ -8,6 +8,10 @@ import json
 import math
 import os
 import subprocess
+import queue
+import threading
+import signal
+import time
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
@@ -72,34 +76,190 @@ def run(receipts):
     child_env = {k:v for k,v in os.environ.items() if not k.startswith(('SPLUNK_','API_TOKEN','N8N_','REVIEWER_'))}
     child = subprocess.Popen(command,cwd=LAB,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',env=child_env)
     print('Listening for NEW bank logs. Open the bank in your browser. Ctrl+C stops forwarding.',flush=True)
-    sent=0
-    try:
-        for line in child.stdout:
-            item=envelope(line)
-            if item is None: continue
+    BANK_BATCH_MAX = 50
+    BANK_FLUSH_SECONDS = 1.0
+
+    sent = 0
+    batch = []
+    deadline = None
+    stop_requested = False
+
+    messages = queue.Queue(maxsize=512)
+    reader_done = threading.Event()
+    reader_errors = []
+
+    def request_stop(signum, frame):
+        nonlocal stop_requested
+        stop_requested = True
+
+    def read_logs():
+        try:
+            for line in child.stdout:
+                if stop_requested:
+                    break
+
+                while not stop_requested:
+                    try:
+                        messages.put(line, timeout=0.2)
+                        break
+                    except queue.Full:
+                        continue
+        except (OSError, ValueError) as exc:
+            reader_errors.append(type(exc).__name__)
+        finally:
+            reader_done.set()
+
+    def flush():
+        nonlocal sent, deadline
+
+        if not batch:
+            return
+
+        outgoing = []
+
+        for item in batch:
             event_id = item['event']['observation_id']
-            if not receipts.begin(event_id):
-                print('Duplicate skipped:', event_id, flush=True)
-                continue
-            try:
-                send_envelopes([item])
-            except SplunkError as exc:
-                print(f'HEC delivery not confirmed; stopped after {sent} accepted events: {exc}',flush=True)
-                print('Check Splunk before any manual replay. No automatic retry.',flush=True)
+
+            if receipts.begin(event_id):
+                outgoing.append(item)
+
+        batch.clear()
+        deadline = None
+
+        if not outgoing:
+            return
+
+        tick = time.perf_counter()
+
+        # Keep uncertain deliveries pending. Never retry automatically.
+        send_envelopes(outgoing)
+
+        for item in outgoing:
+            receipts.accepted(item['event']['observation_id'])
+
+        sent += len(outgoing)
+
+        elapsed = round(
+            (time.perf_counter() - tick) * 1000, 2
+        )
+
+        print(
+            f'HEC accepted batch={len(outgoing)} '
+            f'total={sent} duration_ms={elapsed} '
+            f'queue={messages.qsize()}',
+            flush=True
+        )
+
+    def consume(line):
+        nonlocal deadline
+
+        item = envelope(line)
+
+        if item is None:
+            return
+
+        if not batch:
+            deadline = time.monotonic() + BANK_FLUSH_SECONDS
+
+        batch.append(item)
+
+        if len(batch) >= BANK_BATCH_MAX:
+            flush()
+
+    signals = [signal.SIGINT]
+
+    if hasattr(signal, 'SIGBREAK'):
+        signals.append(signal.SIGBREAK)
+
+    previous_handlers = {}
+
+    reader = threading.Thread(
+        target=read_logs,
+        daemon=True
+    )
+
+    try:
+        for sig in signals:
+            previous_handlers[sig] = signal.signal(
+                sig, request_stop
+            )
+
+        reader.start()
+
+        print(
+            'BANK_BATCH_MODE: max=50 flush=1s',
+            flush=True
+        )
+
+        while True:
+
+            if stop_requested:
+                reader.join(timeout=1)
+
+                while True:
+                    try:
+                        consume(messages.get_nowait())
+                    except queue.Empty:
+                        break
+
+                flush()
+
+                print(
+                    f'Graceful stop. HEC accepted={sent}',
+                    flush=True
+                )
+
+                return 0
+
+            if batch and time.monotonic() >= deadline:
+                flush()
+
+            if reader_done.is_set() and messages.empty():
+                flush()
+
+                print(
+                    f'Docker stream ended. accepted={sent}; '
+                    f'reader_errors={reader_errors}',
+                    flush=True
+                )
+
                 return 1
-            receipts.accepted(event_id)
-            sent+=1
-            print(f'HEC accepted #{sent}: {item["event"]["kind"]} {item["event"]["observation_id"]}',flush=True)
-        print(f'Docker log stream ended (exit={child.wait()}); accepted={sent}',flush=True)
+
+            try:
+                line = messages.get(timeout=0.2)
+            except queue.Empty:
+                continue
+
+            consume(line)
+
+    except SplunkError:
+        print(
+            'BLOCKED: HEC delivery uncertain. '
+            'Verify pending receipts manually. No retry.',
+            flush=True
+        )
+
         return 1
-    except KeyboardInterrupt:
-        print(f'Stopped. HEC accepted={sent}',flush=True)
-        return 0
+
     finally:
+        stop_requested = True
+
         if child.poll() is None:
             child.terminate()
-            try: child.wait(timeout=5)
-            except subprocess.TimeoutExpired: child.kill(); child.wait()
-        if child.stdout: child.stdout.close()
+
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+
+        if reader.is_alive():
+            reader.join(timeout=2)
+
+        if child.stdout and not reader.is_alive():
+            child.stdout.close()
+
+        for sig, handler in previous_handlers.items():
+            signal.signal(sig, handler)
 
 if __name__ == '__main__': raise SystemExit(main())

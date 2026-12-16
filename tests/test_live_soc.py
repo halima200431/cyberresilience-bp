@@ -91,3 +91,21 @@ def test_rf_capture_superseded_only_when_bank_rf_is_fresh(tmp_path):
     write(tmp_path,'rf_bank')
     h=s.snapshot(tmp_path,NOW)['health']
     assert h['rf_bank']['availability']=='FRESH' and h['rf_capture']['availability']=='SUPERSEDED' and h['rf_capture']['superseded_by']=='rf_bank'
+
+
+def test_v81_blocked_report_distinguished_from_invalid(tmp_path):
+    write(tmp_path,'v81',status='BLOCKED')
+    result=s.snapshot(tmp_path,NOW)
+    assert result['health']['v81']['availability']=='BLOCKED'
+    assert result['v81']['scorer_status']=='BLOCKED'
+    assert result['v81_review']['status']=='BLOCKED'
+
+def test_v81_no_active_windows_diagnostics(tmp_path):
+    write(tmp_path,'v81',status='NO_ELIGIBLE_ACTIVE_WINDOWS',
+          scores=[],window_states={'EMPTY_RECONCILED_NOT_SCORED':30},
+          reasons={},new_scores=0)
+    result=s.snapshot(tmp_path,NOW)
+    assert result['v81']['scorer_status']=='NO_ELIGIBLE_ACTIVE_WINDOWS'
+    assert result['v81']['window_states']=={'EMPTY_RECONCILED_NOT_SCORED':30}
+    assert result['v81']['new_scores']==0
+    assert result['v81']['current_scores']==[]

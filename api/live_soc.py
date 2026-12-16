@@ -132,6 +132,35 @@ def bank_rf_history(runtime, now):
             return result
     except (sqlite3.Error,OSError,ValueError):return None
 
+
+# RESILIX_V81_SYNC_REVIEW_V1
+def v81_audit_context(a, v, health):
+    audit=safe_stamp(a.get('generated_utc'))
+    consumed=safe_stamp(v.get('audit_generated_utc'))
+    aligned=bool(audit and consumed==audit and all(
+        health.get(k,{}).get('availability')=='FRESH'
+        for k in ('pipeline','features','coverage','v81')))
+    windows=rows(a.get('windows'),30)
+    result=[]
+    for name in ('suricata','tstat','wazuh','aminer'):
+        cap=obj(obj(a.get('sources')).get(name))
+        native=[count(obj(obj(obj(w).get('sources')).get(name)).get('native_count')) for w in windows]
+        indexed=[count(obj(obj(obj(w).get('sources')).get(name)).get('sqlite_count')) for w in windows]
+        result.append({'source':name,
+            'container_running':obj(cap.get('container')).get('running') is True if cap else None,
+            'read_usable':cap.get('read_usable') is True if cap else None,
+            'stable_overlap':obj(cap.get('continuity')).get('state')=='OBSERVED_OVERLAP_STABLE' if cap else None,
+            'native_count':sum(native) if windows and None not in native else None,
+            'sqlite_count':sum(indexed) if windows and None not in indexed else None})
+    return {'aligned':aligned,'audit_utc':audit,'score_audit_utc':consumed,
+            'scorer_utc':safe_stamp(v.get('generated_utc')),
+            'upstream_utc':safe_stamp(a.get('upstream_generated_utc')),
+            'cutoff_utc':safe_stamp(a.get('cutoff_utc')),
+            'window_count':len(windows) if a else None,
+            'observed_12_features':sum(obj(w).get('observed_feature_count')==12 for w in windows) if a else None,
+            'authorized_zero_count':count(a.get('authorized_zero_count')),
+            'sources':result,'coverage':'UNVERIFIED_PARTIAL','operational':False}
+
 def snapshot(runtime=RUNTIME, now=None):
     now=time.time() if now is None else now
     health={}; reports={}
@@ -186,9 +215,14 @@ def snapshot(runtime=RUNTIME, now=None):
             'supervision':read_status(runtime,now),'health':health,'pipeline':{'window_count':count(p.get('window_count')),'windows':windows,'total_inserted':counter(obj(p.get('counters')).get('total_inserted')),'quality':dict(quality),'sources':source,'events':events},
             'rf_experimental_archive':bank_rf_history(runtime,now),
             'v81_review':review_signal(runtime,reports,health,now),
+            'v81_audit_context':v81_audit_context(a,v,health),
             'features':{'window_count':count(f.get('window_count')),'fully_observed_windows':count(obj(f.get('v81')).get('fully_observed_windows')),'summary_mismatches':count(f.get('window_summary_mismatches'))},
             'coverage_audit':{'counts':counts(a.get('source_window_states'),('OBSERVED_RECORDS_RECONCILED','ZERO_IN_RECONCILED_SNAPSHOT','AWAITING_STABLE_OVERLAP','SOURCE_READ_UNRELIABLE')),'authorized_zero_count':count(a.get('authorized_zero_count'))},
-            'v81':{'current_scores':current,'history':history(runtime),'history_score_count':count(v.get('history_score_count')),'eligible_active_windows':count(v.get('eligible_active_windows')),'reference_available':v.get('training_comparison_status')=='DESCRIPTIVE_ONLY' if v else None},
+            'v81':{'scorer_status':health['v81']['reported_state'],
+                   'window_states':{k:count(n) for k,n in obj(v.get('window_states')).items()},
+                   'reasons':{k:count(n) for k,n in obj(v.get('reasons')).items()},
+                   'new_scores':count(v.get('new_scores')),
+                   'current_scores':current,'history':history(runtime),'history_score_count':count(v.get('history_score_count')),'eligible_active_windows':count(v.get('eligible_active_windows')),'reference_available':v.get('training_comparison_status')=='DESCRIPTIVE_ONLY' if v else None},
             'rf':{'bank_experiment':bank_rf_projection(reports['rf_bank'],now),'model_loaded':rf.get('model_integrity')=='VERIFIED_LOADED' if rf else None,'candidate_feature_count':count(c.get('candidate_feature_count')),'complete_candidate_flows':count(c.get('complete_candidate_flows')),'validation_counts':counts(validation.get('counts'),('NO_TCP_PAYLOAD','DATA_BEARING','INVALID')),'smoke_scores':synth,'matched_features':count(smoke.get('matched_features')),'different_features':count(smoke.get('different_features')),'missing_original_features':1 if smoke.get('missing_original_features')==['Fwd Header Length.1'] else None}}
 
 bearer=HTTPBearer(auto_error=False)
