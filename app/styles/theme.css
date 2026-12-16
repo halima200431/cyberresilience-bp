@@ -67,3 +67,38 @@ button:focus-visible,a:focus-visible,input:focus-visible,label:focus-within{outl
 @media(max-width:1100px){[data-testid="stMainBlockContainer"],.main .block-container{padding-left:1.6rem;padding-right:1.6rem}.studio-brand{font-size:14px}.st-key-studio_header label[data-baseweb="radio"]{padding:.3rem .45rem}}
 @media(max-width:760px){[data-testid="stMainBlockContainer"],.main .block-container{padding:3.5rem 1rem 2rem}.studio-hero-copy h1{font-size:2.7rem!important}.studio-hero-copy{padding:.5rem 0}.studio-orbit{max-width:440px}.studio-orbit-caption{padding:8px 12px}.timeline{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+/* Studio V6 Centre: native controls, original palette. */
+.st-key-studio_header [data-testid="stButton"] button{font-size:.82rem;padding:.45rem .35rem;min-height:2.5rem;border-radius:9px;white-space:normal}
+.st-key-studio_header [data-testid="stButton"] button[kind="secondary"]{background:transparent;border-color:transparent;color:var(--muted)}
+.st-key-studio_header [data-testid="stButton"] button[kind="primary"]{background:var(--mint);color:var(--deep);border-color:var(--border)}
+.st-key-v6_proofstrip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:1.5rem 0;margin:1rem 0 2rem}
+.studio-orbit{position:relative}.studio-orbit-caption{align-self:flex-end;background:var(--white);box-shadow:var(--shadow)}
+
+/* Suppression de la barre native Streamlit */
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+[data-testid="stStatusWidget"],
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"],
+#MainMenu,
+footer {
+    display: none !important;
+}
+
+/* Positionnement de la navigation */
+[data-testid="stMainBlockContainer"],
+.block-container {
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+}
+
+
+/* Studio V6 — pages internes */
+.soc-head{padding:1.4rem 0 1rem!important;margin-bottom:.5rem!important;border-bottom:1px solid var(--line)}
+.soc-head h1{font-size:clamp(2rem,4vw,3.5rem)!important;letter-spacing:-.045em;line-height:1.1}
+[data-testid="stMetric"]{min-height:100px;box-shadow:var(--studio-shadow)}
+[data-testid="stExpander"]{margin:.2rem 0}
+[data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px!important}
+[data-testid="stMainBlockContainer"]{padding-top:1rem!important}

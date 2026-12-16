@@ -15,7 +15,8 @@ def render(api, alerts):
     selected_alert,selected_incident=context.selected_alert,context.selected_incident
     try:
         alert=selected_alert()
-        st.json(alert)
+        with st.expander('Preuve de l’alerte'):
+            st.json(alert)
         existing=next((i for i in api.get('/api/v1/dashboard/incidents',limit=1000) if i['alert_id']==alert['alert_id']),None)
         iid=existing['incident_id'] if existing else incident_id(alert)
         if existing:
@@ -33,7 +34,11 @@ def render(api, alerts):
                 section('RISK POSITION','Position du risque inhérent','Impact et probabilité retournés par le moteur GRC. Aucun score graphique recalculé.')
                 risk_position(assessment,'risk_position')
             st.caption('Score résiduel : non fourni par ce contrat. Criticité métier : '+str(ctx.get('business_criticality','Non disponible')))
-            st.subheader('Impact métier et continuité'); table([{'Indicateur':k,'Valeur':str(v)} for k,v in ctx.items()]); st.subheader('Évaluation GRC'); table([evaluation['assessment']]); st.subheader('Décision OPA'); table([dec]); st.caption('Provenance : snapshot persisté' if existing else 'Provenance : réponse GRC / OPA observée pendant cette session')
+            with st.expander('Impact métier et évaluation GRC'):
+                table([{'Indicateur':k,'Valeur':str(v)} for k,v in ctx.items()]); table([evaluation['assessment']])
+            st.subheader('Décision OPA')
+            table([dec])
+            st.caption('Provenance : snapshot persisté' if existing else 'Provenance : réponse GRC / OPA observée pendant cette session')
             if existing: st.info(f'Incident déjà persisté : {iid}. Consulter SOAR.')
             elif evaluation.get('soar_payload'):
                 st.warning('Revue de crise recommandée ; création explicite nécessaire. Aucun PCA/PRA réel.')
