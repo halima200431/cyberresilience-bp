@@ -14,7 +14,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from jsonschema import ValidationError as SchemaError
 from .schemas import ROOT, Alert, DetectionRequest, DetectionResult, Health, validator
 from .proactive_routes import initialize_surveillance, register_surveillance
-from .soc_grc import register_soc_grc, validate_v81_link, QualificationError
+from .soc_grc import register_soc_grc, validate_v81_link, validate_live_prealert_link, QualificationError
+from .prealert_bridge import initialize_prealert_qualifications, register_prealert_routes
 from .business_priority import register_business_priority
 from .prediction import Predictor
 from .database import Database, Conflict
@@ -98,6 +99,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         app.state.database.initialize()
         app.state.reviewer_auth = ReviewerAuth()
         initialize_surveillance(app.state.database)
+        initialize_prealert_qualifications(app.state.database)
         app.state.soar_repository = SoarRepository(app.state.database)
         app.state.soar_repository.initialize()
         app.state.soar_dispatcher = SoarDispatcher()
@@ -191,7 +193,10 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
             raise ApiError(422, 'VALIDATION_ERROR', 'Invalid alert contract') from None
         verify_service(request, payload.service_id)
         try:
-            validate_v81_link(request.app.state.database, data)
+            if data.get('alert_id', '').startswith('ALT-LIVE-'):
+                validate_live_prealert_link(request.app.state.database, data)
+            else:
+                validate_v81_link(request.app.state.database, data)
         except QualificationError:
             raise ApiError(422, 'VALIDATION_ERROR', 'Missing or inconsistent V8.1 qualification context') from None
         result, created = request.app.state.database.record_alert(data)
@@ -344,6 +349,7 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         })
 
     register_surveillance(app, authorized, verify_service, ApiError)
+    register_prealert_routes(app, authorized, ApiError, documented_errors)
     evaluate_soc_incident = register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, documented_errors)
     register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_errors)
     register_business_priority(app, authorized, evaluate_registered_risk, evaluate_soc_incident, ApiError, documented_errors)
