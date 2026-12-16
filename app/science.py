@@ -75,39 +75,43 @@ def render():
         st.warning('Résultats indisponibles. Relancer scripts/validation.py.');return
     df=summary(d)
     if key=='reseau':
-        st.caption(f"AIT-Netflow et AIT-Alerts · Wheeler et Wilson déjà étudiés · {d['evaluated']} fenêtres évaluées sur {d['total']} actives. Quatre frontières exclues. Priorités après persistance pour V8.1. Règle reproduite hors ligne.")
+        cols=st.columns(3)
+        for col,label,value in zip(cols,['MTTD règles (rejeu)','MTTD V8.1 (rejeu)','Gain moyen apparié'],[d['methods']['rules']['MTTD_s'],d['methods']['ai']['MTTD_s'],d['methods']['ai']['gain_s']]):col.metric(label,f'{value:.0f} s')
+        st.info('Deux épisodes appariés : résultat historique, non généralisable à la banque. La latence de disponibilité en direct est une mesure distincte.')
+    if key=='reseau':
+        st.write(f"AIT-Netflow et AIT-Alerts · Wheeler et Wilson déjà étudiés · {d['evaluated']} fenêtres évaluées sur {d['total']} actives. Quatre frontières exclues. Priorités après persistance pour V8.1. Règle reproduite hors ligne.")
         show(px.bar(df,x='MTTD_s',y='Méthode',orientation='h',text_auto=True,
                     labels={'MTTD_s':'Délai moyen apparié (s)'},color_discrete_sequence=COLORS),'mttd')
         t=timeline(d)
         for k in ['T0','T1','T2','T3']:
             t[k]=pd.to_datetime(t[k],unit='s',utc=True)
         st.dataframe(t,hide_index=True)
-        st.caption('UTC · T0 début annoté · T1 V8.1 · T2 règle · T3 phase critique. T4 à T7 non observés sur ces traces. Les 101 s de la simulation séparée mesurent l’approbation. Le respect du RTO reste à vérifier.')
-        st.caption('FP/h par heure active hors cible. La réduction est une fraction. Les délais logiques excluent la collecte et le calcul.')
+        st.write('UTC · T0 début annoté · T1 V8.1 · T2 règle · T3 phase critique. T4 à T7 non observés sur ces traces. Les 101 s de la simulation séparée mesurent l’approbation. Le respect du RTO reste à vérifier.')
+        st.write('FP/h par heure active hors cible. La réduction est une fraction. Les délais logiques excluent la collecte et le calcul.')
         with st.expander('Banque · contrôles après redémarrage du 15 décembre'):
             try:
                 review=read('controle_reprise')
                 runs=[read('continu-1797307320'),read('continu-1797307414')]
-                st.caption('Six fenêtres de recette. Les délais de disponibilité ne mesurent pas le MTTD.')
+                st.write('Six fenêtres de recette. Les délais de disponibilité ne mesurent pas le MTTD.')
                 frame=pd.DataFrame([s for run in runs for s in run['scores']])
                 st.dataframe(frame[['window_end_utc','close_to_pipeline_s','pipeline_to_audit_s','audit_to_transform_s',
                                     'transform_and_inference_ms','window_end_to_score_seconds']],hide_index=True)
-                st.caption('Dernier rapprochement de recette. Une fraction absente indique un dénominateur nul ou inconnu.')
+                st.write('Dernier rapprochement de recette. Une fraction absente indique un dénominateur nul ou inconnu.')
                 st.dataframe(pd.DataFrame(runs[-1]['delivery']).T)
-                st.caption(f"Wazuh · {review['wazuh']['identical_in_store']} alertes identiques au fichier du jour lors du contrôle distinct. Couverture exhaustive non certifiée.")
-            except (OSError,KeyError,ValueError):st.caption('Pièces de reprise indisponibles.')
+                st.write(f"Wazuh · {review['wazuh']['identical_in_store']} alertes identiques au fichier du jour lors du contrôle distinct. Couverture exhaustive non certifiée.")
+            except (OSError,KeyError,ValueError):st.write('Pièces de reprise indisponibles.')
         st.markdown('**Robustesse sur les six plis de développement**')
-        st.caption('Les objectifs de rappel et de F1 échouent sur les deux protocoles. La calibration seule sélectionne sa politique dans chaque pli. La sélection agrégée réutilise les validations.')
+        st.write('Les objectifs de rappel et de F1 échouent sur les deux protocoles. La calibration seule sélectionne sa politique dans chaque pli. La sélection agrégée réutilise les validations.')
         try:st.dataframe(development(),hide_index=True)
         except (OSError,KeyError,ValueError):st.warning('Résultats de développement indisponibles.')
     else:
-        st.caption(f"Friday · {d['kept']} flux de test sur {d['test']}. Même capture que l’entraînement. {d['temporal_training_matches']} lignes horodatées recoupent l’entraînement. MTTD et FP/h indisponibles.")
+        st.write(f"Friday · {d['kept']} flux de test sur {d['test']}. Même capture que l’entraînement. {d['temporal_training_matches']} lignes horodatées recoupent l’entraînement. MTTD et FP/h indisponibles.")
         try:
             mon=read('monday')
-            st.caption(f"Monday · contrôle E0 sur trafic bénin · {mon['FP']} faux positifs sur {mon['scored']} flux hors recouvrement Friday ({mon['FPR']:.4%}). Aucun positif annoté pour calculer le rappel.")
-        except (OSError,KeyError,ValueError):st.caption('Contrôle Monday indisponible.')
+            st.write(f"Monday · contrôle E0 sur trafic bénin · {mon['FP']} faux positifs sur {mon['scored']} flux hors recouvrement Friday ({mon['FPR']:.4%}). Aucun positif annoté pour calculer le rappel.")
+        except (OSError,KeyError,ValueError):st.write('Contrôle Monday indisponible.')
     st.dataframe(df,hide_index=True)
-    st.caption('Matrices par méthode · TN et FP sur les négatifs, FN et TP sur les positifs. Inférence en ms pour le lot complet. Aires sur scores bruts, courbes échantillonnées.')
+    st.write('Matrices par méthode · TN et FP sur les négatifs, FN et TP sur les positifs. Inférence en ms pour le lot complet. Aires sur scores bruts, courbes échantillonnées.')
     for col,k in zip(st.columns(2),['ROC','PR']):
         with col:
             st.markdown('**'+('ROC' if k=='ROC' else 'Précision et rappel')+'**')
@@ -119,7 +123,7 @@ def render():
         try:
             if key=='reseau':
                 bank=read('bank-1797305662')
-                st.caption('Expérience isolée, sans attribution à la requête. Couverture partielle. Aucun zéro certifié.')
+                st.write('Expérience isolée, sans attribution à la requête. Couverture partielle. Aucun zéro certifié.')
                 st.dataframe(pd.DataFrame(bank['event_to_index_latency']).T)
                 st.dataframe(pd.DataFrame(bank['scores'])[['window_end_utc','scored_utc','close_to_pipeline_s',
                              'pipeline_to_audit_s','audit_to_transform_s','transform_and_inference_ms','window_end_to_score_seconds']],hide_index=True)
@@ -127,14 +131,14 @@ def render():
                 for k,v in d['reference']['features'].items():
                     b=bank['bank_snapshot_active_distribution'][k]
                     comparison.append(dict(variable=k,médiane_AIT=v['p50'],p95_AIT=v['p95'],médiane_banque=b['p50'],p95_banque=b['p95']))
-                st.caption('Quatre fenêtres actives locales. Comparaison descriptive, sans preuve d’équivalence.')
+                st.write('Quatre fenêtres actives locales. Comparaison descriptive, sans preuve d’équivalence.')
                 st.dataframe(pd.DataFrame(comparison),hide_index=True)
             else:
                 bank=read('rf_capture')
-                st.caption(f"{bank['capture_end_utc']} · {bank['frames']} trames · {bank['scored_flows']} flux expérimentaux · {bank['batch_inference_ms']:.2f} ms")
+                st.write(f"{bank['capture_end_utc']} · {bank['frames']} trames · {bank['scored_flows']} flux expérimentaux · {bank['batch_inference_ms']:.2f} ms")
                 st.dataframe(pd.DataFrame(bank['scores']),hide_index=True)
-                st.caption('Trace synthétique distincte · 52 concordances, 25 écarts et une colonne absente.')
-                st.caption('Le diagnostic hors ligne reproduit les 77 valeurs modernes sur cette trace après adaptation. Les sous-flux historiques sont différents. Le contrôle bancaire suivant utilise la division entière pour Down/Up Ratio.')
+                st.write('Trace synthétique distincte · 52 concordances, 25 écarts et une colonne absente.')
+                st.write('Le diagnostic hors ligne reproduit les 77 valeurs modernes sur cette trace après adaptation. Les sous-flux historiques sont différents. Le contrôle bancaire suivant utilise la division entière pour Down/Up Ratio.')
                 st.dataframe(pd.DataFrame(read('rf_reprise')['scores']),hide_index=True)
                 st.dataframe(pd.DataFrame(read('rf_differences')['differences']),hide_index=True)
         except (KeyError,ValueError,OSError):

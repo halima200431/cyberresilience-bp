@@ -95,7 +95,7 @@ def read_snapshot(path, now):
     if any(s[k] is not False for k in ('live_scoring_ready','rf_ready','v81_ready')): raise ValueError('unexpected upstream readiness')
     generated=timestamp(s['generated_utc']); cutoff=timestamp(s['cutoff_utc'])
     if not -5<=now-generated<=MAX_AGE: raise ValueError('upstream snapshot stale or future')
-    if s['window_seconds']!=30 or s['holdback_seconds']!=60 or cutoff!=int((generated-60)//30)*30: raise ValueError('window contract mismatch')
+    if s['window_seconds']!=30 or s['holdback_seconds'] not in (30,60) or cutoff!=int((generated-s['holdback_seconds'])//30)*30: raise ValueError('window contract mismatch')
     windows=s['windows']
     if not isinstance(windows,list) or len(windows)!=s['window_count'] or len(windows)>30: raise ValueError('invalid window count')
     prev=cutoff-930

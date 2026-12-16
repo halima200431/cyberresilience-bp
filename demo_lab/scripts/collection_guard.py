@@ -30,7 +30,7 @@ def single_writer(path):
 class Receipts:
     def __init__(self, path):
         self.db = sqlite3.connect(path)
-        self.db.execute("CREATE TABLE IF NOT EXISTS deliveries (id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK(state IN ('pending','accepted')))")
+        self.db.execute("CREATE TABLE IF NOT EXISTS deliveries (id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK(state IN ('pending','accepted','unconfirmed_closed')))")
         self.db.commit()
     def __enter__(self): return self
     def __exit__(self, *args): self.db.close()

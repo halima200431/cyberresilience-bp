@@ -55,7 +55,7 @@ def test_missing_header():
 
 def test_receipts_persist_and_duplicate(tmp_path):
     now=time.time(); item=m.pack('suricata','stats',now,{},['test']); sent=[]
-    def snap(runtime,source,issues):
+    def snap(runtime,source,issues,aminer_since=None):
         if source=='suricata': yield item; yield item
     with patch.object(m,'snapshot',snap):
         with Receipts(tmp_path/'r.db') as rec:
@@ -69,7 +69,7 @@ def test_receipts_persist_and_duplicate(tmp_path):
 
 def test_uncertain_delivery_stops(tmp_path):
     now=time.time(); item=m.pack('suricata','stats',now,{},['test']); attempts=[]
-    def snap(runtime,source,issues):
+    def snap(runtime,source,issues,aminer_since=None):
         if source=='suricata': yield item
     def send(batch): attempts.append(1); raise SplunkError('uncertain')
     with patch.object(m,'snapshot',snap), Receipts(tmp_path/'r.db') as rec:
@@ -78,13 +78,13 @@ def test_uncertain_delivery_stops(tmp_path):
 
 def test_dry_run_does_not_publish(tmp_path):
     now=time.time(); item=m.pack('suricata','stats',now,{},['test'])
-    with patch.object(m,'snapshot',lambda r,s,i:iter([item]) if s=='suricata' else iter([])):
+    with patch.object(m,'snapshot',lambda r,s,i,aminer_since=None:iter([item]) if s=='suricata' else iter([])):
         result=m.run_cycle(tmp_path,now-1)
     assert result['suricata']['counts']['in_period']==1
     assert not list(tmp_path.iterdir())
 
 def test_source_missing_reported(tmp_path):
-    with patch.object(m,'docker_text',side_effect=RuntimeError('missing')):
+    with patch.object(m,'docker_text',side_effect=RuntimeError('missing')), patch.object(m,'wazuh_snapshot',side_effect=RuntimeError('missing')):
         r=m.run_cycle(tmp_path,0)
     assert r['suricata']['issues']['source_read_error_FileNotFoundError']==1
     assert r['wazuh']['issues']['source_read_error_RuntimeError']==1

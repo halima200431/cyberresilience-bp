@@ -157,8 +157,9 @@ def summarize(rows):
     if not used['wazuh'] or not used['aminer']: features['alerts']=None
     return {'observed_source_counts':{s:source_counts.get(s,0) for s in FIELDS},'observed_kinds':dict(kinds),'quality_counts':dict(quality),'candidate_observed_features':{k:features[k] for k in FEATURES},'feature_records_used':dict(used),'feature_issues':dict(issues),'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'status':'DIAGNOSTIC_ONLY'}
 
-def snapshot(db, now, report, state='RUNNING'):
-    cutoff=int((now-HOLD)//WIDTH)*WIDTH; start=cutoff-HORIZON
+def snapshot(db, now, report, state='RUNNING', holdback=HOLD):
+    if holdback not in (30,60): raise ValueError('invalid holdback')
+    cutoff=int((now-holdback)//WIDTH)*WIDTH; start=cutoff-HORIZON
     rows=[json.loads(r[0]) for r in db.execute('SELECT data FROM observations WHERE event_time>=? AND event_time<? ORDER BY event_time,id',(start,now))]
     buckets=defaultdict(list)
     for x in rows:
@@ -166,7 +167,7 @@ def snapshot(db, now, report, state='RUNNING'):
     windows=[dict(start=t,end=t+WIDTH,**summarize(v)) for t,v in sorted(buckets.items())]
     latest={s:None for s in FIELDS}
     for x in rows: latest[x['source']]=utc(x['event_time'])
-    return {'schema_version':1,'scope':'LOCAL_BANK_DIAGNOSTIC_ONLY','state':state,'generated_utc':utc(now),'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'rf_ready':False,'v81_ready':False,'cursor_index_epoch':cursor(db,0),'window_seconds':WIDTH,'holdback_seconds':HOLD,'window_count':len(windows),'cutoff_utc':utc(cutoff),'latest_event_by_source':latest,'cycle':report,'counters':dict(db.execute("SELECT key,value FROM meta WHERE key LIKE 'total_%'")),'windows':windows,'recent_observations':rows[-100:],'limitations':['No model inference or publication to API/HEC.','Source activity is not certified coverage; zero observed events is not proof of absence.','Observed feature counts are partial, not model inputs; technical IDS relay retained as in training contract.','Windows are revisable for late observations; no empty windows synthesized.','RF 78-feature input unavailable from the existing collector.','Splunk search and collector coverage are bounded; no guarantee of lossless delivery.']}
+    return {'schema_version':1,'scope':'LOCAL_BANK_DIAGNOSTIC_ONLY','state':state,'generated_utc':utc(now),'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'rf_ready':False,'v81_ready':False,'cursor_index_epoch':cursor(db,0),'window_seconds':WIDTH,'holdback_seconds':holdback,'window_count':len(windows),'cutoff_utc':utc(cutoff),'latest_event_by_source':latest,'cycle':report,'counters':dict(db.execute("SELECT key,value FROM meta WHERE key LIKE 'total_%'")),'windows':windows,'recent_observations':rows[-100:],'limitations':['No model inference or publication to API/HEC.','Source activity is not certified coverage; zero observed events is not proof of absence.','Observed feature counts are partial, not model inputs; technical IDS relay retained as in training contract.','Windows are revisable for late observations; no empty windows synthesized.','RF 78-feature input unavailable from the existing collector.','Splunk search and collector coverage are bounded; no guarantee of lossless delivery.']}
 
 def atomic_json(path, data):
     tmp=path.with_suffix('.tmp')
@@ -269,7 +270,20 @@ def search_local(pin,auth,spl):
         if len(raw)>16*1024*1024: raise PipelineError('response size limit')
         data=json.loads(raw)
         if not isinstance(data,dict) or data.get('preview') not in (False,None) or not isinstance(data.get('results'),list): raise PipelineError('unexpected search response')
-        if any(str(m.get('type','')).upper() in ('ERROR','WARN','WARNING','FATAL') for m in data.get('messages',[]) if isinstance(m,dict)): raise PipelineError('Splunk search warning/error; inspect local search')
+        for m in data.get('messages', []):
+            if not isinstance(m, dict):
+                raise PipelineError('Unexpected Splunk message')
+            level = str(m.get('type', '')).upper()
+            message = str(m.get('text', ''))
+            if level in ('WARN', 'WARNING'):
+                if (
+                    message.startswith('Configuration initialization for /opt/splunk/etc took longer than expected')
+                    and 'when dispatching a search' in message
+                ):
+                    print('SPLUNK_WARNING: slow configuration initialization', flush=True)
+                    continue
+            if level in ('ERROR', 'WARN', 'WARNING', 'FATAL'):
+                raise PipelineError('Splunk search warning/error; inspect local search')
         if len(data['results'])>LIMIT: raise PipelineError('Search cap reached; checkpoint unchanged')
         return data['results']
     finally: c.close()
@@ -283,7 +297,7 @@ def retryable_search_error(exc):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--interval',type=int,default=15); p.add_argument('--once',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--interval',type=int,default=15); p.add_argument('--once',action='store_true'); p.add_argument('--holdback',type=int,choices=(30,60),default=60); a=p.parse_args()
     if not 10<=a.interval<=120: p.error('interval 10..120 seconds')
     STATE.mkdir(parents=True,exist_ok=True)
     try:
@@ -299,7 +313,7 @@ def main():
             failures=0
             try:
                 while True:
-                    now=time.time(); end=min(cursor(db,int(now)-HORIZON)+300,int(now)-5); cur=cursor(db,int(now)-HORIZON)
+                    cycle_tick=time.monotonic(); now=time.time(); end=min(cursor(db,int(now)-HORIZON)+300,int(now)-5); cur=cursor(db,int(now)-HORIZON)
                     if cur>int(now)-5 or now-cur>86400: raise PipelineError('checkpoint outside recovery range; preserve state for review')
                     try:
                         # Refresh the bank horizon before each recovery slice. Preserve
@@ -315,7 +329,7 @@ def main():
                         report.update(search_ms=(read-tick)*1000,ingest_ms=(time.perf_counter()-read)*1000,
                                       recovery_recent=recent,backlog_s=int(now)-5-end)
                         # No automatic deletion of observations. Bound disk growth and stop explicitly.
-                        snap=snapshot(db,time.time(),report)
+                        snap=snapshot(db,time.time(),report,holdback=a.holdback)
                         atomic_json(STATE/'latest.json',snap)
                         failures=0
                         print(canonical({'status':'DIAGNOSTIC_ONLY','read':len(rows),**report,'windows':snap['window_count'],'sources':snap['latest_event_by_source'],'live_scoring_ready':False}),flush=True)
@@ -324,12 +338,12 @@ def main():
                         failures+=1
                         info={'error_type':type(exc).__name__,'consecutive_failures':failures,
                               'reason':str(exc) if type(exc) is PipelineError else 'transport or parsing error'}
-                        atomic_json(STATE/'latest.json',snapshot(db,time.time(),info,'BLOCKED'))
+                        atomic_json(STATE/'latest.json',snapshot(db,time.time(),info,'BLOCKED',holdback=a.holdback))
                         if a.once or not retryable_search_error(exc):raise
                         time.sleep(min(60,a.interval*failures))
                         continue
                     if a.once: break
-                    time.sleep(a.interval if end>=int(now)-5 else 1)
+                    time.sleep(max(1,a.interval-(time.monotonic()-cycle_tick)) if end>=int(now)-5 else 1)
             finally: db.close()
     except KeyboardInterrupt:
         print('Stopped; SQLite retained. Snapshot timestamp must be checked by consumers.'); return 0

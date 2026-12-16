@@ -62,28 +62,28 @@ def test_cross_generation_horizon(tmp_path):
 def item():
     return c.native.suricata({'event_type':'stats','timestamp':T,'stats':{'decoder':{'pkts':10}}})
 
-def test_suricata_identical(monkeypatch):
+def test_suricata_identical(monkeypatch,tmp_path):
     e=item(); monkeypatch.setattr(c.native,'snapshot',lambda *a:iter([e,copy.deepcopy(e)]))
-    rows,issues,count,d=c.native_rows('suricata',T-60,T+30,{})
+    rows,issues,count,d=c.native_rows('suricata',T-60,T+30,{},tmp_path)
     assert len(rows)==1 and not issues and count==2 and d['identical_duplicates_collapsed']==1
 
-def test_suricata_conflicting(monkeypatch):
+def test_suricata_conflicting(monkeypatch,tmp_path):
     e=item(); other=copy.deepcopy(e); other['event']['decoder_pkts']=11
     monkeypatch.setattr(c.native,'snapshot',lambda *a:iter([e,other]))
-    rows,issues,count,d=c.native_rows('suricata',T-60,T+30,{})
+    rows,issues,count,d=c.native_rows('suricata',T-60,T+30,{},tmp_path)
     assert len(rows)==1 and issues['conflicting_native_identity']==1 and d['conflicting_duplicates']==1
 
-def test_other_duplicate_not_ignored(monkeypatch):
+def test_other_duplicate_not_ignored(monkeypatch,tmp_path):
     e=c.native.wazuh({'timestamp':T,'rule':{'description':'test','level':1}})
     monkeypatch.setattr(c.native,'snapshot',lambda *a:iter([e,e]))
-    _,issues,_,_=c.native_rows('wazuh',T-60,T+30,{})
+    _,issues,_,_=c.native_rows('wazuh',T-60,T+30,{},tmp_path)
     assert issues['duplicate_native_identity']==1
 
-def test_suricata_invalid_still_blocks(monkeypatch):
+def test_suricata_invalid_still_blocks(monkeypatch,tmp_path):
     def snap(runtime,source,issues):
         issues['partial_line']+=1; yield item()
     monkeypatch.setattr(c.native,'snapshot',snap)
-    _,issues,_,_=c.native_rows('suricata',T-60,T+30,{})
+    _,issues,_,_=c.native_rows('suricata',T-60,T+30,{},tmp_path)
     assert issues['partial_line']==1
 
 def test_collect_still_no_authorized_zero(tmp_path,monkeypatch):
