@@ -22,15 +22,16 @@ def observations(rows,now,threshold):
     for r in sorted(rows,key=lambda x:x['window_end_utc']):
         end=pd.Timestamp(r['window_end_utc'])
         calc=pd.Timestamp(r['scored_utc'])
-        if last is None or (end-last).total_seconds()!=30:
-            trigger=None
-        if r['score']>threshold:
-            trigger=end
         delay=(calc-end).total_seconds()
         age=(now-end).total_seconds()
         fresh=0<=delay<=age<=180
-        result.append(dict(r,age_s=round(age),recent=fresh,
-                           prioritaire=trigger is not None and (end-trigger).total_seconds()<=120))
+        if not fresh or last is None or (end-last).total_seconds()!=30:
+            trigger=None
+        raw=r['score']>threshold
+        if fresh and raw:
+            trigger=end
+        result.append(dict(r,age_s=round(age),recent=fresh,raw_threshold=raw,
+                           prioritaire=fresh and trigger is not None and (end-trigger).total_seconds()<=120))
         last=end
     return result
 

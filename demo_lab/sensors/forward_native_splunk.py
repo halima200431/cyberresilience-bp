@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from datetime import datetime, timezone
 from getpass import getpass
+from functools import lru_cache
 import hashlib
 import ipaddress
 import json
@@ -28,6 +29,7 @@ SOURCES = ('suricata', 'tstat', 'wazuh', 'aminer')
 MAX_FILE = 64 * 1024 * 1024
 MAX_TOTAL = 128 * 1024 * 1024
 MAX_DOCKER_LINES = 5000
+AMINER_MAX_DOCKER_LINES = 50000
 MAX_EVENT = 1024 * 1024
 
 
@@ -122,10 +124,16 @@ def aminer(obj):
     return pack('aminer','analysis_observation',t,fields,[t,digest(canonical(obj))])
 
 
+@lru_cache(maxsize=128)
+def cached_flow_schema(header, kind):
+    # flow_event reads the schema without mutating it.
+    return flow_schema(header, kind)
+
+
 def tstat(line, header, kind):
     row = line.split()
     if len(row) != len(header): raise ValueError('wrong column count')
-    t, src, dst, port, _ = flow_event(dict(zip(header,row)),flow_schema(header,kind),kind)
+    t, src, dst, port, _ = flow_event(dict(zip(header,row)),cached_flow_schema(tuple(header),kind),kind)
     return pack('tstat','flow_observation',t,{'flow_kind':kind,'src_ip':endpoint(src),
         'dest_ip':endpoint(dst),'dest_port':port,'quality':'NATIVE_FLOW_PARTIAL',
         'time_basis':'flow_end'},[kind,row])
@@ -150,8 +158,13 @@ def json_lines(text, parser, issues):
 
 def aminer_records(text, issues):
     dec = json.JSONDecoder(); pos = 0
-    while (m := re.search(r'(?m)^\{', text[pos:])) is not None:
-        pos += m.start()
+    pattern = re.compile(r'(?m)^\{')
+    while pos < len(text):
+        # Preserve the legacy slice-start match without copying the remaining log.
+        if text[pos] != '{':
+            m = pattern.search(text, pos)
+            if m is None: break
+            pos = m.start()
         try: obj,end = dec.raw_decode(text,pos)
         except ValueError:
             issues['unparsed_json'] += 1; pos += 1; continue
@@ -191,12 +204,116 @@ def docker_text(*args):
     data = p.stdout + (b'\n'+p.stderr if args[0]=='logs' and p.stderr else b'')
     if len(data)>MAX_FILE: raise ValueError('docker output limit')
     text=data.decode('utf-8-sig',errors='strict')
-    return text, len(text.splitlines()) >= MAX_DOCKER_LINES
+    if (args[0] == 'logs'
+            and args[-1] == 'resilix-bank-sensors-aminer-1'
+            and '--since' in args
+            and '--tail' not in args):
+        return text, False
+    return text, len(text.splitlines()) >= (AMINER_MAX_DOCKER_LINES if args[-1] == 'resilix-bank-sensors-aminer-1' else MAX_DOCKER_LINES)
 
 
-def snapshot(runtime, source, issues):
+def suricata_file(path, issues):
+    """Bounded streaming of a fixed-length snapshot; no cursor or data mutation."""
+    with path.open('rb') as f:
+        size = os.fstat(f.fileno()).st_size
+        if size > MAX_FILE:
+            raise ValueError('file limit; archive with operator before continuing')
+        remaining = size
+        first = True
+        while remaining:
+            raw = f.readline(min(remaining, MAX_EVENT+4))
+            if not raw:
+                raise ValueError('suricata file truncated during snapshot')
+            remaining -= len(raw)
+            if not raw.endswith(b'\n'):
+                if remaining:
+                    issues['oversized_record'] += 1
+                    # Do not parse fragments as independent records.
+                    while remaining and not raw.endswith(b'\n'):
+                        raw = f.readline(min(remaining, MAX_EVENT+4))
+                        if not raw: raise ValueError('suricata file truncated during snapshot')
+                        remaining -= len(raw)
+                else:
+                    issues['partial_line'] += 1
+                first = False
+                continue
+            text = raw.decode('utf-8-sig' if first else 'utf-8', errors='strict')
+            first = False
+            yield from json_lines(text, suricata, issues)
+        if os.fstat(f.fileno()).st_size < size:
+            raise ValueError('suricata file truncated during snapshot')
+
+
+
+def wazuh_snapshot(issues):
+    """Bounded, read-only Wazuh file snapshot."""
+
+    script = """
+set -eu
+p=/var/ossec/logs/alerts/alerts.json
+
+before=$(stat -c '%d:%i %s' "$p")
+set -- $before
+identity=$1
+size=$2
+
+[ "$size" -le 67108864 ] || exit 42
+
+printf '%s\\n' "$size"
+head -c "$size" "$p"
+
+after=$(stat -c '%d:%i %s' "$p")
+set -- $after
+
+[ "$1" = "$identity" ] || exit 43
+[ "$2" -ge "$size" ] || exit 43
+"""
+
+    env = {
+        k: v for k, v in os.environ.items()
+        if not k.startswith(
+            ('SPLUNK_', 'API_TOKEN', 'N8N_', 'REVIEWER_')
+        )
+    }
+
+    result = subprocess.run(
+        [
+            'docker', 'exec',
+            'resilix-bank-sensors-wazuh-1',
+            'sh', '-c', script
+        ],
+        capture_output=True,
+        timeout=20,
+        env=env
+    )
+
+    if result.returncode == 42:
+        raise ValueError('Wazuh file size limit')
+
+    if result.returncode == 43:
+        raise ValueError('Wazuh rotation during snapshot')
+
+    if result.returncode or result.stderr:
+        raise RuntimeError('Wazuh snapshot unavailable')
+
+    header, separator, data = result.stdout.partition(b'\n')
+
+    if not separator:
+        raise ValueError('Missing Wazuh snapshot header')
+
+    size = int(header)
+
+    if size != len(data) or size > MAX_FILE:
+        raise ValueError('Incomplete Wazuh snapshot')
+
+    text = data.decode('utf-8-sig', errors='strict')
+
+    yield from json_lines(text, wazuh, issues)
+
+
+def snapshot(runtime, source, issues, *, aminer_since=None):
     if source=='suricata':
-        yield from json_lines(read_file(runtime/'suricata'/'eve.json'),suricata,issues)
+        yield from suricata_file(runtime/'suricata'/'eve.json',issues)
     elif source=='tstat':
         total=0
         for basename,kind in NATIVE.items():
@@ -207,11 +324,21 @@ def snapshot(runtime, source, issues):
                 if total>MAX_TOTAL: raise ValueError('total Tstat file limit')
                 yield from tstat_lines(read_file(path),kind,issues)
     elif source=='wazuh':
-        text,bounded=docker_text('exec','resilix-bank-sensors-wazuh-1','tail','-n',str(MAX_DOCKER_LINES),'/var/ossec/logs/alerts/alerts.json')
-        if bounded: issues['bounded_snapshot_possible_gap']+=1
-        yield from json_lines(text,wazuh,issues)
+        yield from wazuh_snapshot(issues)
     elif source=='aminer':
-        text,bounded=docker_text('logs','--tail',str(MAX_DOCKER_LINES),'resilix-bank-sensors-aminer-1')
+        if aminer_since is not None:
+            start = datetime.fromtimestamp(
+                max(0, aminer_since - 300), timezone.utc
+            ).isoformat()
+            text,bounded=docker_text(
+                'logs','--since',start,
+                'resilix-bank-sensors-aminer-1'
+            )
+        else:
+            text,bounded=docker_text(
+                'logs','--tail',str(AMINER_MAX_DOCKER_LINES),
+                'resilix-bank-sensors-aminer-1'
+            )
         if bounded: issues['bounded_snapshot_possible_gap']+=1
         yield from aminer_records(text,issues)
 
@@ -231,30 +358,55 @@ def run_cycle(runtime, since, receipts=None, send=None):
     for source in SOURCES:
         issues=Counter(); counts=Counter(); batch=[]
         delays=[]; sends=[]
+        source_tick=time.perf_counter()
+        read_s=0.0; receipt_s=0.0
+        file_pressure=None
+        if source=='suricata':
+            try:
+                size=(runtime/'suricata'/'eve.json').stat().st_size
+                file_pressure={'bytes':size,'limit_bytes':MAX_FILE,
+                               'ratio':size/MAX_FILE,'near_limit':size>=0.9*MAX_FILE}
+            except OSError:
+                pass
         def flush():
             if not batch: return
             tick=time.perf_counter()
             send(batch)
             sends.append((time.perf_counter()-tick)*1000)
+            nonlocal receipt_s
+            receipt_tick=time.perf_counter()
             for item in batch: receipts.accepted(item['event']['observation_id'])
+            receipt_s+=time.perf_counter()-receipt_tick
             counts['hec_accepted']+=len(batch); batch.clear()
-        records=iter(snapshot(runtime,source,issues))
+        records=iter(snapshot(runtime,source,issues,aminer_since=since))
         while True:
+            read_tick=time.perf_counter()
             try: item=next(records)
             except StopIteration: break
             except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as exc:
                 issues['source_read_error_'+type(exc).__name__]+=1; break
+            finally: read_s+=time.perf_counter()-read_tick
             counts['parsed']+=1
             if not since<=item['time']<=until:
                 counts['outside_period']+=1; continue
             counts['in_period']+=1
             if receipts is None: continue
-            if not receipts.begin(item['event']['observation_id']): counts['duplicate_skipped']+=1; continue
+            receipt_tick=time.perf_counter()
+            fresh=receipts.begin(item['event']['observation_id'])
+            receipt_s+=time.perf_counter()-receipt_tick
+            if not fresh: counts['duplicate_skipped']+=1; continue
             delays.append(time.time()-item['time'])
             batch.append(item)
             if len(batch)>=100: flush()
         if receipts is not None: flush()
         report[source]={'counts':dict(counts),'issues':dict(issues),'coverage':'UNVERIFIED_PARTIAL'}
+        report[source]['cycle_metrics']={
+            'wall_ms':round((time.perf_counter()-source_tick)*1000,3),
+            'read_parse_ms':round(read_s*1000,3),
+            'receipt_ms':round(receipt_s*1000,3),
+            'hec_wall_ms':round(sum(sends),3)}
+        if file_pressure is not None:
+            report[source]['file_pressure']=file_pressure
         if delays:
             import statistics
             report[source]['timing']={'event_to_queue_median_s':statistics.median(delays),
@@ -287,12 +439,14 @@ def main():
         print('Native sensor collector: partial lab telemetry only, no scoring. Ctrl+C to stop.',flush=True)
         i=0
         while not a.iterations or i<a.iterations:
+            cycle_tick=time.monotonic()
             report=run_cycle(RUNTIME,since,receipts,send_envelopes); i+=1
             from demo_lab.sensors.live_pipeline import atomic_json
             atomic_json(RUNTIME/'native_timing.json',dict(generated_utc=datetime.now(timezone.utc).isoformat(),sources=report))
             print(json.dumps({'cycle':i,'generated_utc':datetime.now(timezone.utc).isoformat(),'sources':report}),flush=True)
             if a.iterations and i>=a.iterations: break
-            time.sleep(a.interval)
+            # Target start-to-start cadence; no catch-up bursts after overruns.
+            time.sleep(max(1.0, a.interval-(time.monotonic()-cycle_tick)))
     return 0
 
 if __name__=='__main__':

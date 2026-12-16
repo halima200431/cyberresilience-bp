@@ -69,6 +69,8 @@ class InferenceV81:
             raise ValueError('frozen metadata mismatch')
         if (self.meta['mode'], self.meta['variant'], self.meta['step'], self.meta['hold_seconds']) != ('ai', 'hard_positive', 30, 120):
             raise ValueError('unsupported policy')
+        if self.meta['threshold'] != 0.8223336775570512:
+            raise ValueError('unexpected frozen threshold')
         if len(self.meta['features']) != 56 or self.model.n_features_in_ != 56:
             raise ValueError('unexpected feature count')
         self._state = {}

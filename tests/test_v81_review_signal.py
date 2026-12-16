@@ -83,3 +83,24 @@ def test_integration_projection(tmp_path):
     result=live_soc.snapshot(tmp_path,NOW)
     assert result['v81_review']['status']=='REVIEW_CANDIDATE'
     assert result['live_scoring_ready'] is False and result['v81_ready'] is False
+
+def test_threshold_next_float_and_no_automatic_action(tmp_path):
+    import math
+    r,h,_=fixture(tmp_path,[math.nextafter(s.THRESHOLD, 1.)])
+    out=s.review_signal(tmp_path,r,h,NOW)
+    assert out['status']=='REVIEW_CANDIDATE'
+    assert out['candidate']['raw_threshold'] is True
+    assert out['execution_allowed'] is False and out['operational'] is False
+
+def test_stale_crossing_cannot_maintain_current_candidate(tmp_path):
+    r,h,_=fixture(tmp_path,[.95,.1],[-210,-180])
+    out=s.review_signal(tmp_path,r,h,NOW)
+    assert out['status']=='BELOW_THRESHOLD'
+    assert not any(row['priority'] for row in out['timeline'])
+
+def test_hold_boundary(tmp_path):
+    r,h,_=fixture(tmp_path,[.95,.1,.1,.1,.1],[-150,-120,-90,-60,-30])
+    out=s.review_signal(tmp_path,r,h,NOW)
+    assert out['status']=='REVIEW_CANDIDATE'
+    assert out['candidate']['trigger_score']==.95
+    assert out['candidate']['raw_threshold'] is False

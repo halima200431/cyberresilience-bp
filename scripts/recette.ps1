@@ -56,7 +56,7 @@ try {
             Invoke-ResilixPython $proactive @('-m','pytest','-q','--tb=short','-o','pythonpath=ai/proactive_v81','ai/proactive_v81/tests')
             docker exec resilix-opa opa test /policies/incident_test.rego /policies/classification.rego /policies/escalation.rego /policies/business_priority.rego /policies/business_priority_test.rego
             if($LASTEXITCODE -ne 0){throw 'Echec OPA'}
-            $tests=Get-ChildItem tests/test_*.py | Where-Object Name -Match '^test_(backend|bank_forward|baseline|bia|business_priority|collection|coverage|feature|grc|live|native|opa|rf_|risk_evaluation|science|soar|soc_|reporting|integration_contracts|surveillance_v81|dashboard_integration_128|publish_api_v81|exercise|surveillance_exercises)'
+            $tests=Get-ChildItem tests/test_*.py | Where-Object Name -Match '^test_(backend|bank_forward|baseline|bia|business_priority|collection|coverage|feature|grc|live|native|opa|rf_|risk_evaluation|science|soar|soc_|reporting|integration_contracts|surveillance_v81|v81_review_signal|dashboard_integration_128|publish_api_v81|exercise|surveillance_exercises)'
             Invoke-ResilixPython $backend (@('-m','pytest','-q','--tb=short','-rs')+$tests.FullName)
         }
     }
