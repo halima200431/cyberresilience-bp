@@ -22,3 +22,18 @@ def test_persistent_receipt(tmp_path):
     with Receipts(p) as r:
         assert r.unresolved()==1
         assert not r.begin('def')
+
+
+def test_unconfirmed_closed_no_replay(tmp_path):
+    with Receipts(tmp_path / "closed.db") as r:
+        assert r.begin("event-test")
+        with r.db:
+            r.db.execute(
+                "UPDATE deliveries SET state='unconfirmed_closed' WHERE id=?",
+                ("event-test",)
+            )
+        assert r.unresolved() == 0
+
+    with Receipts(tmp_path / "closed.db") as r:
+        assert r.unresolved() == 0
+        assert not r.begin("event-test")

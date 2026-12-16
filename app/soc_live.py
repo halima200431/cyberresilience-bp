@@ -14,7 +14,8 @@ from app.components.presentation import palette_css
 from app.components.identity import brand
 from app.components.charts import COLORS, show as studio_chart
 from app.views import workspaces, operations, reports
-from app import science
+from app import science, bank_review
+import sqlite3
 from api.v81_review_signal import THRESHOLD as V81_THRESHOLD, HOLD as V81_HOLD
 
 load_dotenv(ROOT/'.env',override=False)
@@ -28,11 +29,11 @@ LIVE={'Overview','IA & SOC','Réseau & capteurs','Performance IA','État des ser
 if st.session_state.get('studio_nav') not in PAGES:st.session_state['studio_nav']='Overview'
 with st.sidebar:
     brand()
-    st.caption('Centre opérationnel · Banque fictive')
+    st.write('Centre opérationnel · Banque fictive')
     theme=st.radio('Thème',['light','dark'],format_func=lambda x:'Clair' if x=='light' else 'Sombre',horizontal=True,key='studio_theme')
     page=st.radio('Navigation',PAGES,format_func=lambda x:'Vue d’ensemble' if x=='Overview' else x,key='studio_nav',label_visibility='collapsed')
     st.divider()
-    st.caption('Supervision bancaire')
+    st.write('Supervision bancaire')
     auto=st.toggle('Actualisation automatique',value=True,disabled=page not in LIVE)
     if st.button('Actualiser maintenant',use_container_width=True):st.rerun()
     st.link_button('Banque fictive','http://127.0.0.1:8080',use_container_width=True)
@@ -66,14 +67,14 @@ STATE_LABELS={'SUPERSEDED':'Remplacé par RF bancaire','MISSING':'Absent','STALE
 KIND_LABELS={'http_access':'Accès HTTP','application':'Application bancaire','stats':'Statistiques capteur','ids_observation':'Observation IDS','flow_observation':'Flux réseau','manager_observation':'Observation Wazuh','analysis_observation':'Observation AMiner'}
 def table(items):
     if items:st.dataframe(pd.DataFrame(items),use_container_width=True,hide_index=True)
-    else:st.caption('Aucune donnée disponible dans ce périmètre.')
+    else:st.write('Aucune donnée disponible dans ce périmètre.')
 def chart(fig,key,height=310):
     studio_chart(fig,key,height=height)
 
 def pipeline_panel(d):
     p=d['pipeline']; sources=p['sources']; windows=p['windows']; live=d['health']['pipeline']['availability']=='FRESH'
     metrics([('Observations · fenêtres',sum(sum(w[s] for s in ('nginx','application','suricata','tstat','wazuh','aminer')) for w in windows) if windows else None),('Fenêtres disponibles',p['window_count']),('Sources avec données',sum((s['records_in_windows'] or 0)>0 for s in sources) if windows else None),('Collecte', 'Récent' if live else 'À vérifier')])
-    st.caption('Fenêtres de 30 s · 15 dernières minutes disponibles.')
+    st.write('Fenêtres de 30 s · 15 dernières minutes disponibles.')
     a,b=st.columns([1.7,1])
     with a:
         st.subheader('Activité observée')
@@ -90,18 +91,18 @@ def pipeline_panel(d):
             fig.update_traces(textposition='auto');chart(fig,'soc_sources')
         else:st.info('Collecte non confirmée.')
     st.subheader('Dernières observations normalisées')
-    st.caption('Métadonnées minimales · 100 dernières observations au maximum · pas de données brutes ni de secrets.')
+    st.write('Métadonnées minimales · 100 dernières observations au maximum · pas de données brutes ni de secrets.')
     table([{'Heure UTC':e['utc'],'Source':e['source'],'Type':KIND_LABELS.get(e['kind'],e['kind']),'Statut HTTP':e['http_status'],'Contrôle santé':('Oui' if e['health_check'] else 'Non') if e['health_check'] is not None else '—'} for e in reversed(p['events'])])
 
 def archive_ai_panel(d,performance=False):
     v=d['v81']; rf=d['rf']; current=v['current_scores']; hist=v['history']['scores']; smoke=rf['smoke_scores']
     st.subheader('V8.1 · analyse proactive expérimentale')
-    st.caption('Observations réelles de la banque fictive · expérience rétrospective · couverture non certifiée. Ce score n’est ni une probabilité calibrée, ni une alerte.')
+    st.write('Observations réelles de la banque fictive · expérience rétrospective · couverture non certifiée. Ce score n’est ni une probabilité calibrée, ni une alerte.')
     latest=max(current,key=lambda x:x['window_end_utc']) if current else None
     metrics([('Dernier score de la fenêtre disponible',f"{latest['score']:.6f}" if latest else None),('Fenêtres actives admissibles',v['eligible_active_windows']),('Scores historisés',v['history_score_count']),('Latence fin de fenêtre → score',f"{latest['delay_seconds']:.1f} s" if latest and latest['delay_seconds'] is not None else None)])
     if hist:
         frame=pd.DataFrame(hist);frame['window_end_utc']=pd.to_datetime(frame['window_end_utc'],utc=True)
-        st.caption('Historique local (100 fenêtres uniques au maximum, dernière révision) · les points anciens ne sont pas des scores en direct.')
+        st.write('Historique local (100 fenêtres uniques au maximum, dernière révision) · les points anciens ne sont pas des scores en direct.')
         chart(px.scatter(frame,x='window_end_utc',y='score',labels={'window_end_utc':'Fin de fenêtre UTC','score':'Score brut'},color_discrete_sequence=COLORS),'v81_history')
         if performance:
             a,b=st.columns(2)
@@ -113,60 +114,64 @@ def archive_ai_panel(d,performance=False):
         if current:table(current)
     st.subheader('RF bancaire · archives expérimentales')
     batches=d.get('rf_experimental_archive')
-    if batches is None:st.caption('Historique de capture indisponible sur cette instance.')
+    if batches is None:st.write('Historique de capture indisponible sur cette instance.')
     else:
-        st.caption('Vingt derniers lots au maximum, sans certification des entrées.')
+        st.write('Vingt derniers lots au maximum, sans certification des entrées.')
         table([{'Fin UTC':b['capture_end_utc'],'Calcul UTC':b['scored_utc'],'Flux':b['scored_flows'],
                 'Prédictions DDoS':sum(s['label']=='DDoS' for s in b['scores']),'Durée du lot (ms)':b['batch_inference_ms']} for b in batches])
     st.divider();st.subheader('Random Forest E0 · test hors ligne uniquement')
-    st.caption('Résultats synthétiques hors ligne. Les flux bancaires expérimentaux sont affichés dans IA & SOC.')
+    st.write('Résultats synthétiques hors ligne. Les flux bancaires expérimentaux sont affichés dans IA & SOC.')
     metrics([('Modèle chargé (rapport RF récent)', 'Vérifié' if rf['model_loaded'] is True else 'Non confirmé'),('Colonnes candidates (capture récente)',rf['candidate_feature_count']),('Écarts de référence (test)',rf['different_features']),('Caractéristiques certifiées',0)])
     table([{'Classe de test':r['label'],'Score brut':r['score'],'Inférence (ms)':r['inference_ms'],'Date UTC':r['scored_utc']} for r in smoke])
-    if smoke:st.caption('Origine : trace TCP synthétique · test de fonctionnement uniquement · classification BENIGN/DDoS, score brut non calibré.')
+    if smoke:st.write('Origine : trace TCP synthétique · test de fonctionnement uniquement · classification BENIGN/DDoS, score brut non calibré.')
     else:st.info('Aucun résultat synthétique disponible.')
-    if performance:st.caption('MTTD/lead time et performances prédictives : non mesurés sur la banque. Les mesures ci-dessus ne constituent pas un benchmark opérationnel.')
+    if performance:st.write('MTTD/lead time et performances prédictives : non mesurés sur la banque. Les mesures ci-dessus ne constituent pas un benchmark opérationnel.')
 
 # RESILIX_V81_SYNC_REVIEW_V1
 def v81_capture_candidate(d, review, context):
-    # Capture only an actually observed, qualified API candidate. Session memory only.
-    journal=st.session_state.setdefault('v81_review_journal_v1',{})
-    c=review.get('candidate') or {}
-    if review.get('status')=='REVIEW_CANDIDATE' and context.get('aligned') is True:
-        trigger=c.get('trigger_input_sha256')
-        if isinstance(trigger,str) and len(trigger)==64:
-            if trigger not in journal:
-                if len(journal)>=100:
-                    st.warning('Journal de session plein : exporter les preuves avant de poursuivre.')
-                else:
-                    journal[trigger]={'first_seen_utc':d['generated_utc'],
-                        'review':json.loads(json.dumps(review)), 'audit':json.loads(json.dumps(context)),
-                        'decision':'À examiner','notes':'','decision_utc':None}
+    # Capture is performed by the independent local journal worker.
+    pass
 
 def v81_review_journal():
-    journal=st.session_state.setdefault('v81_review_journal_v1',{})
-    with st.expander('Journal de revue des préalertes V8.1', expanded=bool(journal)):
-        st.caption('Préalertes réellement qualifiées et observées dans cette session. L’expiration du direct ne ferme pas la revue. Exporter avant de fermer ou recharger la session.')
-        if not journal:
-            st.info('Aucune préalerte qualifiée mémorisée dans cette session. Les anciens scores restent dans l’historique, sans preuve de qualification passée.')
-        else:
-            keys=list(reversed(journal))
-            table([{'Fenêtre déclencheuse UTC':journal[k]['review']['candidate']['trigger_window_utc'],
-                    'Score déclencheur':journal[k]['review']['candidate']['trigger_score'],
-                    'Revue':journal[k]['decision'], 'Observée UTC':journal[k]['first_seen_utc']} for k in keys])
-            key=st.selectbox('Préalerte à examiner', keys, format_func=lambda k:journal[k]['review']['candidate']['trigger_window_utc']+' · '+k[:12], key='v81_journal_choice')
-            entry=journal[key]
-            choices=['À examiner','En investigation','Non corroborée','Incident SOC corroboré']
-            with st.form('v81_review_form_'+key):
-                decision=st.selectbox('Décision humaine (note locale)',choices,index=choices.index(entry['decision']))
-                notes=st.text_area('Justification et références des preuves (sans secrets)',value=entry['notes'],max_chars=4000)
-                if st.form_submit_button('Consigner la revue'):
-                    if decision!='À examiner' and not notes.strip():
-                        st.warning('Une justification est nécessaire.')
-                    else:
-                        entry.update(decision=decision,notes=notes,decision_utc=pd.Timestamp.now(tz='UTC').isoformat())
-                        st.success('Revue consignée dans la session. Aucun incident ni action automatique créé.')
-            st.download_button('Exporter le dossier de revue JSON',json.dumps({'scope':'LOCAL_EXPERIMENTAL_REVIEW_NOTE_ONLY','execution_allowed':False,'entry':entry},ensure_ascii=False,indent=2),file_name='v81_revue_'+key[:12]+'.json',mime='application/json',key='v81_journal_export_'+key)
-        st.caption('Pour un incident corroboré : ouvrir IA & SOC → Alertes et qualification, sélectionner une alerte SOC existante, puis suivre les contrôles GRC/OPA et l’approbation humaine. Un score brut ne crée pas un incident.')
+    st.subheader('Préalertes à examiner')
+    try: journal=bank_review.entries()
+    except (OSError,sqlite3.Error):st.error('Journal indisponible.');return
+    if not journal:st.info('Aucune préalerte enregistrée par le service de revue.');return
+    table([{'Fenêtre UTC':e['review']['candidate']['trigger_window_utc'],'Score':e['review']['candidate']['trigger_score'],'État':e['decision'],'Alerte associée':e['alert_id']} for e in journal.values()])
+    keys=list(journal)
+    selected=st.session_state.get('review_context')
+    k=st.selectbox('Dossier',keys,index=keys.index(selected) if selected in keys else 0,format_func=lambda k:journal[k]['review']['candidate']['trigger_window_utc']+' · '+k[:12],key='review_picker')
+    st.session_state['review_context']=k
+    def open_investigation():
+        st.session_state['review_context']=k
+        st.session_state['studio_nav']='IA & SOC'
+        st.session_state['soc_mode']='Investigation des préalertes'
+    if st.session_state.get('soc_mode')!='Investigation des préalertes':
+        st.button('Ouvrir dans IA & SOC',on_click=open_investigation,key='open_review_'+k)
+    e=journal[k]
+    try:alerts=client().get('/api/v1/alerts')
+    except APIError:alerts=[]
+    possible=bank_review.matches(e,alerts)
+    st.info('La concordance temporelle est un indice, pas une preuve. Vérifier une source indépendante avant association. Aucune action automatique.')
+    options=['À examiner','En investigation','Non corroborée','Alerte SOC associée']
+    with st.form('persistent_review_'+k):
+        decision=st.selectbox('Décision locale',options,index=options.index(e['decision']))
+        ids=[None]+[a['alert_id'] for a in possible]
+        aid=st.selectbox('Alerte SOC concordante',ids,index=ids.index(e['alert_id']) if e['alert_id'] in ids else 0)
+        notes=st.text_area('Justification et références des preuves (sans secrets)',value=e['notes'],max_chars=4000)
+        if st.form_submit_button('Enregistrer la revue'):
+            try:bank_review.save(k,decision,notes,aid,alerts);st.rerun()
+            except (ValueError,OSError,sqlite3.Error) as exc:st.error(str(exc))
+    if e['alert_id'] and e['alert_id'] in [a['alert_id'] for a in possible]:
+        def open_soc():
+            st.session_state['studio_nav']='IA & SOC'
+            st.session_state['soc_mode']='Alertes et qualification'
+            st.session_state['review_context']=k
+            st.session_state['soc_alert']=e['alert_id']
+        st.button('Ouvrir la qualification SOC',on_click=open_soc)
+    from app import prealert_panel
+    prealert_panel.render(st,client,k,e)
+    st.download_button('Exporter la revue',json.dumps(e,ensure_ascii=False,indent=2),file_name='revue_'+k[:12]+'.json')
 
 def v81_historical_crossings(d):
     with st.expander('Franchissements historiques visibles (non qualifiés rétroactivement)'):
@@ -187,7 +192,7 @@ def ai_panel(d,performance=False):
         st.error('Politique de préalerte incohérente avec le contrat gelé. Qualification bloquée.')
         review = dict(status='BLOCKED', blockers=['Seuil ou maintien différent du contrat gelé'])
     context=d.get('v81_audit_context') or {}
-    st.caption('Référence commune des trois blocs : '+d['generated_utc']+' · audit '+str(context.get('audit_utc') or 'indisponible'))
+    st.write('Référence commune des trois blocs : '+d['generated_utc']+' · audit '+str(context.get('audit_utc') or 'indisponible'))
     if context.get('aligned') is not True:
         review=dict(status='BLOCKED',blockers=['Synchronisation audit/scorer en cours ou API à actualiser'],candidate=None,timeline=[])
     if review.get('status')=='REVIEW_CANDIDATE':
@@ -220,7 +225,7 @@ def ai_panel(d,performance=False):
     metrics([
         ('État', display_state),
         ('Score de fenêtre', f"{displayed['score']:.6f}" if displayed else None),
-        ('Délai fenêtre → score',
+        ('Latence de disponibilité',
          f"{displayed['delay_seconds']:.1f} s"
          if displayed and displayed['delay_seconds'] is not None
          else None)
@@ -235,21 +240,21 @@ def ai_panel(d,performance=False):
         ])
 
     if not latest and displayed:
-        st.caption(
+        st.write(
             'Dernier score historique disponible. '
             'Aucun nouveau score récent.'
         )
 
     if not latest:
-        st.caption('Le direct affiche les fenêtres actives rapprochées dont la clôture remonte à 180 s au maximum.')
+        st.write('Le direct affiche les fenêtres actives rapprochées dont la clôture remonte à 180 s au maximum.')
         history=v['history']['scores']
         if history:
             previous=history[-1]
             delay=previous['delay_seconds']
             timing=f" · délai de {delay:.1f} s" if delay is not None else ''
             st.markdown(f"**Historique V8.1** · fenêtre du {pd.Timestamp(previous['window_end_utc']):%d/%m/%Y à %H:%M:%S} UTC · score {previous['score']:.6f}{timing}")
-    st.caption(f"Seuil strict {threshold:.16f} · maintien maximal 120 s, sous réserve de fraîcheur et de continuité · {len(rows)-len(fresh)} fenêtres différées ou anciennes · {fmt(v.get('history_score_count'))} scores historisés, révisions incluses.")
-    if latest:st.caption(f"Fenêtre UTC {latest['window_end_utc']} · âge {latest['age_s']} s · couverture partielle")
+    st.write(f"Seuil strict {threshold:.16f} · maintien maximal 120 s, sous réserve de fraîcheur et de continuité · {len(rows)-len(fresh)} fenêtres différées ou anciennes · {fmt(v.get('history_score_count'))} scores historisés, révisions incluses.")
+    if latest:st.write(f"Fenêtre UTC {latest['window_end_utc']} · âge {latest['age_s']} s · couverture partielle")
     if fresh:
         frame=pd.DataFrame(fresh);frame['window_end_utc']=pd.to_datetime(frame['window_end_utc'],utc=True)
         fig=px.scatter(frame,x='window_end_utc',y='score',symbol='prioritaire',labels={'window_end_utc':'Fin de fenêtre UTC','score':'Score brut','prioritaire':'Priorité expérimentale vérifiée'},color_discrete_sequence=COLORS)
@@ -257,7 +262,7 @@ def ai_panel(d,performance=False):
         fig.update_yaxes(range=[0, 1])
         chart(fig,'v81_current')
         if any(r['raw_threshold'] for r in fresh):
-            st.caption('Franchissement brut observé. Seule la qualification expérimentale ci-dessous confirme une préalerte admissible.')
+            st.write('Franchissement brut observé. Seule la qualification expérimentale ci-dessous confirme une préalerte admissible.')
         if performance:
             chart(px.bar(frame,x='window_end_utc',y='inference_ms',labels={'window_end_utc':'Fin de fenêtre UTC','inference_ms':'Inférence (ms)'},color_discrete_sequence=COLORS),'v81_current_ms')
     if history:
@@ -298,7 +303,7 @@ def ai_panel(d,performance=False):
                 for r in reversed(history[-20:])
             ])
 
-            st.caption(
+            st.write(
                 'Dernières fenêtres historisées disponibles. '
                 'Résultats expérimentaux, couverture partielle.'
             )
@@ -308,34 +313,34 @@ def ai_panel(d,performance=False):
     labels = {'BLOCKED':'Contrôles en attente', 'NO_SCORE':'Aucun score',
               'NO_RECENT_SCORE':'Aucun score récent', 'BELOW_THRESHOLD':'Pas de priorité récente',
               'REVIEW_CANDIDATE':'Signal expérimental à examiner'}
-    st.caption(labels.get(status, 'API à actualiser') + ' · couverture non certifiée · aucune action automatique')
-    st.caption('Maintien : au maximum 120 s après un franchissement strict, interrompu par une fenêtre manquante ou non récente. Ce n’est pas une exigence de 120 s consécutives au-dessus du seuil.')
+    st.write(labels.get(status, 'API à actualiser') + ' · couverture non certifiée · aucune action automatique')
+    st.write('Maintien : au maximum 120 s après un franchissement strict, interrompu par une fenêtre manquante ou non récente. Ce n’est pas une exigence de 120 s consécutives au-dessus du seuil.')
     with st.expander('Pourquoi aucune nouvelle préalerte ?'):
         st.write('État du calcul :', v.get('scorer_status') or 'Indisponible')
         st.write('États des fenêtres :', v.get('window_states') or {})
         st.write('Motifs de rejet :', v.get('reasons') or {})
-        st.caption('Une fenêtre vide ou non réconciliée n’est pas un score nul. Les scores archivés ne déclenchent pas de nouvelle préalerte.')
+        st.write('Une fenêtre vide ou non réconciliée n’est pas un score nul. Les scores archivés ne déclenchent pas de nouvelle préalerte.')
     for reason in review.get('blockers', []):
-        st.caption(reason)
+        st.write(reason)
     candidate = review.get('candidate')
     if status == 'REVIEW_CANDIDATE' and candidate:
         st.warning('Préalerte expérimentale : qualification humaine nécessaire. Ne constitue pas une attaque confirmée.')
         metrics([('Score déclencheur', f"{candidate['trigger_score']:.6f}"),
                  ('Score courant', f"{candidate['score']:.6f}"),
                  ('Seuil strict', f"{review['threshold']:.6f}")])
-        st.caption('Fenêtre déclencheuse UTC : '+candidate['trigger_window_utc']+
+        st.write('Fenêtre déclencheuse UTC : '+candidate['trigger_window_utc']+
                    ' · calcul UTC : '+candidate['trigger_scored_utc'])
         st.download_button('Exporter la preuve V8.1 (expérimentale)',
                            json.dumps(review, ensure_ascii=False, indent=2),
                            file_name='v81_prealerte_'+candidate['candidate_id'][:12]+'.json',
                            mime='application/json', key='v81_review_export')
-        st.caption('Examiner les observations concordantes dans Alertes et qualification. Le parcours GRC/OPA/SOAR existant reste soumis à une qualification explicite.')
+        st.write('Examiner les observations concordantes dans Alertes et qualification. Le parcours GRC/OPA/SOAR existant reste soumis à une qualification explicite.')
     with st.expander('Diagnostic de couverture V8.1'):
-        st.caption('Audit des quatre capteurs natifs ; Nginx et application restent visibles dans la télémétrie générale. La couverture n’est pas certifiée.')
+        st.write('Audit des quatre capteurs natifs ; Nginx et application restent visibles dans la télémétrie générale. La couverture n’est pas certifiée.')
         if context.get('aligned') is not True:
             st.warning('Audit et scorer non synchronisés : les chiffres de cet audit ne qualifient pas le score affiché.')
-        st.caption('Audit UTC : '+str(context.get('audit_utc') or '—')+' · audit consommé : '+str(context.get('score_audit_utc') or '—'))
-        st.caption('Clôture audit UTC : '+str(context.get('cutoff_utc') or '—'))
+        st.write('Audit UTC : '+str(context.get('audit_utc') or '—')+' · audit consommé : '+str(context.get('score_audit_utc') or '—'))
+        st.write('Clôture audit UTC : '+str(context.get('cutoff_utc') or '—'))
         table([{'Source':r['source'],'Capteur actif':r['container_running'],
                 'Lecture utilisable':r['read_usable'],'Chevauchement stable':r['stable_overlap'],
                 'Observations natives':r['native_count'],'Observations SQLite':r['sqlite_count']} for r in context.get('sources',[])])
@@ -347,7 +352,7 @@ def ai_panel(d,performance=False):
 
     st.subheader('Random Forest E0')
     bank=rf.get('bank_experiment') or {}
-    st.caption(f"Flux avec données · {fmt(bank.get('data_bearing_flows'))}   |   Connexions en quarantaine · {fmt(bank.get('quarantined_tuples'))}   |   Pertes · {fmt(bank.get('drops'))}")
+    st.write(f"Flux avec données · {fmt(bank.get('data_bearing_flows'))}   |   Connexions en quarantaine · {fmt(bank.get('quarantined_tuples'))}   |   Pertes · {fmt(bank.get('drops'))}")
     current_scores = bank.get('scores') or []
     archive = d.get('rf_experimental_archive')
 
@@ -409,12 +414,12 @@ def ai_panel(d,performance=False):
 
         latest_batch = batches[0]
 
-        st.caption(
+        st.write(
             "Cumul des lots bancaires disponibles dans l'archive récente "
             "· classifications expérimentales"
         )
 
-        st.caption(
+        st.write(
             "Capture actuelle : " + current_state
             + " · Dernier lot analysé : "
             + latest_batch['capture_end_utc']
@@ -430,12 +435,12 @@ def ai_panel(d,performance=False):
             for r in batch['scores']
         ])
     else:
-        st.caption('Aucun flux bancaire analysé disponible dans les lots consultés.')
+        st.write('Aucun flux bancaire analysé disponible dans les lots consultés.')
     with st.expander('Qualité et disponibilité IA'):
-        st.caption('V8.1 : résultat expérimental, non assimilable à une alerte. RF : équivalence CICIDS2017 et représentativité non démontrées.')
+        st.write('V8.1 : résultat expérimental, non assimilable à une alerte. RF : équivalence CICIDS2017 et représentativité non démontrées.')
         st.write('Caractéristiques RF candidates :',fmt(rf['candidate_feature_count']))
         st.write('Caractéristiques RF certifiées : 0')
-        st.caption('Les résultats synthétiques et comparaisons historiques sont dans Archives et validation.')
+        st.write('Les résultats synthétiques et comparaisons historiques sont dans Archives et validation.')
 
 
 def readiness_panel():
@@ -449,10 +454,10 @@ def readiness_panel():
         ts=datetime.fromisoformat(d['generated_utc'])
         if ts.tzinfo is None or not -5<=time.time()-ts.timestamp()<=180 or d.get('scope')!='LOCAL_SIMULATED_SOC_READINESS':raise ValueError('scope or freshness')
     except (OSError,ValueError,TypeError,KeyError,AttributeError):
-        st.caption('Supervision des qualifications indisponible.');return
+        st.write('Supervision des qualifications indisponible.');return
     s=d.get('signals') or {}
     labels={'application_refusals':'Refus application','http_5xx':'Erreurs HTTP 5xx','suricata_review':'Signaux IDS','wazuh_review':'Signaux Wazuh hors relais IDS','aminer_review':'Signaux AMiner hors apprentissage','tstat_incomplete':'Flux TCP incomplets'}
-    st.caption('Signaux à examiner · fenêtre de collecte récente · '+d['generated_utc'])
+    st.write('Signaux à examiner · fenêtre de collecte récente · '+d['generated_utc'])
     table([{'Signal':label,'Nombre observé':s.get(k)} for k,label in labels.items()])
     metrics([('Alertes qualifiées récentes',d.get('recent_qualified_alerts')),('Revue de crise automatique','Activée' if d.get('auto_crisis_review') else 'Désactivée')])
     decisions=d.get('decisions') or []
@@ -471,7 +476,7 @@ def incident_queue(api):
     st.subheader('Centre de traitement SOC')
     readiness_panel()
     metrics([('Alertes enregistrées',len(alerts)),('Dossiers affichés',len(incidents)),('Dossiers critiques',critical)])
-    st.caption('Dossiers persistés, toutes origines · 100 incidents au maximum · lecture backend actualisée.')
+    st.write('Dossiers persistés, toutes origines · 100 incidents au maximum · lecture backend actualisée.')
     if page=='Overview' and incidents:
         progress=[]
         for item in incidents[:5]:
@@ -484,7 +489,7 @@ def incident_queue(api):
                                  'Revue humaine':(state.get('decision') or {}).get('decision','Sans décision')})
             except (APIError,ValueError,TypeError,KeyError,AttributeError):
                 progress.append({'Dossier':item['incident_id'],'Workflow':'Lecture indisponible'})
-        st.caption('Suivi des cinq derniers dossiers au maximum · simulations')
+        st.write('Suivi des cinq derniers dossiers au maximum · simulations')
         table(progress)
     table([{'Incident':i.get('incident_id'),'Gravité':i.get('severity'),'Service':i.get('service_id'),'Date UTC':i.get('timestamp')} for i in incidents[:20]])
     return incidents
@@ -501,7 +506,7 @@ def case_status(api,iid,continuity=False):
         st.subheader('Mesure de continuité recommandée')
         st.write(ctx.get('workaround') or 'Non renseignée')
         st.write('Exécution autorisée :', 'Non' if dec.get('execution_allowed') is False else 'Non confirmée')
-    if state.get('approval_expires_at'):st.caption('Échéance UTC : '+state['approval_expires_at'])
+    if state.get('approval_expires_at'):st.write('Échéance UTC : '+state['approval_expires_at'])
     with st.expander('Détails de la décision OPA'):
         st.json(dec)
     return state
@@ -526,14 +531,16 @@ def escalation_form(api, prefix):
     st.subheader('Qualification et escalade')
     alerts=api.get('/api/v1/alerts')
     if not alerts:
-        st.caption('Aucune alerte qualifiée enregistrée.')
+        st.write('Aucune alerte qualifiée enregistrée.')
         return
     choices={a['alert_id']:a for a in alerts}
+    if st.session_state.get(prefix+'_alert') not in choices:
+        st.session_state.pop(prefix+'_alert',None)
     aid=st.selectbox('Alerte SOC enregistrée',list(choices),key=prefix+'_alert',format_func=lambda k:f"{k} · {choices[k]['severity']} · {choices[k]['attack_type']}")
     alert=choices[aid]
     if prefix=='soc' and alert.get('simulation') is True and aid.startswith('ALT-LIVE-'):
         with st.expander('Revue des précurseurs du portail'):
-            st.caption('Proximité temporelle uniquement. Vérifier le service, la chronologie, une seconde source et les causes légitimes avant toute évaluation. Préparer les contacts PCA sans activer de mesure.')
+            st.write('Proximité temporelle uniquement. Vérifier le service, la chronologie, une seconde source et les causes légitimes avant toute évaluation. Préparer les contacts PCA sans activer de mesure.')
             end=pd.Timestamp(alert['timestamp'])
             signals=api.get('/api/v1/live/overview')['v81']['history']['scores']
             matches=[s for s in signals if end-pd.Timedelta(minutes=5)<=pd.Timestamp(s['window_end_utc'])<=end and pd.Timestamp(s['scored_utc'])<=end]
@@ -543,7 +550,7 @@ def escalation_form(api, prefix):
                 if receipt not in st.session_state.receipts:
                     st.session_state.receipts.append(receipt)
                 st.success('Contexte lié à la preuve de session. Aucune décision déclenchée.')
-    st.caption('Horodatage source : '+str(alert.get('timestamp','—'))+' · dossier de simulation' if alert.get('simulation') is True else 'Origine à examiner')
+    st.write('Horodatage source : '+str(alert.get('timestamp','—'))+' · dossier de simulation' if alert.get('simulation') is True else 'Origine à examiner')
     iid=incident_id(alert)
     cases=api.get('/api/v1/dashboard/incidents',limit=100,offset=0)
     existing=next((i for i in cases if i.get('alert_id')==aid),None)
@@ -571,7 +578,7 @@ def soar_console():
     try:
         api=client()
         enabled=os.getenv('SOAR_DISPATCH_ENABLED','false').lower()=='true'
-        st.caption('Dispatch configuré dans cette session : '+('Activé' if enabled else 'Désactivé')+' · mode simulation')
+        st.write('Dispatch configuré dans cette session : '+('Activé' if enabled else 'Désactivé')+' · mode simulation')
         st.subheader('Pilotage des incidents')
         incidents=api.get('/api/v1/dashboard/incidents',limit=100,offset=0)
         if incidents:
@@ -592,7 +599,7 @@ def soar_console():
                         api.post('/api/v1/incidents',payload)
                         st.rerun()
             elif state.get('dispatch_status') in ('failed','unconfirmed'):
-                st.caption('Livraison non confirmée : contrôler le dossier, aucun renvoi automatique.')
+                st.write('Livraison non confirmée : contrôler le dossier, aucun renvoi automatique.')
             if review_eligible(state):
                 st.subheader('Décision humaine')
                 with st.form('soar_control_reviewer',clear_on_submit=True):
@@ -608,7 +615,7 @@ def soar_console():
                         st.rerun()
                     else:st.info('Statut modifié ; actualiser le dossier.')
             st.link_button('Consulter les exécutions n8n','http://127.0.0.1:5678')
-        else:st.caption('Aucun incident enregistré.')
+        else:st.write('Aucun incident enregistré.')
         st.divider()
         escalation_form(api,'soar')
     except (APIError,ValueError,KeyError,TypeError):st.error('Opération non confirmée. Actualiser le dossier avant toute nouvelle action.')
@@ -637,18 +644,18 @@ def health_panel(d):
     inv=d.get('supervision')
     if inv:
         labels={'PRESENT':'Processus présent','STARTING_OR_WAITING':'Démarrage / saisie','ABSENT':'Absent','UNKNOWN':'Inconnu','RUNNING':'En cours','NOT_RUNNING':'Arrêté'}
-        st.caption('Inventaire UTC : '+inv['generated_utc']+' · présence du processus ≠ disponibilité fonctionnelle.')
+        st.write('Inventaire UTC : '+inv['generated_utc']+' · présence du processus ≠ disponibilité fonctionnelle.')
         table([{'Service':r['service'],'Présence':labels[r['state']],'Console gérée':'Oui' if r['managed_console'] else 'Non'} for r in inv['processes']])
         table([{'Conteneur':r['service'],'État Docker':labels[r['state']]} for r in inv['containers']])
         if inv['legacy_process_present']:st.warning('Une ancienne instance de collecte ou de modèle a été repérée. Vérifier avant tout démarrage.')
     else:st.info('Inventaire absent ou périmé. Démarrer le moniteur ZIP 07-08.')
     st.subheader('Fraîcheur des rapports locaux')
-    st.caption('Seuil de fraîcheur : 180 s. Un rapport récent ne prouve pas qu’un service est encore actif. Le test RF synthétique est une pièce hors ligne, jamais un signal de santé live.')
+    st.write('Seuil de fraîcheur : 180 s. Un rapport récent ne prouve pas qu’un service est encore actif. Le test RF synthétique est une pièce hors ligne, jamais un signal de santé live.')
     labels={'pipeline':'Live Pipeline / Splunk','features':'Feature Engineering','coverage':'Audit couverture','v81':'V8.1 qualifié','rf':'Random Forest','rf_capture':'Extracteur RF','rf_validation':'Validation RF','rf_smoke':'Test RF synthétique','rf_bank':'RF bancaire expérimental'}
     table([{'Module':labels[k],'Disponibilité':STATE_LABELS.get(r['availability'],r['availability']),'État rapporté':r['reported_state'],'Dernier rapport UTC':r['generated_utc'],'Âge (s)':r['age_seconds']} for k,r in d['health'].items()])
     st.subheader('Capteurs · dernier audit')
     table(d['pipeline']['sources'])
-    st.caption('La présence Docker d’OPA et n8n ne garantit pas leur disponibilité métier. Leurs opérations restent dans les espaces dédiés.')
+    st.write('La présence Docker d’OPA et n8n ne garantit pas leur disponibilité métier. Leurs opérations restent dans les espaces dédiés.')
 
 def live_view():
     try:
@@ -656,20 +663,24 @@ def live_view():
         if d.get('scope')!='LOCAL_BANK_SOC_READ_ONLY' or d.get('schema_version')!=1:raise ValueError('schema')
     except (APIError,ValueError,TypeError,AttributeError):
         st.error('API de supervision indisponible. Vérifie le backend et la configuration locale. Aucun résultat substitué.');return
-    st.caption('Dernière lecture UTC : '+d['generated_utc'])
+    st.write('Dernière lecture UTC : '+d['generated_utc'])
     if page=='Overview':
+        st.info('Banque fictive · Surveillance expérimentale. Les décisions de continuité nécessitent une revue humaine.')
         monitored={k:x['availability'] for k,x in d['health'].items() if k in ('pipeline','features','coverage','v81','rf_bank')}
-        st.caption('Rapports récents · '+str(sum(v=='FRESH' for v in monitored.values()))+'/'+str(len(monitored))+' · consulter État des services pour le détail')
-        pipeline_panel(d)
+        st.write('Rapports récents · '+str(sum(v=='FRESH' for v in monitored.values()))+'/'+str(len(monitored))+' · consulter État des services pour le détail')
+        current=d['v81']['current_scores']
+        last=max(current,key=lambda x:x['window_end_utc']) if current else {}
+        metrics([('Préalerte V8.1', 'À examiner' if d.get('v81_review',{}).get('status')=='REVIEW_CANDIDATE' else 'Pas de signal confirmé'),('Dernier score',last.get('score')),('Latence (s)',last.get('delay_seconds')),('Sources récentes',str(sum(v=='FRESH' for v in monitored.values()))+'/'+str(len(monitored)))])
+        with st.expander('Activité réseau et capteurs'):pipeline_panel(d)
         try:incident_queue(client())
         except (APIError,ValueError,KeyError,TypeError):st.info('Dossiers indisponibles.')
-        ai_panel(d)
+        with st.expander('Analyse IA détaillée'):ai_panel(d)
     elif page=='Réseau & capteurs':
         pipeline_panel(d);st.subheader('Qualité et rapprochement');table([{'Type':k,'Observations':v} for k,v in d['pipeline']['quality'].items()]);table([{'Contrôle':k,'Nombre':v} for k,v in d['coverage_audit']['counts'].items()]);table(d['pipeline']['sources'])
     elif page=='IA & SOC':
         ai_panel(d);readiness_panel()
         if st.checkbox('Afficher la preuve du dernier rejeu WEB (hors banque)', value=False, key='bank_web_replay_evidence'):
-            st.caption('Canal distinct : observations historiques rejouées, jamais des scores bancaires en direct.')
+            st.write('Canal distinct : observations historiques rejouées, jamais des scores bancaires en direct.')
             try:
                 from app.exercise_surveillance import web_block
                 web_block()  # Display only; no exercise launch or publication.
@@ -705,34 +716,37 @@ if page=='Simulations de sécurité':
 elif page=='Performance IA':
     science.render()
     st.subheader('Banque locale · mesures courantes')
-    if auto and hasattr(st,'fragment'):st.fragment(run_every='30s')(live_view)()
+    if auto and hasattr(st,'fragment'):st.fragment(run_every='10s')(live_view)()
     else:live_view()
 elif page=='IA & SOC':
     mode = st.radio(
         'Mode',
-        ['Surveillance bancaire', 'Alertes et qualification'],
-        horizontal=True
+        ['Surveillance bancaire', 'Investigation des préalertes', 'Alertes et qualification'],
+        horizontal=True,key='soc_mode'
     )
 
-    if mode == 'Alertes et qualification':
+    if mode == 'Investigation des préalertes':
+        st.info('Investigation locale : aucune escalade automatique.')
+        v81_review_journal()
+    elif mode == 'Alertes et qualification':
         try:
             escalation_form(client(), 'soc')
         except (APIError, ValueError, KeyError, TypeError):
             st.error('Alertes ou evaluation indisponibles.')
     else:
-        st.caption(
+        st.write(
             'Surveillance bancaire en direct | '
             'Observations reelles | Couverture partielle'
         )
 
         if auto and hasattr(st, 'fragment'):
-            st.caption('Actualisation automatique : 30 secondes')
-            st.fragment(run_every='30s')(live_view)()
+            st.write('Actualisation des données : 10 secondes')
+            st.fragment(run_every='10s')(live_view)()
         else:
             live_view()
 
         st.divider()
-        st.subheader('Traitement manuel des prealertes')
+        st.subheader('Traitement des préalertes')
         if st.button('Actualiser le journal de revue', key='refresh_v81_journal'):
             st.rerun()
         v81_review_journal()
@@ -751,9 +765,9 @@ elif page=='Archives et validation':
     elif archive=='Qualification historique':business_view('SOC historique')
     else:business_view('Recette')
 elif page in LIVE:
-    if auto and hasattr(st,'fragment'):st.fragment(run_every='30s')(live_view)()
+    if auto and hasattr(st,'fragment'):st.fragment(run_every='10s')(live_view)()
     else:
-        if auto:st.caption('Version Streamlit sans fragments : actualisation manuelle disponible.')
+        if auto:st.write('Version Streamlit sans fragments : actualisation manuelle disponible.')
         live_view()
 else:business_view(page)
 st.markdown('<div class="soc-footer">RESILIX AI · Centre opérationnel bancaire</div>',unsafe_allow_html=True)

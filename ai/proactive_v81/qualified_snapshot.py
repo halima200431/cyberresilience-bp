@@ -37,7 +37,9 @@ def validate(a, upstream, now):
     if any(a[k] is not False for k in ('live_scoring_ready','rf_ready','v81_ready')) or a['authorized_zero_count']!=0 or a['model_ready_windows']!=0:
         raise ValueError('unexpected readiness')
     t,u,c=(old.timestamp(a[k]) for k in ('generated_utc','upstream_generated_utc','cutoff_utc'))
-    if not (-5<=now-t<=180 and -5<=now-u<=180 and u<=t+5 and c==int((u-60)//30)*30):
+    holdback=a.get('holdback_seconds',60)
+    if holdback not in (30,60) or upstream.get('holdback_seconds',60)!=holdback: raise ValueError('holdback transition: wait for new audit')
+    if not (-5<=now-t<=180 and -5<=now-u<=180 and u<=t+5 and c==int((u-holdback)//30)*30):
         raise ValueError('stale or inconsistent audit time')
     if (upstream['state'],upstream['scope'],upstream['schema_version'],upstream['coverage'])!=('RUNNING','LOCAL_BANK_DIAGNOSTIC_ONLY',1,'UNVERIFIED_PARTIAL') or any(upstream[k] is not False for k in ('live_scoring_ready','v81_ready','rf_ready')):
         raise ValueError('upstream stopped')

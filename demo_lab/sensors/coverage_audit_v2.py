@@ -268,7 +268,7 @@ def collect(previous, snapshot_path=fe.INPUT, db_path=fe.DB, clock=time.time):
         report[source]['delivery']=delivery_evidence(windows,source)
     counters=fe.stat_deltas(sorted(rows,key=lambda r:r['event_time']))
     return {'schema_version':1,'audit_revision':'04B.2','scope':'LOCAL_BANK_COVERAGE_DIAGNOSTIC_ONLY','state':'RUNNING',
-            'generated_utc':lp.utc(finished),'upstream_generated_utc':snap['generated_utc'], 'cutoff_utc':snap['cutoff_utc'],
+            'generated_utc':lp.utc(finished),'upstream_generated_utc':snap['generated_utc'], 'cutoff_utc':snap['cutoff_utc'], 'holdback_seconds':snap['holdback_seconds'],
             'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'rf_ready':False,'v81_ready':False,
             'model_ready_windows':0,'authorized_zero_count':0,'window_count':len(windows),
             'window_summary_mismatches':mismatches,'observed_feature_histogram':dict(sorted(hist.items())),
