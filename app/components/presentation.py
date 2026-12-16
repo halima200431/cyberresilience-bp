@@ -18,7 +18,7 @@ def diagram_uri(theme):
     svg = (ASSETS / 'studio_orbit.svg').read_text(encoding='utf-8')
     p = palette(theme)
     svg = re.sub(r'var\((--[\w-]+)\)', lambda m: p[m[1]], svg)
-    style = f'<style>.orbit{{fill:none;stroke:{p["--orange"]};stroke-width:1.4;stroke-dasharray:4 6}}.art-label{{font:750 13px Segoe UI,Arial,sans-serif;fill:{p["--ink"]}}}.art-small{{font:500 10px Segoe UI,Arial,sans-serif;fill:{p["--muted"]}}}.pulse{{transform-origin:280px 210px;animation:pulse 3s ease-in-out infinite}}@keyframes pulse{{50%{{opacity:.5;transform:scale(1.035)}}}}@media(prefers-reduced-motion:reduce){{.pulse{{animation:none}}}}</style>'
+    style = f'<style>.orbit{{fill:none;stroke:{p["--orange"]};stroke-width:1.4;stroke-dasharray:4 6}}.art-label{{font:750 13px Segoe UI,Arial,sans-serif;fill:{p["--ink"]}}}.art-small{{font:500 10px Segoe UI,Arial,sans-serif;fill:{p["--muted"]}}}.float{{animation:float 5s ease-in-out infinite}}@keyframes float{{50%{{transform:translateY(-6px)}}}}.pulse{{transform-origin:280px 210px;animation:pulse 3s ease-in-out infinite}}@keyframes pulse{{50%{{opacity:.5;transform:scale(1.035)}}}}@media(prefers-reduced-motion:reduce){{.pulse,.float{{animation:none}}}}</style>'
     svg = svg.replace('<defs>',style+'<defs>',1)
     return 'data:image/svg+xml;base64,' + base64.b64encode(svg.encode('utf-8')).decode('ascii')
 

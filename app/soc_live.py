@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from app.integration import ROOT, Client, APIError, now, incident_id
 from app.components.presentation import palette_css
 from app.components.identity import brand
+from app.components.studio_v6_home import home, navigation
 from app.components.charts import COLORS, show as studio_chart
 from app.views import workspaces, operations, reports
 from app import science, bank_review
@@ -19,27 +20,16 @@ import sqlite3
 from api.v81_review_signal import THRESHOLD as V81_THRESHOLD, HOLD as V81_HOLD
 
 load_dotenv(ROOT/'.env',override=False)
-st.set_page_config(page_title='RESILIX AI | SOC',page_icon=str(ROOT/'app/assets/logo.svg'),layout='wide',initial_sidebar_state='expanded')
+st.set_page_config(page_title='RESILIX AI | SOC',page_icon=str(ROOT/'app/assets/logo.svg'),layout='wide',initial_sidebar_state='collapsed')
 if st.session_state.get('studio_theme') not in ('light','dark'):st.session_state['studio_theme']='light'
 st.session_state['_table_sequence']=0
 st.session_state.setdefault('receipts',[])
 st.session_state.setdefault('evaluations',{})
-PAGES=['Overview','IA & SOC','Simulations de sécurité','Réseau & capteurs','Incidents','GRC & OPA','SOAR','Continuité','Performance IA','Rapports','État des services','Archives et validation']
+PAGES=['Accueil','Overview','IA & SOC','Simulations de sécurité','Réseau & capteurs','Incidents','GRC & OPA','SOAR','Continuité','Performance IA','Rapports','État des services','Archives et validation']
 LIVE={'Overview','IA & SOC','Réseau & capteurs','Performance IA','État des services','Incidents','SOAR','Continuité'}
-if st.session_state.get('studio_nav') not in PAGES:st.session_state['studio_nav']='Overview'
-with st.sidebar:
-    brand()
-    st.write('Centre opérationnel · Banque fictive')
-    theme=st.radio('Thème',['light','dark'],format_func=lambda x:'Clair' if x=='light' else 'Sombre',horizontal=True,key='studio_theme')
-    page=st.radio('Navigation',PAGES,format_func=lambda x:'Vue d’ensemble' if x=='Overview' else x,key='studio_nav',label_visibility='collapsed')
-    st.divider()
-    st.write('Supervision bancaire')
-    auto=st.toggle('Actualisation automatique',value=True,disabled=page not in LIVE)
-    if st.button('Actualiser maintenant',use_container_width=True):st.rerun()
-    st.link_button('Banque fictive','http://127.0.0.1:8080',use_container_width=True)
-    st.link_button('Orchestration n8n','http://127.0.0.1:5678',use_container_width=True)
-    st.link_button('Splunk local','http://127.0.0.1:8000',use_container_width=True)
-    if st.session_state.receipts:st.download_button('Exporter les preuves de session',json.dumps({'scope':'local_simulation','receipts':st.session_state.receipts},ensure_ascii=False,indent=2),file_name='resilix_session.json',mime='application/json')
+if st.session_state.get('studio_nav') not in PAGES:st.session_state['studio_nav']='Accueil'
+page, theme = navigation(PAGES)
+auto = True
 
 # The Studio V6 palette remains the single source of theme values.
 st.markdown('<style>'+palette_css(theme)+(ROOT/'app/styles/theme.css').read_text(encoding='utf-8')+''' 
@@ -54,8 +44,8 @@ st.markdown('<style>'+palette_css(theme)+(ROOT/'app/styles/theme.css').read_text
 </style>''',unsafe_allow_html=True)
 
 DESCRIPTIONS={'Simulations de sécurité':'Rejeu historique et préparation de la continuité bancaire.','Overview':'Situation observée, activité et qualité des données.','IA & SOC':'Surveillance des signaux et qualification SOC.','Réseau & capteurs':'Journaux rapprochés, fraîcheur et télémétrie.','Incidents':'Suivi des dossiers, gravité et escalade.','GRC & OPA':'Risques métier, BIA et politiques.','SOAR':'Escalade, orchestration et approbation.','Continuité':'Objectifs BIA et mesures recommandées pour les dossiers.','Performance IA':'Latences mesurées sur les fenêtres disponibles.','Rapports':'Dossiers de preuve et exports.','État des services':'Disponibilité, fraîcheur et qualité des données.','Archives et validation':'Résultats historiques et tests hors ligne.'}
-page_title='Vue d’ensemble' if page=='Overview' else page
-st.markdown(f'<div class="soc-head"><div class="soc-kicker">RESILIX AI / SUPERVISION</div><h1>{page_title}</h1><p>{DESCRIPTIONS[page]}</p></div>',unsafe_allow_html=True)
+page_title={'Overview':'Tout est lié.','IA & SOC':'Le signal avant l’incident.','Incidents':'Un parcours, des preuves.','GRC & OPA':'Du risque à la décision.','Continuité':'Le temps compte.'}.get(page,page)
+if page != 'Accueil':st.markdown(f'<div class="soc-head"><div class="soc-kicker">RESILIX AI / {page}</div><h1>{page_title}</h1><p>{DESCRIPTIONS[page]}</p></div>',unsafe_allow_html=True)
 
 def client():return Client(os.getenv('RESILIX_API_URL','http://127.0.0.1:8010'),os.getenv('API_TOKEN',''))
 def fmt(v):return '—' if v is None else str(v)
@@ -90,9 +80,10 @@ def pipeline_panel(d):
             fig=px.bar(source_frame,x='Observations',y='Source',orientation='h',text='Observations',color_discrete_sequence=COLORS)
             fig.update_traces(textposition='auto');chart(fig,'soc_sources')
         else:st.info('Collecte non confirmée.')
-    st.subheader('Dernières observations normalisées')
-    st.write('Métadonnées minimales · 100 dernières observations au maximum · pas de données brutes ni de secrets.')
-    table([{'Heure UTC':e['utc'],'Source':e['source'],'Type':KIND_LABELS.get(e['kind'],e['kind']),'Statut HTTP':e['http_status'],'Contrôle santé':('Oui' if e['health_check'] else 'Non') if e['health_check'] is not None else '—'} for e in reversed(p['events'])])
+    with st.expander('Journal des observations'):
+        st.subheader('Dernières observations normalisées')
+        st.write('Métadonnées minimales · 100 dernières observations au maximum · pas de données brutes ni de secrets.')
+        table([{'Heure UTC':e['utc'],'Source':e['source'],'Type':KIND_LABELS.get(e['kind'],e['kind']),'Statut HTTP':e['http_status'],'Contrôle santé':('Oui' if e['health_check'] else 'Non') if e['health_check'] is not None else '—'} for e in reversed(p['events'])])
 
 def archive_ai_panel(d,performance=False):
     v=d['v81']; rf=d['rf']; current=v['current_scores']; hist=v['history']['scores']; smoke=rf['smoke_scores']
@@ -350,97 +341,98 @@ def ai_panel(d,performance=False):
     v81_capture_candidate(d,review,context)
     v81_historical_crossings(d)
 
-    st.subheader('Random Forest E0')
-    bank=rf.get('bank_experiment') or {}
-    st.write(f"Flux avec données · {fmt(bank.get('data_bearing_flows'))}   |   Connexions en quarantaine · {fmt(bank.get('quarantined_tuples'))}   |   Pertes · {fmt(bank.get('drops'))}")
-    current_scores = bank.get('scores') or []
-    archive = d.get('rf_experimental_archive')
+    with st.expander('Random Forest · résultats et détails'):
+        st.subheader('Random Forest E0')
+        bank=rf.get('bank_experiment') or {}
+        st.write(f"Flux avec données · {fmt(bank.get('data_bearing_flows'))}   |   Connexions en quarantaine · {fmt(bank.get('quarantined_tuples'))}   |   Pertes · {fmt(bank.get('drops'))}")
+        current_scores = bank.get('scores') or []
+        archive = d.get('rf_experimental_archive')
 
-    # Regrouper les lots historiques et le lot courant sans doublons.
-    unique_batches = {}
-    for batch in (archive or []) + ([bank] if current_scores else []):
-        if batch.get('scores') and batch.get('capture_end_utc'):
-            key = (batch['capture_end_utc'], batch.get('scored_utc'))
-            unique_batches[key] = batch
+        # Regrouper les lots historiques et le lot courant sans doublons.
+        unique_batches = {}
+        for batch in (archive or []) + ([bank] if current_scores else []):
+            if batch.get('scores') and batch.get('capture_end_utc'):
+                key = (batch['capture_end_utc'], batch.get('scored_utc'))
+                unique_batches[key] = batch
 
-    batches = sorted(
-        unique_batches.values(),
-        key=lambda b: b['capture_end_utc'],
-        reverse=True
-    )
-
-    scores = [
-        score
-        for batch in batches
-        for score in batch['scores']
-    ]
-
-    benign = sum(r['label'] == 'BENIGN' for r in scores)
-    ddos = sum(r['label'] == 'DDoS' for r in scores)
-
-    states = {
-        'BANK_EXPERIMENT_SCORED': 'Expérimental',
-        'CAPTURING': 'Collecte',
-        'NO_DATA_BEARING_FLOWS': 'En attente de flux',
-        'CAPTURE_QUALITY_BLOCKED': 'Qualité insuffisante',
-        'BLOCKED_CAPTURE': 'Capture indisponible',
-        'BLOCKED_MODEL': 'Modèle indisponible',
-        'STOPPED': 'Arrêté',
-        'UNAVAILABLE': 'Indisponible'
-    }
-
-    current_state = states.get(bank.get('status'), 'Indisponible')
-    display_state = current_state
-
-    if scores and bank.get('status') in (
-        'NO_DATA_BEARING_FLOWS',
-        'CAPTURING',
-        'BANK_EXPERIMENT_SCORED'
-    ):
-        display_state = 'Expérimental'
-
-    metrics([
-        ('Modèle', 'Vérifié' if bank.get('model_loaded') or rf['model_loaded'] is True else 'Non confirmé'),
-        ('Scoring bancaire', display_state),
-        ('Flux scorés', len(scores) if archive is not None or scores else None)
-    ])
-
-    if scores:
-        metrics([
-            ('Classe DDoS (modèle)', ddos),
-            ('Classe BENIGN (modèle)', benign),
-            ('Flux du lot courant', bank.get('scored_flows'))
-        ])
-
-        latest_batch = batches[0]
-
-        st.write(
-            "Cumul des lots bancaires disponibles dans l'archive récente "
-            "· classifications expérimentales"
+        batches = sorted(
+            unique_batches.values(),
+            key=lambda b: b['capture_end_utc'],
+            reverse=True
         )
 
-        st.write(
-            "Capture actuelle : " + current_state
-            + " · Dernier lot analysé : "
-            + latest_batch['capture_end_utc']
-        )
-
-        table([
-            {
-                'Date UTC': batch['capture_end_utc'],
-                'Classe du modèle': r['label'],
-                'Score DDoS brut': round(r['score'], 6) if isinstance(r.get('score'), (int, float)) else None
-            }
+        scores = [
+            score
             for batch in batches
-            for r in batch['scores']
+            for score in batch['scores']
+        ]
+
+        benign = sum(r['label'] == 'BENIGN' for r in scores)
+        ddos = sum(r['label'] == 'DDoS' for r in scores)
+
+        states = {
+            'BANK_EXPERIMENT_SCORED': 'Expérimental',
+            'CAPTURING': 'Collecte',
+            'NO_DATA_BEARING_FLOWS': 'En attente de flux',
+            'CAPTURE_QUALITY_BLOCKED': 'Qualité insuffisante',
+            'BLOCKED_CAPTURE': 'Capture indisponible',
+            'BLOCKED_MODEL': 'Modèle indisponible',
+            'STOPPED': 'Arrêté',
+            'UNAVAILABLE': 'Indisponible'
+        }
+
+        current_state = states.get(bank.get('status'), 'Indisponible')
+        display_state = current_state
+
+        if scores and bank.get('status') in (
+            'NO_DATA_BEARING_FLOWS',
+            'CAPTURING',
+            'BANK_EXPERIMENT_SCORED'
+        ):
+            display_state = 'Expérimental'
+
+        metrics([
+            ('Modèle', 'Vérifié' if bank.get('model_loaded') or rf['model_loaded'] is True else 'Non confirmé'),
+            ('Scoring bancaire', display_state),
+            ('Flux scorés', len(scores) if archive is not None or scores else None)
         ])
-    else:
-        st.write('Aucun flux bancaire analysé disponible dans les lots consultés.')
-    with st.expander('Qualité et disponibilité IA'):
-        st.write('V8.1 : résultat expérimental, non assimilable à une alerte. RF : équivalence CICIDS2017 et représentativité non démontrées.')
-        st.write('Caractéristiques RF candidates :',fmt(rf['candidate_feature_count']))
-        st.write('Caractéristiques RF certifiées : 0')
-        st.write('Les résultats synthétiques et comparaisons historiques sont dans Archives et validation.')
+
+        if scores:
+            metrics([
+                ('Classe DDoS (modèle)', ddos),
+                ('Classe BENIGN (modèle)', benign),
+                ('Flux du lot courant', bank.get('scored_flows'))
+            ])
+
+            latest_batch = batches[0]
+
+            st.write(
+                "Cumul des lots bancaires disponibles dans l'archive récente "
+                "· classifications expérimentales"
+            )
+
+            st.write(
+                "Capture actuelle : " + current_state
+                + " · Dernier lot analysé : "
+                + latest_batch['capture_end_utc']
+            )
+
+            table([
+                {
+                    'Date UTC': batch['capture_end_utc'],
+                    'Classe du modèle': r['label'],
+                    'Score DDoS brut': round(r['score'], 6) if isinstance(r.get('score'), (int, float)) else None
+                }
+                for batch in batches
+                for r in batch['scores']
+            ])
+        else:
+            st.write('Aucun flux bancaire analysé disponible dans les lots consultés.')
+        with st.expander('Qualité et disponibilité IA'):
+            st.write('V8.1 : résultat expérimental, non assimilable à une alerte. RF : équivalence CICIDS2017 et représentativité non démontrées.')
+            st.write('Caractéristiques RF candidates :',fmt(rf['candidate_feature_count']))
+            st.write('Caractéristiques RF certifiées : 0')
+            st.write('Les résultats synthétiques et comparaisons historiques sont dans Archives et validation.')
 
 
 def readiness_panel():
@@ -474,24 +466,26 @@ def incident_queue(api):
     if not isinstance(alerts,list) or not isinstance(incidents,list):raise ValueError('format')
     critical=sum(i.get('severity')=='critical' for i in incidents)
     st.subheader('Centre de traitement SOC')
-    readiness_panel()
     metrics([('Alertes enregistrées',len(alerts)),('Dossiers affichés',len(incidents)),('Dossiers critiques',critical)])
+    with st.expander('Signaux et qualification en continu'):
+        readiness_panel()
     st.write('Dossiers persistés, toutes origines · 100 incidents au maximum · lecture backend actualisée.')
-    if page=='Overview' and incidents:
-        progress=[]
-        for item in incidents[:5]:
-            key=quote(item['incident_id'],safe='')
-            try:
-                state=api.get('/api/v1/incidents/'+key+'/status')
-                dec=api.get('/api/v1/dashboard/incidents/'+key+'/evaluation')['opa_decision']
-                progress.append({'Dossier':item['incident_id'],'Escalade OPA':dec.get('escalation_required'),
-                                 'Livraison':state.get('dispatch_status'),'Workflow':state.get('workflow_status'),
-                                 'Revue humaine':(state.get('decision') or {}).get('decision','Sans décision')})
-            except (APIError,ValueError,TypeError,KeyError,AttributeError):
-                progress.append({'Dossier':item['incident_id'],'Workflow':'Lecture indisponible'})
-        st.write('Suivi des cinq derniers dossiers au maximum · simulations')
-        table(progress)
-    table([{'Incident':i.get('incident_id'),'Gravité':i.get('severity'),'Service':i.get('service_id'),'Date UTC':i.get('timestamp')} for i in incidents[:20]])
+    with st.expander('Liste et suivi des dossiers'):
+        if page=='Overview' and incidents:
+            progress=[]
+            for item in incidents[:5]:
+                key=quote(item['incident_id'],safe='')
+                try:
+                    state=api.get('/api/v1/incidents/'+key+'/status')
+                    dec=api.get('/api/v1/dashboard/incidents/'+key+'/evaluation')['opa_decision']
+                    progress.append({'Dossier':item['incident_id'],'Escalade OPA':dec.get('escalation_required'),
+                                     'Livraison':state.get('dispatch_status'),'Workflow':state.get('workflow_status'),
+                                     'Revue humaine':(state.get('decision') or {}).get('decision','Sans décision')})
+                except (APIError,ValueError,TypeError,KeyError,AttributeError):
+                    progress.append({'Dossier':item['incident_id'],'Workflow':'Lecture indisponible'})
+            st.write('Suivi des cinq derniers dossiers au maximum · simulations')
+            table(progress)
+        table([{'Incident':i.get('incident_id'),'Gravité':i.get('severity'),'Service':i.get('service_id'),'Date UTC':i.get('timestamp')} for i in incidents[:20]])
     return incidents
 
 
@@ -616,8 +610,8 @@ def soar_console():
                     else:st.info('Statut modifié ; actualiser le dossier.')
             st.link_button('Consulter les exécutions n8n','http://127.0.0.1:5678')
         else:st.write('Aucun incident enregistré.')
-        st.divider()
-        escalation_form(api,'soar')
+        with st.expander('Qualification et escalade'):
+            escalation_form(api,'soar')
     except (APIError,ValueError,KeyError,TypeError):st.error('Opération non confirmée. Actualiser le dossier avant toute nouvelle action.')
 
 
@@ -627,7 +621,8 @@ def live_cases(continuity=False):
         if incidents:
             ids=[i['incident_id'] for i in incidents]
             iid=st.selectbox('Dossier à suivre',ids,key='live_case_continuity' if continuity else 'live_case_soar')
-            case_status(api,iid,continuity)
+            with st.container(border=True):
+                case_status(api,iid,continuity)
         else:st.info('Aucun dossier enregistré.')
     except (APIError,ValueError,KeyError,TypeError):st.error('Lecture des dossiers indisponible.')
 
@@ -671,14 +666,25 @@ def live_view():
         current=d['v81']['current_scores']
         last=max(current,key=lambda x:x['window_end_utc']) if current else {}
         metrics([('Préalerte V8.1', 'À examiner' if d.get('v81_review',{}).get('status')=='REVIEW_CANDIDATE' else 'Pas de signal confirmé'),('Dernier score',last.get('score')),('Latence (s)',last.get('delay_seconds')),('Sources récentes',str(sum(v=='FRESH' for v in monitored.values()))+'/'+str(len(monitored)))])
-        with st.expander('Activité réseau et capteurs'):pipeline_panel(d)
+        with st.container(border=True):
+            st.subheader('Activité du système')
+            windows=d['pipeline']['windows']
+            if windows:
+                frame=pd.DataFrame(windows)
+                frame['start_utc']=pd.to_datetime(frame['start_utc'],utc=True)
+                chart(px.area(frame,x='start_utc',y=['nginx','application','suricata','tstat','wazuh','aminer'],labels={'start_utc':'UTC','value':'Observations','variable':'Source'},color_discrete_sequence=COLORS),'v6_overview_activity',260)
+            else:st.info('Aucune série disponible.')
+        with st.expander('Détail des sources et observations'):pipeline_panel(d)
         try:incident_queue(client())
         except (APIError,ValueError,KeyError,TypeError):st.info('Dossiers indisponibles.')
         with st.expander('Analyse IA détaillée'):ai_panel(d)
     elif page=='Réseau & capteurs':
         pipeline_panel(d);st.subheader('Qualité et rapprochement');table([{'Type':k,'Observations':v} for k,v in d['pipeline']['quality'].items()]);table([{'Contrôle':k,'Nombre':v} for k,v in d['coverage_audit']['counts'].items()]);table(d['pipeline']['sources'])
     elif page=='IA & SOC':
-        ai_panel(d);readiness_panel()
+        with st.container(border=True):
+            ai_panel(d)
+        with st.expander('Qualification SOC en continu'):
+            readiness_panel()
         if st.checkbox('Afficher la preuve du dernier rejeu WEB (hors banque)', value=False, key='bank_web_replay_evidence'):
             st.write('Canal distinct : observations historiques rejouées, jamais des scores bancaires en direct.')
             try:
@@ -710,11 +716,14 @@ def business_view(mode):
         elif mode=='Recette':workspaces.render('Scénarios de recette',api,alerts)
     except (APIError,ValueError,KeyError,OSError,TypeError):st.error('Opération non confirmée. Vérifier localement avant toute répétition.')
 
-if page=='Simulations de sécurité':
+if page=='Accueil':
+    home(theme, client)
+elif page=='Simulations de sécurité':
     from app import exercises
     exercises.render()
 elif page=='Performance IA':
-    science.render()
+    with st.expander('Études et validation scientifique'):
+        science.render()
     st.subheader('Banque locale · mesures courantes')
     if auto and hasattr(st,'fragment'):st.fragment(run_every='10s')(live_view)()
     else:live_view()
@@ -745,11 +754,10 @@ elif page=='IA & SOC':
         else:
             live_view()
 
-        st.divider()
-        st.subheader('Traitement des préalertes')
-        if st.button('Actualiser le journal de revue', key='refresh_v81_journal'):
-            st.rerun()
-        v81_review_journal()
+        with st.expander('Journal et traitement des préalertes'):
+            if st.button('Actualiser le journal de revue', key='refresh_v81_journal'):
+                st.rerun()
+            v81_review_journal()
 
 elif page=='SOAR':
     soar_console()
