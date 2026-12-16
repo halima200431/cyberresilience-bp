@@ -128,7 +128,7 @@ def v81_review_journal():
     try: journal=bank_review.entries()
     except (OSError,sqlite3.Error):st.error('Journal indisponible.');return
     if not journal:st.info('Aucune préalerte enregistrée par le service de revue.');return
-    table([{'Fenêtre UTC':e['review']['candidate']['trigger_window_utc'],'Score':e['review']['candidate']['trigger_score'],'État':e['decision'],'Alerte associée':e['alert_id']} for e in journal.values()])
+    table([{'Fenêtre UTC':e['review']['candidate']['trigger_window_utc'],'Score':e['review']['candidate']['trigger_score'],'État':e['decision'],'Alerte associée':e['alert_id'] or '','Qualifiée SOC':'✓' if (e['alert_id'] or '').startswith('ALT-LIVE-') else ''} for e in journal.values()])
     keys=list(journal)
     selected=st.session_state.get('review_context')
     k=st.selectbox('Dossier',keys,index=keys.index(selected) if selected in keys else 0,format_func=lambda k:journal[k]['review']['candidate']['trigger_window_utc']+' · '+k[:12],key='review_picker')
@@ -153,7 +153,7 @@ def v81_review_journal():
         if st.form_submit_button('Enregistrer la revue'):
             try:bank_review.save(k,decision,notes,aid,alerts);st.rerun()
             except (ValueError,OSError,sqlite3.Error) as exc:st.error(str(exc))
-    if e['alert_id'] and e['alert_id'] in [a['alert_id'] for a in possible]:
+    if e['alert_id'] and (e['alert_id'] in [a['alert_id'] for a in possible] or e['alert_id'].startswith('ALT-LIVE-')):
         def open_soc():
             st.session_state['studio_nav']='IA & SOC'
             st.session_state['soc_mode']='Alertes et qualification'

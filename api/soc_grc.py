@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, field_serializer
 
 from .schemas import Alert, NonBlank, validator
 from .proactive_contract import validate_surveillance
+from .prealert_bridge import get_qualification_by_alert
 from .risk_evaluation_schemas import RiskEvaluationRequest, RiskEvaluationResponse
 
 
@@ -44,6 +45,30 @@ def validate_v81_link(db, alert):
             or score['decision_timestamp'] != alert['timestamp']
             or score['score'] != alert['attack_score']):
         raise QualificationError('Surveillance and qualified alert mismatch')
+
+
+def validate_live_prealert_link(db, alert):
+    """Validate a live-qualified prealert alert against stored qualification.
+
+    Parallel path to validate_v81_link() for alerts created from live V8.1
+    prealerts (ALT-LIVE- prefix). Checks the live_prealert_qualifications
+    table instead of surveillance_v81.
+
+    Does NOT bypass validate_v81_link — this is an alternative path
+    for a different provenance.
+    """
+    if not alert['alert_id'].startswith('ALT-LIVE-'):
+        raise QualificationError('Not a live-qualified prealert')
+    if (alert['detector'] != 'gradient_boosting' or alert['model_version'] != '8.1'
+            or alert['attack_type'] != 'WEB Reconnaissance'
+            or alert['attack_type_source'] != 'soc_qualification'):
+        raise QualificationError('Explicit V8.1 qualification required for live prealert')
+    qual = get_qualification_by_alert(db, alert['alert_id'])
+    if not qual:
+        raise QualificationError('Live prealert qualification not found')
+    if (qual['service_id'] != alert['service_id']
+            or qual['trigger_score'] != alert['attack_score']):
+        raise QualificationError('Live qualification and alert mismatch')
 
 
 class SocEvaluationRequest(BaseModel):
@@ -95,7 +120,11 @@ def register_soc_grc(app, authorized, evaluate_registered_risk, ApiError, docume
             Alert.model_validate(alert)
             if alert['attack_type_source'] == 'unknown':
                 raise QualificationError('Unknown attack type')
-            validate_v81_link(db, alert)
+            # Route through correct validator based on alert provenance
+            if alert['alert_id'].startswith('ALT-LIVE-'):
+                validate_live_prealert_link(db, alert)
+            else:
+                validate_v81_link(db, alert)
         except (QualificationError, ValidationError, ValueError):
             raise ApiError(422, 'VALIDATION_ERROR', 'Invalid qualified SOC alert') from None
         evaluation = RiskEvaluationRequest(incident_id=payload.incident_id,

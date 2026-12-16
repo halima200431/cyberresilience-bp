@@ -2,6 +2,7 @@
 import json, sqlite3, re
 from datetime import datetime, timezone
 from app import bank_review
+from datetime import datetime, timezone
 
 ROUTES={'GRC / BIA et OPA':'/api/v1/risks/evaluate','Priorité métier OPA':'/api/v1/risks/prioritize'}
 def evaluate(api,k,entry,mode,severity,path=bank_review.PATH):
@@ -50,3 +51,48 @@ def render(st,api_factory,k,entry):
             st.write('Recommandation hypothétique :',dec.get('recommended_action'))
             st.json(r)
     if records: st.download_button('Exporter les évaluations préliminaires',json.dumps(records,ensure_ascii=False,indent=2),file_name='preliminary_'+k[:12]+'.json',key='pre_export_'+k)
+
+    # --- Confirmation and SOC qualification section ---
+    st.subheader('Qualification SOC de la préalerte')
+    if entry['decision'] != 'En investigation':
+        st.info('La décision doit être « En investigation » avec au moins une évaluation préliminaire avant qualification.')
+        return
+    if not records:
+        st.info('Effectuer au moins une évaluation préliminaire GRC/BIA/OPA avant de qualifier.')
+        return
+
+    st.warning('⚠️ La qualification crée une alerte SOC à partir de cette préalerte bancaire vivante. '
+               'Cette action est irréversible et nécessite une justification détaillée.')
+
+    qual_severity = st.selectbox(
+        'Gravité pour l\'alerte SOC qualifiée',
+        [None, 'low', 'medium', 'high', 'critical'],
+        key='qual_severity_' + k
+    )
+    qual_justification = st.text_area(
+        'Justification de la qualification (obligatoire)',
+        key='qual_justif_' + k,
+        max_chars=4000
+    )
+
+    if st.button('Qualifier → Créer l\'alerte SOC', key='qual_btn_' + k,
+                 disabled=qual_severity is None or not (qual_justification or '').strip()):
+        try:
+            api = api_factory()
+            result = api.post('/api/v1/prealerts/qualify', dict(
+                review_key=k,
+                severity=qual_severity,
+                service_id='SVC-PORTAL-DEMO',
+                justification=qual_justification.strip(),
+                simulation=True,
+            ))
+            st.success(f'Alerte SOC qualifiée : {result["alert_id"]}')
+            st.json(result)
+            # Update bank_review decision
+            try:
+                alerts = api.get('/api/v1/alerts')
+                bank_review.save(k, 'Alerte SOC associée', qual_justification.strip(), result['alert_id'], alerts)
+            except Exception:
+                pass  # Non-blocking: the SOC alert is already created
+        except Exception as exc:
+            st.error(f'Qualification échouée : {type(exc).__name__}. Vérifier le backend.')
