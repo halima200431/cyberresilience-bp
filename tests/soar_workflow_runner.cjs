@@ -30,7 +30,7 @@ function context(input) {
       if (!(name in outputs)) throw new Error('No output for ' + name);
       return {json: outputs[name]};
     }}),
-    $execution: {resumeFormUrl: 'https://example.invalid/PRIVATE-RESUME-URL'},
+    $execution: {id:'test-execution',resumeFormUrl: 'https://example.invalid/PRIVATE-RESUME-URL'},
   };
 }
 function expression(value, input) {
@@ -44,10 +44,14 @@ function mockHttp(node, input) {
   const url = expression(node.parameters.url, input);
   const body = node.parameters.sendBody ? expression(node.parameters.jsonBody, input) : undefined;
   const path = new URL(url).pathname;
-  const expectedStatusPath = '/api/v1/incidents/' + encodeURIComponent(args.incident.incident_id) + '/status';
+  const isolated = /^SIM-INC-[a-f0-9]{64}$/.test(args.incident.incident_id);
+  const isolatedPath = '/api/v1/isolated-soar/' + encodeURIComponent(args.incident.incident_id);
+  const expectedStatusPath = (isolated ? isolatedPath : '/api/v1/incidents/' + encodeURIComponent(args.incident.incident_id)) + '/status';
   let operation;
-  if (method === 'POST' && path === '/api/v1/grc/incidents/evaluate') {
+  if (method === 'POST' && path === (isolated ? isolatedPath+'/context' : '/api/v1/grc/incidents/evaluate')) {
     operation = 'evaluate';
+  } else if (isolated && method === 'POST' && path === isolatedPath+'/report') {
+    operation = 'report';
   } else if (path === expectedStatusPath && method === 'POST') {
     if (body.status === 'awaiting_approval') operation = 'awaiting';
     else if (['expired', 'blocked'].includes(body.status)) operation = 'final_status';

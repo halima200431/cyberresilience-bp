@@ -37,8 +37,13 @@ class SoarDispatcher:
         except (ValueError, TypeError):
             return False
 
-    def deliver(self, repository, incident_id):
-        payload = repository.claim_dispatch(incident_id, self.enabled)
+    def deliver(self, repository, incident_id, *, isolated_evaluation=None):
+        if isolated_evaluation is not None:
+            if not self.enabled or not self.configured_locally():
+                return
+            payload = repository.claim_approved_dispatch(incident_id, True, isolated_evaluation)
+        else:
+            payload = repository.claim_dispatch(incident_id, self.enabled)
         if payload is None:
             return
         if not self.configured_locally():

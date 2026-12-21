@@ -1,4 +1,18 @@
-# Guide de démonstration : anticipation WEB (V8.1) et détection DDoS (RF E0)
+# Guide de démonstration · RESILIX AI SOC V3.7
+
+## Parcours de soutenance dans Studio
+
+1. Ouvrir [Studio](http://127.0.0.1:5173) et montrer le tableau de bord, les observations UTC et les états de collecte. Présenter séparément les sources fraîches et les extraits sans événement.
+2. Dans **IA & SOC**, montrer une préalerte V8.1 archivée, son seuil, ses preuves et le rapprochement temporel avec les observations Splunk ou RF disponibles. Dans **Prédictions RF**, comparer le lot courant et le lot bancaire réel archivé du 19 décembre à 17:54:55 UTC. Présenter les classifications expérimentales avec leur statut.
+3. Montrer le dossier d'investigation, le risque GRC, le contexte BIA et la décision OPA lorsqu'une évaluation est déjà enregistrée. Si une évaluation qualifiée manque, utiliser le catalogue GRC/BIA comme exemple de contexte et signaler cette limite.
+4. Dans **SOAR & OPA**, montrer la connexion, la suspension et les états disponibles. Un compte administratif peut ouvrir le test de connexion. Présenter l'approbation, le refus et l'expiration comme résultats du banc automatisé tant que la recette réelle à trois dossiers reste incomplète. Garder les opérations de l'analyste dans Studio.
+5. Conclure avec les résultats AIT et CICIDS2017 historiques et les verdicts du laboratoire. Le signal V8.1 précède certaines phases sur les traces connues. L'inférence bancaire RF fonctionne sur les flux observés. Les deux constats ont des conditions de validité distinctes.
+
+[État réel et critères de recette](RECETTE_FINALE.md) · [Verdicts scientifiques](VALIDATION_SCIENTIFIQUE_FINALE.md)
+
+## Annexe historique · Démonstrations WEB et DDoS du banc expérimental
+
+Le parcours ci-dessous documente le banc historique Streamlit et ses jeux annotés. Il est conservé comme référence des démonstrations existantes. Pour la soutenance V3.7, privilégier les traces et résultats déjà archivés. Toute exécution supplémentaire de ces exercices relève d'une session de laboratoire explicitement autorisée.
 
 Durée conseillée : 15 minutes. Tout se passe dans **IA & SOC → Surveillance bancaire** (http://127.0.0.1:8518). Les résultats bancaires réels restent en haut de la page, le **Canal expérimental isolé** en dessous.
 

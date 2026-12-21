@@ -102,6 +102,7 @@ def test_archive_is_separate_and_validated(tmp_path,monkeypatch):
     assert not d['rf']['bank_experiment']['scores']
     assert len(d['rf_experimental_archive'])==1
     assert d['rf_experimental_archive'][0]['scores']==r['scores']
+    assert d['rf_experimental_archive'][0]['capture_start_utc']==r['capture_start_utc']
 
 def test_api_stale_scores_hidden(tmp_path):
     r=x.score_batch(capture([m.candidate_features(normal())]),Model(),NAMES);report_path(tmp_path,r)

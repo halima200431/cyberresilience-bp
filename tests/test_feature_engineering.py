@@ -61,7 +61,18 @@ class TestFeatureEngineering(unittest.TestCase):
     def test_reset_and_gap_not_imputed(self):
         rows=[obs(i,'suricata','stats',t,quality='CUMULATIVE_COUNTERS',decoder_pkts=v) for i,(t,v) in enumerate([(0,810),(10,2),(35,3)])]; d=f.stat_deltas(rows)['decoder_pkts']; self.assertIsNone(d['observed_delta']); self.assertEqual(d['rejected_pairs'],2)
     def test_late_revision(self):
-        self.insert(flow()); self.snapshot(); self.insert(flow(2,1)); a=self.audit(); self.assertEqual(a['window_summary_mismatches'],1); self.assertFalse(a['windows'][0]['upstream_summary_match'])
+        self.insert(flow())
+        original=self.snapshot()
+        self.insert(flow(2,1))
+        pinned=self.audit()
+        self.assertEqual(pinned['window_summary_mismatches'],0)
+        self.assertEqual(pinned['observations_in_windows'],1)
+        self.assertEqual(pinned['observation_generation'],original['observation_generation'])
+        updated=self.snapshot(T+101)
+        revised=self.audit(T+101)
+        self.assertEqual(revised['observations_in_windows'],2)
+        self.assertEqual(revised['observation_generation'],updated['observation_generation'])
+        self.assertNotEqual(updated['windows'][0]['observation_digest'],original['windows'][0]['observation_digest'])
     def test_fresh_snapshot_required(self):
         self.snapshot(); self.assertRaises(ValueError,self.audit,T+281)
     def test_blocked_snapshot(self):

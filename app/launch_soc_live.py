@@ -32,7 +32,7 @@ def main():
     os.environ.setdefault('RESILIX_PRIORITY_ENGINE','opa-cli')
     if os.environ['SIMULATION_MODE'].lower()!='true':raise SystemExit('Simulation locale uniquement')
     if hashlib.sha256((ROOT/'models/random_forest.joblib').read_bytes()).hexdigest()!='000a90eeae683176b4de16798a7af352efc66dc5d9016f19069a5857ca868b87':raise SystemExit('Modele RF different du modele gele')
-    try:free(a.api_port);free(a.ui_port)
+    try:free(a.api_port);free(a.ui_port);free(5173)
     except OSError:raise SystemExit('Port occupe: arreter uniquement une ancienne instance FastAPI/Streamlit, puis relancer.')
     children=[]
     try:
@@ -47,6 +47,8 @@ def main():
                 time.sleep(1)
             else:raise RuntimeError('FastAPI not confirmed')
         print(f'SOC local : http://127.0.0.1:{a.ui_port} — Ctrl+C arrete seulement les deux services lances.',flush=True)
+        if (ROOT/'frontend/dist/index.html').is_file():
+            children.append(subprocess.Popen([sys.executable,'-m','uvicorn','frontend_gateway.main:app','--host','127.0.0.1','--port','5173'],cwd=ROOT))
         ui=subprocess.Popen([sys.executable,'-m','streamlit','run','app/soc_live.py','--server.address=127.0.0.1','--server.port='+str(a.ui_port),'--server.headless=true'],cwd=ROOT);children.append(ui)
         while all(c.poll() is None for c in children):time.sleep(1)
         raise RuntimeError('API ou interface arretee; consulter le terminal')

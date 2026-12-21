@@ -19,7 +19,7 @@ from .prealert_bridge import initialize_prealert_qualifications, register_preale
 from .business_priority import register_business_priority
 from .prediction import Predictor
 from .database import Database, Conflict
-from .soar_repository import SoarRepository
+from .soar_repository import IsolatedIncidents, SoarRepository
 from .soar_dispatch import SoarDispatcher
 from .soar_routes import register_soar
 from .reviewer_auth import ReviewerAuth
@@ -103,6 +103,20 @@ def create_app(*, model_path=None, db_path=None, catalog_path=None, token=None):
         app.state.soar_repository = SoarRepository(app.state.database)
         app.state.soar_repository.initialize()
         app.state.soar_dispatcher = SoarDispatcher()
+        app.state.isolated_soar = None
+        if os.getenv('RESILIX_ISOLATED_INCIDENTS') == 'true':
+            isolated = IsolatedIncidents(Database(ROOT/'data/studio-isolated-simulation/incidents.sqlite3'))
+            try:
+                isolated.initialize()
+            except (OSError, ValueError, sqlite3.Error):
+                logger.warning('Isolated SOAR storage unavailable')
+            else:
+                app.state.isolated_soar = isolated
+        app.state.isolated_dispatcher = SoarDispatcher(
+            enabled=os.getenv('RESILIX_ISOLATED_SOAR_ENABLED') == 'true',
+            url=os.getenv('RESILIX_ISOLATED_N8N_WEBHOOK_URL', ''),
+            token=os.getenv('RESILIX_ISOLATED_N8N_WEBHOOK_TOKEN', ''),
+        )
         app.state.opa_client = OPAClient()
         app.state.validators = {name: validator(name) for name in ('alert', 'detection-request', 'detection', 'error')}
         yield

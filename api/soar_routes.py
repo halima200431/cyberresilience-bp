@@ -7,9 +7,16 @@ from .soc_grc import SocEvaluationRequest
 from .soar_schemas import Incident, HumanDecisionRequest, HumanDecision
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from .soar_repository import utc_now
+from .isolated_soar import isolated_repository, register_isolated_soar
 
 
 def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_errors):
+    register_isolated_soar(app, authorized, ApiError)
+
+    def status_repository(request, incident_id):
+        if request.url.path.startswith('/api/v1/isolated-soar/'):
+            return isolated_repository(request,incident_id,ApiError)
+        return request.app.state.soar_repository
     @app.post('/api/v1/incidents', response_model=Incident, status_code=201,
               dependencies=[Depends(authorized)],
               responses={200: {'model': Incident, 'description': 'Identical replay'},
@@ -17,6 +24,8 @@ def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_e
     def create_incident(payload: Incident, request: Request, response: Response):
         data = payload.model_dump(mode='json')
         validator('incident').validate(data)
+        if data['alert_id'].startswith('ALT-LIVE-') or data['event_id'].startswith('EVT-LIVE-'):
+            raise ApiError(422,'VALIDATION_ERROR','Experimental live V8.1 cannot create or dispatch incidents')
         repository = request.app.state.soar_repository
         old = repository.matching(data)
         if old is None:
@@ -90,6 +99,7 @@ def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_e
 
         return decider_id
 
+    @app.post('/api/v1/isolated-soar/{incident_id}/decision', response_model=HumanDecision, status_code=201)
     @app.post(
         '/api/v1/incidents/{incident_id}/decision',
         response_model=HumanDecision,
@@ -111,7 +121,7 @@ def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_e
         response: Response,
         decider_id: str = Depends(require_verified_reviewer),
     ):
-        repository = request.app.state.soar_repository
+        repository = status_repository(request,incident_id)
 
         if repository.get(incident_id) is None:
             raise ApiError(
@@ -139,6 +149,8 @@ def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_e
         return result
 
 
+    @app.get('/api/v1/isolated-soar/{incident_id}/status', response_model=IncidentStatusResponse,
+             dependencies=[Depends(authorized)])
     @app.get(
         '/api/v1/incidents/{incident_id}/status',
         response_model=IncidentStatusResponse,
@@ -151,7 +163,7 @@ def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_e
         incident_id: str,
         request: Request,
     ):
-        repository = request.app.state.soar_repository
+        repository = status_repository(request,incident_id)
         result = repository.get_incident_status(incident_id)
 
         if result is None:
@@ -163,6 +175,8 @@ def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_e
 
         return result
 
+    @app.post('/api/v1/isolated-soar/{incident_id}/status', response_model=WorkflowStatusResponse,
+              status_code=201, dependencies=[Depends(authorized)])
     @app.post(
         '/api/v1/incidents/{incident_id}/status',
         response_model=WorkflowStatusResponse,
@@ -191,7 +205,7 @@ def register_soar(app, authorized, evaluate_soc_incident, ApiError, documented_e
                 'Incident identifier mismatch'
             )
 
-        repository = request.app.state.soar_repository
+        repository = status_repository(request,incident_id)
 
         if repository.get(incident_id) is None:
             raise ApiError(

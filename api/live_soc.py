@@ -12,6 +12,7 @@ from fastapi import HTTPException, Request, Depends
 from fastapi.security import HTTPBearer
 from app.soc_manager import read_status
 from api.v81_review_signal import review_signal
+from demo_lab.sensors.live_pipeline import read_json_report
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / 'demo_lab/sensors/runtime'
@@ -59,15 +60,16 @@ def read_report(runtime, key, now):
     folder,scope,states,max_age=REPORTS[key]
     meta={'availability':'MISSING','reported_state':None,'generated_utc':None,'age_seconds':None,'offline_artifact':max_age is None}
     try:
-        with (runtime/folder/'latest.json').open('rb') as f: raw=f.read(8*1024*1024+1)
-        if len(raw)>8*1024*1024: raise ValueError('size')
-        d=json.loads(raw)
+        d=read_json_report(runtime/folder/'latest.json')
         if not isinstance(d,dict) or d.get('scope')!=scope or d.get('schema_version')!=1: raise ValueError('schema')
         age=now-stamp(d['generated_utc']); state=d.get('state',d.get('status'))
         if age < -5 or state not in states: raise ValueError('state')
         meta.update(reported_state=state,generated_utc=safe_stamp(d['generated_utc']),age_seconds=round(max(0,age),1))
         meta['availability']='OFFLINE_ARTIFACT' if max_age is None else ('STALE' if age>max_age else 'BLOCKED' if state.startswith('BLOCKED') or state=='STOPPED' else 'FRESH')
-        if state.startswith('BLOCKED') or state=='STOPPED': return meta,{}
+        if state.startswith('BLOCKED') or state=='STOPPED':
+            reason=d.get('reason')
+            if isinstance(reason,str): meta['reported_reason']=reason[:150]
+            return meta,{}
         if max_age is not None and age>max_age: return meta,{}
         return meta,d
     except FileNotFoundError: return meta,{}
@@ -104,7 +106,10 @@ def bank_rf_projection(d, now):
         or d.get('model_input_authorized') is not False or d.get('training_equivalence')!='NOT_ESTABLISHED'
         or d.get('certified_features')!=0):return empty
     end=safe_stamp(d.get('capture_end_utc')); scored=safe_stamp(d.get('scored_utc'))
-    status=d.get('status'); result=dict(empty,status=status,model_loaded=d.get('model_integrity')=='VERIFIED_LOADED',capture_end_utc=end,
+    start=safe_stamp(d.get('capture_start_utc'))
+    if not start or not end or not 0<=stamp(end)-stamp(start)<=45:
+        start=None
+    status=d.get('status'); result=dict(empty,status=status,model_loaded=d.get('model_integrity')=='VERIFIED_LOADED',capture_start_utc=start,capture_end_utc=end,
         data_bearing_flows=count(d.get('data_bearing_flows')),scored_flows=count(d.get('scored_flows')),quarantined_tuples=count(d.get('quarantined_tuples')),drops=count(d.get('drops')))
     if status!='BANK_EXPERIMENT_SCORED':return result
     if not result['model_loaded'] or not end or not scored or not 0<=now-stamp(end)<=90 or not 0<=stamp(scored)-stamp(end)<=90 or stamp(scored)>now+5 or result['drops']!=0:return empty
@@ -134,12 +139,14 @@ def bank_rf_history(runtime, now):
 
 
 # RESILIX_V81_SYNC_REVIEW_V1
-def v81_audit_context(a, v, health):
+def v81_audit_context(a, v, review):
+    provenance=review.get('snapshot_provenance')
+    latest_audit=safe_stamp(a.get('generated_utc'))
+    if provenance:
+        # Use the exact audit proven by review_signal for React evidence.
+        a=v['snapshot_evidence']['audit']
     audit=safe_stamp(a.get('generated_utc'))
     consumed=safe_stamp(v.get('audit_generated_utc'))
-    aligned=bool(audit and consumed==audit and all(
-        health.get(k,{}).get('availability')=='FRESH'
-        for k in ('pipeline','features','coverage','v81')))
     windows=rows(a.get('windows'),30)
     result=[]
     for name in ('suricata','tstat','wazuh','aminer'):
@@ -152,7 +159,8 @@ def v81_audit_context(a, v, health):
             'stable_overlap':obj(cap.get('continuity')).get('state')=='OBSERVED_OVERLAP_STABLE' if cap else None,
             'native_count':sum(native) if windows and None not in native else None,
             'sqlite_count':sum(indexed) if windows and None not in indexed else None})
-    return {'aligned':aligned,'audit_utc':audit,'score_audit_utc':consumed,
+    return {'aligned':bool(provenance),'audit_utc':audit,'score_audit_utc':consumed,
+            'latest_audit_utc':latest_audit,'snapshot_provenance':provenance,
             'scorer_utc':safe_stamp(v.get('generated_utc')),
             'upstream_utc':safe_stamp(a.get('upstream_generated_utc')),
             'cutoff_utc':safe_stamp(a.get('cutoff_utc')),
@@ -161,10 +169,39 @@ def v81_audit_context(a, v, health):
             'authorized_zero_count':count(a.get('authorized_zero_count')),
             'sources':result,'coverage':'UNVERIFIED_PARTIAL','operational':False}
 
+V81_REPORT_KEYS = ('pipeline', 'features', 'coverage', 'v81')
+
+
+def report_revision(runtime, key):
+    try:
+        info = (runtime/REPORTS[key][0]/'latest.json').stat()
+        return info.st_ino, info.st_size, info.st_mtime_ns
+    except OSError:
+        return None
+
+
+def read_v81_reports(runtime, now):
+    for _ in range(2):
+        before = {k:report_revision(runtime,k) for k in V81_REPORT_KEYS}
+        captured = {k:read_report(runtime,k,now) for k in V81_REPORT_KEYS}
+        changed = [k for k in V81_REPORT_KEYS if report_revision(runtime,k) != before[k]]
+        if not changed:
+            return captured
+    for key in changed:
+        captured[key][0].update(availability='INVALID_OR_UNAVAILABLE',
+                                reported_reason='publication concurrente pendant la lecture')
+        captured[key] = captured[key][0], {}
+    return captured
+
+
 def snapshot(runtime=RUNTIME, now=None):
     now=time.time() if now is None else now
     health={}; reports={}
-    for key in REPORTS: health[key],reports[key]=read_report(runtime,key,now)
+    for key, (meta, report) in read_v81_reports(runtime, now).items():
+        health[key], reports[key] = meta, report
+    for key in REPORTS:
+        if key not in health:
+            health[key],reports[key]=read_report(runtime,key,now)
     # The standalone extractor (rf_network_features) is no longer launched by soc_manager: the RF
     # bank experiment embeds its own capture (rf_bank_capture_v2). Its old report is not a fault
     # while the replacement is fresh. No second concurrent capture is started.
@@ -210,12 +247,15 @@ def snapshot(runtime=RUNTIME, now=None):
         val=num(r.get('conditional_rf_score'),1)
         if val is not None and r.get('predicted_label') in ('BENIGN','DDoS'):
             synth.append({'label':r['predicted_label'],'score':val,'inference_ms':num(r.get('inference_ms')),'scored_utc':safe_stamp(r.get('scored_utc'))})
-    current=[x for r in rows(v.get('scores'),30) if (x:=v81_score(r)) is not None]
+    review=review_signal(runtime,reports,health,now)
+    recent_ids={item['input_sha256'] for item in review['timeline'] if item['recent']}
+    current=[x for r in rows(v.get('scores'),30) if isinstance(r,dict)
+             and isinstance(r.get('input_sha256'),str) and r['input_sha256'] in recent_ids and (x:=v81_score(r)) is not None]
     return {'schema_version':1,'scope':'LOCAL_BANK_SOC_READ_ONLY','generated_utc':utc(now),'live_scoring_ready':False,'rf_ready':False,'v81_ready':False,'coverage':'UNVERIFIED_PARTIAL',
             'supervision':read_status(runtime,now),'health':health,'pipeline':{'window_count':count(p.get('window_count')),'windows':windows,'total_inserted':counter(obj(p.get('counters')).get('total_inserted')),'quality':dict(quality),'sources':source,'events':events},
             'rf_experimental_archive':bank_rf_history(runtime,now),
-            'v81_review':review_signal(runtime,reports,health,now),
-            'v81_audit_context':v81_audit_context(a,v,health),
+            'v81_review':review,
+            'v81_audit_context':v81_audit_context(a,v,review),
             'features':{'window_count':count(f.get('window_count')),'fully_observed_windows':count(obj(f.get('v81')).get('fully_observed_windows')),'summary_mismatches':count(f.get('window_summary_mismatches'))},
             'coverage_audit':{'counts':counts(a.get('source_window_states'),('OBSERVED_RECORDS_RECONCILED','ZERO_IN_RECONCILED_SNAPSHOT','AWAITING_STABLE_OVERLAP','SOURCE_READ_UNRELIABLE')),'authorized_zero_count':count(a.get('authorized_zero_count'))},
             'v81':{'scorer_status':health['v81']['reported_state'],

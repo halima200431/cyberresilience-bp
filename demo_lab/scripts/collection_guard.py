@@ -1,6 +1,7 @@
 """Local single-writer lock and delivery receipt store; never replays events."""
 from contextlib import contextmanager
 from pathlib import Path
+import json
 import os
 import sqlite3
 
@@ -44,3 +45,68 @@ class Receipts:
         with self.db:
             cur = self.db.execute("UPDATE deliveries SET state='accepted' WHERE id=? AND state='pending'", (event_id,))
             if cur.rowcount != 1: raise RuntimeError('Unexpected receipt state')
+
+    def has_delivery(self, event_id):
+        return self.db.execute("SELECT 1 FROM deliveries WHERE id=?", (event_id,)).fetchone() is not None
+
+    def begin_batch(self, event_ids):
+        # A conflict rolls back the whole batch before any network transmission.
+        with self.db:
+            self.db.executemany("INSERT INTO deliveries VALUES (?, 'pending')",
+                                ((event_id,) for event_id in event_ids))
+
+    def accept_batch(self, event_ids):
+        with self.db:
+            result = self.db.executemany(
+                "UPDATE deliveries SET state='accepted' WHERE id=? AND state='pending'",
+                ((event_id,) for event_id in event_ids))
+            if result.rowcount != len(event_ids):
+                raise RuntimeError('Unexpected receipt state')
+
+    def suricata_cursor(self):
+        with self.db:
+            self.db.execute("CREATE TABLE IF NOT EXISTS suricata_checkpoint "
+                            "(slot INTEGER PRIMARY KEY CHECK(slot = 1), payload TEXT NOT NULL)")
+        row = self.db.execute("SELECT payload FROM suricata_checkpoint WHERE slot=1").fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_suricata_cursor(self, cursor):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO suricata_checkpoint VALUES (1, ?)",
+                            (json.dumps(cursor),))
+
+    def tstat_cursor(self):
+        with self.db:
+            self.db.execute("CREATE TABLE IF NOT EXISTS tstat_checkpoint "
+                            "(slot INTEGER PRIMARY KEY CHECK(slot = 1), payload TEXT NOT NULL)")
+        row = self.db.execute("SELECT payload FROM tstat_checkpoint WHERE slot=1").fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_tstat_cursor(self, cursor):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO tstat_checkpoint VALUES (1, ?)",
+                            (json.dumps(cursor),))
+
+    def wazuh_cursor(self):
+        with self.db:
+            self.db.execute("CREATE TABLE IF NOT EXISTS wazuh_checkpoint "
+                            "(slot INTEGER PRIMARY KEY CHECK(slot = 1), payload TEXT NOT NULL)")
+        row = self.db.execute("SELECT payload FROM wazuh_checkpoint WHERE slot=1").fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_wazuh_cursor(self, cursor):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO wazuh_checkpoint VALUES (1, ?)",
+                            (json.dumps(cursor),))
+
+    def aminer_cursor(self):
+        with self.db:
+            self.db.execute("CREATE TABLE IF NOT EXISTS aminer_checkpoint "
+                            "(slot INTEGER PRIMARY KEY CHECK(slot = 1), payload TEXT NOT NULL)")
+        row = self.db.execute("SELECT payload FROM aminer_checkpoint WHERE slot=1").fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_aminer_cursor(self, cursor):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO aminer_checkpoint VALUES (1, ?)",
+                            (json.dumps(cursor),))
