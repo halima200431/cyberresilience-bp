@@ -116,11 +116,16 @@ def qualify_live_prealert(database, bank_review_module, request: PrealertQualifi
     from .v81_review_signal import THRESHOLD
 
     # 1. Read the prealert from local journal
-    entries = bank_review_module.entries()
-    if request.review_key not in entries:
+    entry = bank_review_module.read_case(request.review_key)
+    if not entry:
         raise ValueError('Préalerte introuvable dans le journal de revue')
+    qualification=(entry.get('qualification') or {}).get('qualification') or {}
+    if (entry['decision']!='En investigation'
+            or qualification.get('attack_type')!='WEB Reconnaissance'
+            or request.service_id!='SVC-PORTAL-DEMO'
+            or not bank_review_module.eligible_review(request.review_key,entry)):
+        raise ValueError('Qualification humaine WEB et preuves de la préalerte requises')
 
-    entry = entries[request.review_key]
     review = entry.get('review', {})
     candidate = review.get('candidate', {})
 
@@ -150,6 +155,24 @@ def qualify_live_prealert(database, bank_review_module, request: PrealertQualifi
         timespec='milliseconds'
     ).replace('+00:00', 'Z')
 
+    def build_alert(at):
+        return Alert.model_validate(dict(
+            schema_version='1.0',
+            event_id=event_id,
+            alert_id=alert_id,
+            detector='gradient_boosting',
+            model_version='8.1',
+            predicted_label='ATTACK',
+            attack_score=trigger_score,
+            severity=request.severity,
+            service_id=request.service_id,
+            attack_type='WEB Reconnaissance',
+            attack_type_source='soc_qualification',
+            timestamp=at,
+            simulation=True,
+        )).model_dump(mode='json', exclude_none=True)
+
+    alert_payload=build_alert(stamp)
     # 4. Check for existing qualification (idempotent)
     with database.connection(write=True) as conn:
         existing = conn.execute(
@@ -164,6 +187,10 @@ def qualify_live_prealert(database, bank_review_module, request: PrealertQualifi
                 (existing[0],)
             ).fetchone()
             if qual_row:
+                if ((qual_row[4],qual_row[5],qual_row[6],qual_row[7],qual_row[9]) !=
+                        (request.severity,request.service_id,trigger_score,trigger_window,request.justification)
+                        or tuple(existing)!=(qualification_id,alert_id,event_id)):
+                    raise Conflict('Qualification divergente')
                 resp = PrealertQualificationResponse(
                     qualification_id=existing[0],
                     review_key=request.review_key,
@@ -177,6 +204,14 @@ def qualify_live_prealert(database, bank_review_module, request: PrealertQualifi
                     simulation=True,
                     provenance='live_prealert_qualification',
                 )
+                # Recover a pre-existing partial bridge write using its original timestamp.
+                rows=conn.execute('SELECT payload_json FROM alerts WHERE event_id=? OR alert_id=?',
+                                  (event_id,alert_id)).fetchall()
+                expected=build_alert(qual_row[10])
+                if not rows:
+                    database._insert_alert(conn,expected)
+                elif len(rows)!=1 or rows[0][0]!=canonical(expected):
+                    raise Conflict('Alerte associée divergente')
                 return resp, None, False
 
         # Also check by alert_id to prevent cross-key duplicates
@@ -195,25 +230,10 @@ def qualify_live_prealert(database, bank_review_module, request: PrealertQualifi
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)''',
             (qualification_id, request.review_key, alert_id, event_id,
              request.severity, request.service_id, trigger_score,
-             trigger_window, canonical(candidate), request.justification, stamp)
+             trigger_window, canonical(dict(candidate,review_qualification=entry['qualification'])),
+             request.justification, stamp)
         )
-
-    # 6. Build the SOC alert payload
-    alert_payload = Alert.model_validate(dict(
-        schema_version='1.0',
-        event_id=event_id,
-        alert_id=alert_id,
-        detector='gradient_boosting',
-        model_version='8.1',
-        predicted_label='ATTACK',
-        attack_score=trigger_score,
-        severity=request.severity,
-        service_id=request.service_id,
-        attack_type='WEB Reconnaissance',
-        attack_type_source='soc_qualification',
-        timestamp=stamp,
-        simulation=True,
-    )).model_dump(mode='json', exclude_none=True)
+        database._insert_alert(conn,alert_payload)
 
     resp = PrealertQualificationResponse(
         qualification_id=qualification_id,
@@ -273,18 +293,11 @@ def register_prealert_routes(app, authorized, ApiError, documented_errors):
         from app import bank_review
         db = request.app.state.database
         try:
-            resp, alert_payload, created = qualify_live_prealert(db, bank_review, payload)
+            resp, _, _ = qualify_live_prealert(db, bank_review, payload)
         except ValueError as exc:
             raise ApiError(422, 'VALIDATION_ERROR', str(exc)) from None
         except Conflict as exc:
             raise ApiError(409, 'CONFLICT', str(exc)) from None
-
-        if created and alert_payload is not None:
-            # Persist the SOC alert in the main database
-            from .schemas import Alert, validator
-            validator('alert').validate(alert_payload)
-            Alert.model_validate(alert_payload)
-            db.record_alert(alert_payload)
 
         return resp
 

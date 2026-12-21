@@ -74,6 +74,25 @@ def schema(name, value):
                          format_checker=FormatChecker()).validate(value)
 
 
+@pytest.mark.parametrize('decision,terminal', [('approved','approved_simulation'),
+    ('rejected','rejected_by_human'), (None,'expired')])
+def test_isolated_workflow_does_not_require_a_form(scenario,decision,terminal):
+    incident,evaluation=copy.deepcopy(scenario)
+    incident.update(incident_id='SIM-INC-'+'a'*64,event_id='SIM-EVT-'+'a'*64,alert_id='SIM-ALT-'+'a'*64)
+    evaluation.update(source_alert=None,soar_payload=incident)
+    evaluation['opa_decision']['incident_id']=incident['incident_id']
+    http=backend_http(incident,evaluation,decision=decision)
+    http['report']={'status_code':200,'body':{'final_status':terminal}}
+    result=run(incident=incident,http=http)
+    assert 'Wait - Human Approval' not in result['trace']
+    assert result['requests'][-1]['operation']=='report'
+    report=result['requests'][-1]['body']
+    assert (report['event_id'],report['incident_id'],report['final_status'])==(
+        incident['event_id'],incident['incident_id'],terminal)
+    assert report['simulation'] is True and report['execution_allowed'] is False
+    assert report['engine_execution_id']=='test-execution'
+
+
 def run(**args):
     assert NODE, 'Node.js is required to execute exported n8n Code nodes'
     expect_error = args.pop('expect_execution_error', False)
@@ -175,7 +194,7 @@ def test_human_decision(scenario, decision, status):
     assert len(result['requests']) == 3
     assert [request['operation'] for request in result['requests']] == ['evaluate','awaiting','decision']
     assert {key:result['requests'][0][key] for key in ('url','method','body')} == {
-        'url':'http://host.docker.internal:8000/api/v1/grc/incidents/evaluate',
+        'url':'http://host.docker.internal:8010/api/v1/grc/incidents/evaluate',
         'method':'POST', 'body':{'alert_id':incident['alert_id'], 'incident_id':incident['incident_id']}}
 
 
@@ -356,19 +375,19 @@ def test_final_handoff_only_reaches_backend_status_sync_after_wait():
             'Needs Final Status Sync?', 'Synchronize Final Status', 'Verify Final Status',
             'Synchronization Unconfirmed'} <= downstream
     assert edges['Prepare Final Backend Handoff'] == {'Needs Final Status Sync?'}
-    assert edges['Needs Final Status Sync?'] == {'Synchronize Final Status'}
+    assert edges['Needs Final Status Sync?'] == {'Synchronize Final Status','Report Isolated Outcome'}
     assert not edges['Synchronization Unconfirmed']
     workflow = json.loads(WORKFLOW.read_text(encoding='utf-8'))
     success = workflow['connections']['Synchronize Final Status']['main'][0]
     assert [target['node'] for target in success] == ['Verify Final Status']
-    assert workflow['connections']['Verify Final Status']['main'][0] == []
+    assert [target['node'] for target in workflow['connections']['Verify Final Status']['main'][0]] == ['Report Isolated Outcome']
     assert nodes['Verify Final Status']['onError'] == 'continueErrorOutput'
-    assert edges['Verify Final Status'] == {'Synchronization Unconfirmed'}
+    assert edges['Verify Final Status'] == {'Synchronization Unconfirmed','Report Isolated Outcome'}
     assert not downstream.intersection({'Route Initial State','Prepare Initial Backend Handoff','Webhook'})
     for name in downstream:
         if nodes[name]['type'] == 'n8n-nodes-base.httpRequest':
             assert nodes[name]['parameters'].get('method', 'GET') in ('GET','POST')
-            assert '/status' in nodes[name]['parameters']['url']
+            assert ('/report' if name=='Persist Isolated Report' else '/status') in nodes[name]['parameters']['url']
     for source in ('Record Approved Decision', 'Record Rejected Decision', 'Block Invalid Decision'):
         assert edges[source] == {'Prepare Final Backend Handoff'}
     initial_sources = {source for source, targets in edges.items()
@@ -391,23 +410,26 @@ def test_initial_and_final_handoff_preserve_safety_guards(node, field, value):
 def test_preserve_sprint2_export_and_safety():
     workflow = json.loads(WORKFLOW.read_text(encoding='utf-8'))
     nodes = {n['name']:n for n in workflow['nodes']}
-    assert len(nodes) == 37  # 36 original nodes plus the authorized final-ACK safety guard.
+    assert {'Review In Studio','Report Isolated Outcome','Persist Isolated Report'} <= nodes.keys()
     assert workflow['active'] is False
     assert nodes['Webhook']['parameters']['authentication'] == 'headerAuth'
     assert nodes['Webhook']['parameters']['path'] == 'resilix-incident'
     assert nodes['Wait - Human Approval']['parameters']['incomingAuthentication'] == 'basicAuth'
     assert nodes['Wait - Human Approval']['parameters']['limitWaitTime'] is True
+    assert 'http://127.0.0.1:8010/docs' in nodes['Wait - Human Approval']['parameters']['formDescription']
     assert nodes['Identify Business Service']['parameters']['genericAuthType'] == 'httpBearerAuth'
     http = {n['name']:n['parameters'] for n in workflow['nodes'] if n['type'].endswith('.httpRequest')}
-    assert len(http) == 5
+    assert len(http) == 6
     assert {name:params.get('method','GET') for name,params in http.items()} == {
         'Identify Business Service':'POST', 'Send Awaiting Approval':'POST',
-        'Get Backend Decision':'GET', 'Get Final Backend Decision':'GET', 'Synchronize Final Status':'POST'}
+        'Get Backend Decision':'GET', 'Get Final Backend Decision':'GET', 'Synchronize Final Status':'POST',
+        'Persist Isolated Report':'POST'}
     assert all(p['authentication'] == 'genericCredentialType' and p['genericAuthType'] == 'httpBearerAuth'
                for p in http.values())
+    assert all('http://host.docker.internal:8010/api/v1/' in p['url'] for p in http.values())
     assert set(http['Identify Business Service']) >= {'jsonBody','url'}
-    assert http['Identify Business Service']['url'].endswith('/api/v1/grc/incidents/evaluate')
-    assert all('/status' in params['url'] for name,params in http.items() if name != 'Identify Business Service')
+    assert '/api/v1/grc/incidents/evaluate' in http['Identify Business Service']['url']
+    assert all('/status' in params['url'] for name,params in http.items() if name not in ('Identify Business Service','Persist Isolated Report'))
     fields = nodes['Wait - Human Approval']['parameters']['formFields']['values']
     assert [field['fieldLabel'] for field in fields] == ['confirmation']
     assert all('credentials' not in n for n in workflow['nodes'])
@@ -491,7 +513,7 @@ def test_pending_review_waits_for_backend_deadline_and_synchronizes_expiration(s
     assert acknowledgement.incident_id == final_request['incident_id']
     assert acknowledgement.status_event_id == final_request['status_event_id']
     assert acknowledgement.status == final_request['status']
-    assert result['trace'][-1] == 'Verify Final Status'
+    assert result['trace'][-2:] == ['Verify Final Status','Report Isolated Outcome']
     assert_safe(result)
 
 

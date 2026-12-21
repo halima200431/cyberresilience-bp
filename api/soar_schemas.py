@@ -44,6 +44,16 @@ class Incident(SimulatedModel):
         return value
 
 
+
+class IsolatedIncident(Incident):
+    """Studio-only incident contract. No SOAR dispatch."""
+
+    workflow_action: Literal[
+        'request_analyst_review',
+        'request_crisis_review'
+    ]
+
+
 class HumanDecisionRequest(SimulatedModel):
     decision: Literal['approved', 'rejected']
     reason: NonBlank

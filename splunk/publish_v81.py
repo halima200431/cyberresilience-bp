@@ -12,7 +12,9 @@ import json
 import math
 import os
 import re
+import socket
 import ssl
+from time import perf_counter
 
 from urllib.parse import urlsplit
 
@@ -70,8 +72,17 @@ def send_score(record: dict, run_id: str, *, test_only: bool) -> dict:
     return dict(result, score_id=payload["event"]["score_id"])
 
 
-def send_envelopes(payloads):
+def _dial_loopback_ipv4_first(address, timeout, source_address=None):
+    _, port = address
+    try:
+        return socket.create_connection(('127.0.0.1', port), timeout, source_address)
+    except OSError:
+        return socket.create_connection(('::1', port), timeout, source_address)
+
+
+def send_envelopes(payloads, *, report_timing=False, prefer_ipv4_loopback=False):
     """Internal HTTPS transport: one or more prevalidated HEC envelopes."""
+    started = perf_counter()
     if not payloads or len(payloads)>200:
         raise SplunkError("Invalid HEC batch size")
     url = os.getenv("SPLUNK_HEC_URL", "").strip()
@@ -175,8 +186,14 @@ def send_envelopes(payloads):
         context=context,
     )
 
+    if prefer_ipv4_loopback and endpoint.hostname == "localhost":
+        # Only override TCP dialing. The TLS context and server name stay intact.
+        connection._create_connection = _dial_loopback_ipv4_first
+
+    prepared = perf_counter()
     try:
         connection.connect()
+        connected = perf_counter()
 
         # Verify the pinned certificate before sending credentials.
         if fingerprint:
@@ -197,6 +214,7 @@ def send_envelopes(payloads):
 
         # Prevent automatic reconnection after certificate checking.
         connection.auto_open = 0
+        verified = perf_counter()
 
         # Send the event.
         connection.request(
@@ -209,8 +227,11 @@ def send_envelopes(payloads):
             },
         )
 
+        written = perf_counter()
         response = connection.getresponse()
+        response_headers = perf_counter()
         raw = response.read()
+        response_body = perf_counter()
 
         # Handle authentication errors.
         if response.status in (401, 403):
@@ -241,11 +262,23 @@ def send_envelopes(payloads):
                 "HEC rejected the event"
             )
 
-        return {
+        receipt = {
             "status": "accepted",
             "http_status": response.status,
             "hec_code": 0,
         }
+
+        if report_timing:
+            receipt["phases_ms"] = {
+                "prepare_ms": (prepared - started) * 1000,
+                "connect_tls_ms": (connected - prepared) * 1000,
+                "peer_pin_ms": (verified - connected) * 1000,
+                "request_write_ms": (written - verified) * 1000,
+                "response_headers_ms": (response_headers - written) * 1000,
+                "response_body_ms": (response_body - response_headers) * 1000,
+                "response_validation_ms": (perf_counter() - response_body) * 1000,
+            }
+        return receipt
 
     except TimeoutError:
         raise SplunkError(

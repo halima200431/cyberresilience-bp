@@ -1,16 +1,28 @@
 """Read-only hypothetical risk evaluation; never creates alerts or incidents."""
 import json, sqlite3, re
+from grc.bia_risk_link import RISK_PATH, RISK_FIELDS, load_records
+
+class UnknownThreat(ValueError):
+    pass
+
+def validate_threat(value):
+    rows = load_records(RISK_PATH, RISK_FIELDS)
+    if not any(row["service_id"] == "SVC-PORTAL-DEMO" and row["attack_type"] == value for row in rows):
+        raise UnknownThreat("Type absent du registre du portail. Sélectionnez le type exact et enregistrez la qualification.")
 from datetime import datetime, timezone
 from app import bank_review
-from datetime import datetime, timezone
 
 ROUTES={'GRC / BIA et OPA':'/api/v1/risks/evaluate','Priorité métier OPA':'/api/v1/risks/prioritize'}
-def evaluate(api,k,entry,mode,severity,path=bank_review.PATH):
+def evaluate(api,k,entry,mode,severity,path=bank_review.PATH,*,record_result=True):
     if not re.fullmatch('[a-f0-9]{64}',k) or entry['review']['candidate']['trigger_input_sha256']!=k:
         raise ValueError('Dossier incohérent')
     if entry['decision']!='En investigation' or severity not in ('low','medium','high','critical'):
         raise ValueError('Investigation enregistrée et gravité hypothétique requises')
-    payload=dict(incident_id='PREVIEW-'+k,service_id='SVC-PORTAL-DEMO',attack_type='WEB Reconnaissance',severity=severity,simulation=True)
+    qualified=entry.get('qualification')
+    attack_type=qualified['qualification']['attack_type'] if qualified else 'WEB Reconnaissance'
+    payload=dict(incident_id='PREVIEW-'+k,service_id='SVC-PORTAL-DEMO',attack_type=attack_type,severity=severity,simulation=True)
+    if qualified:
+        validate_threat(attack_type)
     result=api.post(ROUTES[mode],payload)
     ctx=result['context']; dec=result['opa_decision']
     if any(ctx.get(x)!=payload[x] or dec.get(x)!=payload[x] for x in ('service_id','attack_type')) or dec.get('incident_id')!=payload['incident_id'] or dec.get('source_severity')!=severity or dec.get('risk_id')!=ctx.get('risk_id') or dec.get('execution_allowed') is not False or dec.get('simulation') is not True or dec.get('human_approval_required') is not True:
@@ -19,6 +31,10 @@ def evaluate(api,k,entry,mode,severity,path=bank_review.PATH):
         p=result['business_priority']
         if p.get('incident_id')!=payload['incident_id'] or p.get('execution_allowed') is not False or p.get('human_approval_required') is not True or p.get('simulation') is not True: raise ValueError('Priorité incohérente')
     record=dict(scope='HYPOTHETICAL_PREALERT_ONLY',timestamp=datetime.now(timezone.utc).isoformat(),mode=mode,input=payload,result=result)
+    if qualified:
+        record.update(scope='QUALIFIED_PREALERT_PREVIEW_ONLY',qualification_request_id=qualified['request_id'])
+    if not record_result:
+        return record
     with bank_review.store(path) as db:
         db.execute('CREATE TABLE IF NOT EXISTS preliminary_evaluations (review_id TEXT NOT NULL, record TEXT NOT NULL)')
         db.execute('INSERT INTO preliminary_evaluations VALUES (?,?)',(k,json.dumps(record,ensure_ascii=False,allow_nan=False)))
@@ -63,6 +79,11 @@ def render(st,api_factory,k,entry):
 
     st.warning('⚠️ La qualification crée une alerte SOC à partir de cette préalerte bancaire vivante. '
                'Cette action est irréversible et nécessite une justification détaillée.')
+
+    qualification=(bank_review.read_case(k) or {}).get('qualification') or {}
+    if qualification.get('qualification',{}).get('attack_type')!='WEB Reconnaissance':
+        st.info('Le bridge actuel exige une qualification humaine WEB Reconnaissance enregistrée dans Studio.')
+        return
 
     qual_severity = st.selectbox(
         'Gravité pour l\'alerte SOC qualifiée',

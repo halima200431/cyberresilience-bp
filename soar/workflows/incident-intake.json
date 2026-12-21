@@ -151,7 +151,7 @@
                                          "resume":  "form",
                                          "incomingAuthentication":  "basicAuth",
                                          "formTitle":  "RESILIX AI - Crisis Review",
-                                         "formDescription":  "={{ [\n  \u0027CRISIS REVIEW - SIMULATION ONLY\u0027,\n  \u0027\u0027,\n  \u0027Incident ID: \u0027 + $json.incident_id,\n  \u0027Attack type: \u0027 + $json.attack_type,\n  \u0027SOC severity: \u0027 + $json.severity,\n  \u0027\u0027,\n  \u0027Business service: \u0027 + $json.service_name,\n  \u0027Business criticality: \u0027 + $json.business_criticality + \u0027/5\u0027,\n  \u0027Risk score: \u0027 + $json.risk_score + \u0027/25\u0027,\n  \u0027GRC assessment level: \u0027 + $json.risk_assessment_level,\n  \u0027\u0027,\n  \u0027RTO: \u0027 + $json.rto_minutes + \u0027 minutes\u0027,\n  \u0027RPO: \u0027 + $json.rpo_minutes + \u0027 minutes\u0027,\n  \u0027Workaround: \u0027 + $json.workaround,\n  \u0027\u0027,\n  \u0027OPA classification: \u0027 + $json.opa_classification,\n  \u0027OPA recommendation: \u0027 + $json.recommended_action,\n  \u0027OPA reason: \u0027 + $json.opa_reason,\n  \u0027\u0027,\n  \u0027Record your decision and justification in FastAPI at http://127.0.0.1:8000/docs using your individual reviewer account. Submit this form only after recording the decision. This form does not authorize anything.\u0027,\n  \u0027Recovery objectives are hypothetical.\u0027,\n  \u0027No real PCA/PRA activation is authorized.\u0027\n].join(\u0027\\n\u0027) }}",
+                                         "formDescription":  "={{ [\n  \u0027CRISIS REVIEW - SIMULATION ONLY\u0027,\n  \u0027\u0027,\n  \u0027Incident ID: \u0027 + $json.incident_id,\n  \u0027Attack type: \u0027 + $json.attack_type,\n  \u0027SOC severity: \u0027 + $json.severity,\n  \u0027\u0027,\n  \u0027Business service: \u0027 + $json.service_name,\n  \u0027Business criticality: \u0027 + $json.business_criticality + \u0027/5\u0027,\n  \u0027Risk score: \u0027 + $json.risk_score + \u0027/25\u0027,\n  \u0027GRC assessment level: \u0027 + $json.risk_assessment_level,\n  \u0027\u0027,\n  \u0027RTO: \u0027 + $json.rto_minutes + \u0027 minutes\u0027,\n  \u0027RPO: \u0027 + $json.rpo_minutes + \u0027 minutes\u0027,\n  \u0027Workaround: \u0027 + $json.workaround,\n  \u0027\u0027,\n  \u0027OPA classification: \u0027 + $json.opa_classification,\n  \u0027OPA recommendation: \u0027 + $json.recommended_action,\n  \u0027OPA reason: \u0027 + $json.opa_reason,\n  \u0027\u0027,\n  \u0027Record your decision and justification in FastAPI at http://127.0.0.1:8010/docs using your individual reviewer account. Submit this form only after recording the decision. This form does not authorize anything.\u0027,\n  \u0027Recovery objectives are hypothetical.\u0027,\n  \u0027No real PCA/PRA activation is authorized.\u0027\n].join(\u0027\\n\u0027) }}",
                                          "formFields":  {
                                                             "values":  [
                                                                            {
@@ -346,7 +346,7 @@
                   {
                       "parameters":  {
                                          "method":  "POST",
-                                         "url":  "http://host.docker.internal:8000/api/v1/grc/incidents/evaluate",
+                                         "url":  "={{ /^SIM-INC-[a-f0-9]{64}$/.test($json.incident_id) ? 'http://host.docker.internal:8010/api/v1/isolated-soar/' + encodeURIComponent($json.incident_id) + '/context' : 'http://host.docker.internal:8010/api/v1/grc/incidents/evaluate' }}",
                                          "authentication":  "genericCredentialType",
                                          "genericAuthType":  "httpBearerAuth",
                                          "sendBody":  true,
@@ -374,7 +374,7 @@
                   },
                   {
                       "parameters":  {
-                                         "jsCode":  "// Consume the existing SocEvaluationResponse. Never derive risk from ML or severity.\nconst incident = $(\u0027Classify Incident\u0027).first().json;\nconst response = $input.first().json;\nconst context = response.context;\nconst assessment = response.assessment;\nconst alert = response.source_alert;\nfunction exact(object, fields) {\n  return object \u0026\u0026 typeof object === \u0027object\u0027 \u0026\u0026 !Array.isArray(object) \u0026\u0026\n    Object.keys(object).length === fields.length \u0026\u0026\n    fields.every(key =\u003e Object.prototype.hasOwnProperty.call(object, key));\n}\nfunction nonblank(value) { return typeof value === \u0027string\u0027 \u0026\u0026 value.trim().length \u003e 0; }\nfunction integer(value, min, max = Number.MAX_SAFE_INTEGER) {\n  return Number.isSafeInteger(value) \u0026\u0026 value \u003e= min \u0026\u0026 value \u003c= max;\n}\nif (!exact(response, [\u0027schema_version\u0027,\u0027context\u0027,\u0027assessment\u0027,\u0027opa_decision\u0027,\u0027source_alert\u0027,\u0027soar_payload\u0027]) ||\n    response.schema_version !== \u00271.0\u0027 ||\n    !exact(context, [\u0027risk_id\u0027,\u0027risk_name\u0027,\u0027service_id\u0027,\u0027service_name\u0027,\u0027asset_id\u0027,\u0027attack_type\u0027,\n      \u0027risk_score\u0027,\u0027risk_level\u0027,\u0027business_criticality\u0027,\u0027rto_minutes\u0027,\u0027rpo_minutes\u0027,\n      \u0027workaround\u0027,\u0027recovery_objectives_hypothetical\u0027,\u0027human_approval_required\u0027,\u0027simulation\u0027]) ||\n    !exact(assessment, [\u0027probability\u0027,\u0027impact\u0027,\u0027risk_score\u0027,\u0027risk_level\u0027,\u0027assessment_basis\u0027,\n      \u0027probability_rationale\u0027,\u0027impact_rationale\u0027,\u0027security_controls\u0027,\u0027risk_owner\u0027,\n      \u0027treatment_strategy\u0027,\u0027status\u0027]) || !alert) {\n  throw new Error(\u0027Invalid backend evaluation contract\u0027);\n}\nfor (const field of [\u0027schema_version\u0027,\u0027event_id\u0027,\u0027alert_id\u0027,\u0027service_id\u0027,\u0027attack_type\u0027,\u0027severity\u0027,\u0027timestamp\u0027,\u0027simulation\u0027]) {\n  if (alert[field] !== incident[field]) throw new Error(\u0027Source alert correlation mismatch\u0027);\n}\nfor (const field of [\u0027risk_id\u0027,\u0027service_id\u0027,\u0027attack_type\u0027]) {\n  if (context[field] !== incident[field]) throw new Error(\u0027GRC context correlation mismatch\u0027);\n}\nif (![\u0027risk_id\u0027,\u0027risk_name\u0027,\u0027service_id\u0027,\u0027service_name\u0027,\u0027asset_id\u0027,\u0027attack_type\u0027,\u0027workaround\u0027].every(k =\u003e nonblank(context[k])) ||\n    !integer(context.business_criticality,1,5) || !integer(context.risk_score,1,25) ||\n    ![\u0027low\u0027,\u0027moderate\u0027,\u0027high\u0027,\u0027critical\u0027].includes(context.risk_level) ||\n    !integer(context.rto_minutes,1) || !integer(context.rpo_minutes,0) ||\n    context.recovery_objectives_hypothetical !== true ||\n    context.simulation !== true || context.human_approval_required !== true ||\n    incident.simulation !== true || incident.human_approval_required !== true ||\n    incident.execution_allowed !== false || incident.automatic_activation !== false) {\n  throw new Error(\u0027Invalid GRC/BIA context\u0027);\n}\nif (!integer(assessment.probability,1,5) || !integer(assessment.impact,1,5) ||\n    !integer(assessment.risk_score,1,25) ||\n    ![\u0027low\u0027,\u0027medium\u0027,\u0027high\u0027,\u0027critical\u0027].includes(assessment.risk_level) ||\n    assessment.assessment_basis !== \u0027inherent\u0027 ||\n    ![\u0027probability_rationale\u0027,\u0027impact_rationale\u0027,\u0027security_controls\u0027,\u0027risk_owner\u0027].every(k =\u003e nonblank(assessment[k])) ||\n    ![\u0027mitigate\u0027,\u0027avoid\u0027,\u0027transfer\u0027,\u0027accept\u0027].includes(assessment.treatment_strategy) ||\n    ![\u0027open\u0027,\u0027in_treatment\u0027,\u0027closed\u0027].includes(assessment.status) ||\n    assessment.risk_score !== context.risk_score ||\n    assessment.risk_level !== (context.risk_level === \u0027moderate\u0027 ? \u0027medium\u0027 : context.risk_level)) {\n  throw new Error(\u0027Invalid or inconsistent backend assessment\u0027);\n}\n// Values are copied, never multiplied, thresholded or inferred in n8n.\nreturn [{json: {\n  ...incident,\n  service_name: context.service_name, service_identified: true,\n  service_context_source: \u0027fastapi_soc_grc\u0027, service_verified_at: new Date().toISOString(),\n  business_criticality: context.business_criticality,\n  risk_score: assessment.risk_score, risk_level: context.risk_level,\n  risk_assessment_level: assessment.risk_level, assessment,\n  rto_minutes: context.rto_minutes, rpo_minutes: context.rpo_minutes,\n  workaround: context.workaround, recovery_objectives_hypothetical: true,\n  grc_context_verified: true, simulation: true, human_approval_required: true,\n  execution_allowed: false, automatic_activation: false\n}}];\n"
+                                         "jsCode":  "// Consume the existing SocEvaluationResponse. Never derive risk from ML or severity.\nconst incident = $('Classify Incident').first().json;\nconst response = $input.first().json;\nconst context = response.context;\nconst assessment = response.assessment;\nconst isolated = /^SIM-INC-[a-f0-9]{64}$/.test(incident.incident_id);\nconst alert = isolated ? response.soar_payload : response.source_alert;\nfunction exact(object, fields) {\n  return object && typeof object === 'object' && !Array.isArray(object) &&\n    Object.keys(object).length === fields.length &&\n    fields.every(key => Object.prototype.hasOwnProperty.call(object, key));\n}\nfunction nonblank(value) { return typeof value === 'string' && value.trim().length > 0; }\nfunction integer(value, min, max = Number.MAX_SAFE_INTEGER) {\n  return Number.isSafeInteger(value) && value >= min && value <= max;\n}\nif (!exact(response, ['schema_version','context','assessment','opa_decision','source_alert','soar_payload']) ||\n    response.schema_version !== '1.0' || (isolated && response.source_alert !== null) ||\n    !exact(context, ['risk_id','risk_name','service_id','service_name','asset_id','attack_type',\n      'risk_score','risk_level','business_criticality','rto_minutes','rpo_minutes',\n      'workaround','recovery_objectives_hypothetical','human_approval_required','simulation']) ||\n    !exact(assessment, ['probability','impact','risk_score','risk_level','assessment_basis',\n      'probability_rationale','impact_rationale','security_controls','risk_owner',\n      'treatment_strategy','status']) || !alert) {\n  throw new Error('Invalid backend evaluation contract');\n}\nfor (const field of ['schema_version','event_id','alert_id','service_id','attack_type','severity','timestamp','simulation']) {\n  if (alert[field] !== incident[field]) throw new Error('Source alert correlation mismatch');\n}\nfor (const field of ['risk_id','service_id','attack_type']) {\n  if (context[field] !== incident[field]) throw new Error('GRC context correlation mismatch');\n}\nif (!['risk_id','risk_name','service_id','service_name','asset_id','attack_type','workaround'].every(k => nonblank(context[k])) ||\n    !integer(context.business_criticality,1,5) || !integer(context.risk_score,1,25) ||\n    !['low','moderate','high','critical'].includes(context.risk_level) ||\n    !integer(context.rto_minutes,1) || !integer(context.rpo_minutes,0) ||\n    context.recovery_objectives_hypothetical !== true ||\n    context.simulation !== true || context.human_approval_required !== true ||\n    incident.simulation !== true || incident.human_approval_required !== true ||\n    incident.execution_allowed !== false || incident.automatic_activation !== false) {\n  throw new Error('Invalid GRC/BIA context');\n}\nif (!integer(assessment.probability,1,5) || !integer(assessment.impact,1,5) ||\n    !integer(assessment.risk_score,1,25) ||\n    !['low','medium','high','critical'].includes(assessment.risk_level) ||\n    assessment.assessment_basis !== 'inherent' ||\n    !['probability_rationale','impact_rationale','security_controls','risk_owner'].every(k => nonblank(assessment[k])) ||\n    !['mitigate','avoid','transfer','accept'].includes(assessment.treatment_strategy) ||\n    !['open','in_treatment','closed'].includes(assessment.status) ||\n    assessment.risk_score !== context.risk_score ||\n    assessment.risk_level !== (context.risk_level === 'moderate' ? 'medium' : context.risk_level)) {\n  throw new Error('Invalid or inconsistent backend assessment');\n}\n// Values are copied, never multiplied, thresholded or inferred in n8n.\nreturn [{json: {\n  ...incident,\n  service_name: context.service_name, service_identified: true,\n  service_context_source: 'fastapi_soc_grc', service_verified_at: new Date().toISOString(),\n  business_criticality: context.business_criticality,\n  risk_score: assessment.risk_score, risk_level: context.risk_level,\n  risk_assessment_level: assessment.risk_level, assessment,\n  rto_minutes: context.rto_minutes, rpo_minutes: context.rpo_minutes,\n  workaround: context.workaround, recovery_objectives_hypothetical: true,\n  grc_context_verified: true, simulation: true, human_approval_required: true,\n  execution_allowed: false, automatic_activation: false\n}}];\n"
                                      },
                       "type":  "n8n-nodes-base.code",
                       "typeVersion":  2,
@@ -653,11 +653,14 @@
                   },
                   {
                       "name":  "Send Awaiting Approval",
+                      "retryOnFail": true,
+                      "maxTries": 3,
+                      "waitBetweenTries": 1000,
                       "type":  "n8n-nodes-base.httpRequest",
                       "typeVersion":  4.5,
                       "parameters":  {
                                          "method":  "POST",
-                                         "url":  "={{ \u0027http://host.docker.internal:8000/api/v1/incidents/\u0027 + encodeURIComponent($(\u0027Prepare Human Approval\u0027).first().json.incident_id) + \u0027/status\u0027 }}",
+                                         "url":  "={{ 'http://host.docker.internal:8010/api/v1/' + (/^SIM-INC-[a-f0-9]{64}$/.test($('Prepare Human Approval').first().json.incident_id) ? 'isolated-soar/' : 'incidents/') + encodeURIComponent($('Prepare Human Approval').first().json.incident_id) + '/status' }}",
                                          "authentication":  "genericCredentialType",
                                          "genericAuthType":  "httpBearerAuth",
                                          "sendBody":  true,
@@ -701,7 +704,7 @@
                       "typeVersion":  4.5,
                       "parameters":  {
                                          "method":  "GET",
-                                         "url":  "={{ \u0027http://host.docker.internal:8000/api/v1/incidents/\u0027 + encodeURIComponent($(\u0027Prepare Human Approval\u0027).first().json.incident_id) + \u0027/status\u0027 }}",
+                                         "url":  "={{ 'http://host.docker.internal:8010/api/v1/' + (/^SIM-INC-[a-f0-9]{64}$/.test($('Prepare Human Approval').first().json.incident_id) ? 'isolated-soar/' : 'incidents/') + encodeURIComponent($('Prepare Human Approval').first().json.incident_id) + '/status' }}",
                                          "authentication":  "genericCredentialType",
                                          "genericAuthType":  "httpBearerAuth",
                                          "options":  {
@@ -741,7 +744,7 @@
                       "typeVersion":  4.5,
                       "parameters":  {
                                          "method":  "GET",
-                                         "url":  "={{ \u0027http://host.docker.internal:8000/api/v1/incidents/\u0027 + encodeURIComponent($(\u0027Prepare Human Approval\u0027).first().json.incident_id) + \u0027/status\u0027 }}",
+                                         "url":  "={{ 'http://host.docker.internal:8010/api/v1/' + (/^SIM-INC-[a-f0-9]{64}$/.test($('Prepare Human Approval').first().json.incident_id) ? 'isolated-soar/' : 'incidents/') + encodeURIComponent($('Prepare Human Approval').first().json.incident_id) + '/status' }}",
                                          "authentication":  "genericCredentialType",
                                          "genericAuthType":  "httpBearerAuth",
                                          "options":  {
@@ -838,7 +841,7 @@
                       "typeVersion":  4.5,
                       "parameters":  {
                                          "method":  "POST",
-                                         "url":  "={{ \u0027http://host.docker.internal:8000/api/v1/incidents/\u0027 + encodeURIComponent($(\u0027Prepare Human Approval\u0027).first().json.incident_id) + \u0027/status\u0027 }}",
+                                         "url":  "={{ 'http://host.docker.internal:8010/api/v1/' + (/^SIM-INC-[a-f0-9]{64}$/.test($('Prepare Human Approval').first().json.incident_id) ? 'isolated-soar/' : 'incidents/') + encodeURIComponent($('Prepare Human Approval').first().json.incident_id) + '/status' }}",
                                          "authentication":  "genericCredentialType",
                                          "genericAuthType":  "httpBearerAuth",
                                          "sendBody":  true,
@@ -888,7 +891,104 @@
                     "onError": "continueErrorOutput",
                     "notes": "Validate the complete correlated status ACK before successful completion. Errors remain sanitized by Synchronization Unconfirmed."
                   }
-              ],
+              ,
+{
+  "parameters": {
+    "conditions": {
+      "options": {
+        "caseSensitive": true,
+        "leftValue": "",
+        "typeValidation": "strict",
+        "version": 4
+      },
+      "conditions": [
+        {
+          "id": "98bcd701-3d6e-48db-890a-54b615dad800",
+          "leftValue": "={{ /^SIM-INC-[a-f0-9]{64}$/.test($('Prepare Human Approval').first().json.incident_id) }}",
+          "rightValue": "",
+          "operator": {
+            "type": "boolean",
+            "operation": "true",
+            "singleValue": true
+          }
+        }
+      ],
+      "combinator": "and"
+    },
+    "options": {}
+  },
+  "type": "n8n-nodes-base.if",
+  "typeVersion": 2.4,
+  "position": [
+    2400,
+    520
+  ],
+  "id": "fcd5dd11-2d8d-4d9f-a218-a36eb192e654",
+  "name": "Review In Studio"
+},
+{
+  "parameters": {
+    "conditions": {
+      "options": {
+        "caseSensitive": true,
+        "leftValue": "",
+        "typeValidation": "strict",
+        "version": 4
+      },
+      "conditions": [
+        {
+          "id": "2447f855-ee0b-448b-995d-11b9d7990441",
+          "leftValue": "={{ /^SIM-INC-[a-f0-9]{64}$/.test($('Prepare Final Backend Handoff').first().json.incident_id) }}",
+          "rightValue": "",
+          "operator": {
+            "type": "boolean",
+            "operation": "true",
+            "singleValue": true
+          }
+        }
+      ],
+      "combinator": "and"
+    },
+    "options": {}
+  },
+  "type": "n8n-nodes-base.if",
+  "typeVersion": 2.4,
+  "position": [
+    4100,
+    760
+  ],
+  "id": "9d08084d-6781-41c5-92c4-2fed2844bf9d",
+  "name": "Report Isolated Outcome"
+},
+{
+  "name": "Persist Isolated Report",
+  "type": "n8n-nodes-base.httpRequest",
+  "typeVersion": 4.5,
+  "parameters": {
+    "method": "POST",
+    "url": "={{ 'http://host.docker.internal:8010/api/v1/isolated-soar/' + encodeURIComponent($('Prepare Final Backend Handoff').first().json.incident_id) + '/report' }}",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpBearerAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ (() => { const d=$('Prepare Final Backend Handoff').first().json; return {incident_id:d.incident_id,event_id:d.event_id,engine_execution_id:String($execution.id),final_status:d.final_status,verified_context_at:d.service_verified_at,verified_opa_at:d.opa_verified_at,review_prepared_at:d.approval_requested_at,completed_at:d.completed_at,simulation:true,execution_allowed:false}; })() }}",
+    "options": {
+      "timeout": 10000,
+      "response": {
+        "response": {
+          "responseFormat": "json"
+        }
+      }
+    }
+  },
+  "position": [
+    4370,
+    760
+  ],
+  "id": "e37f545c-c24e-4261-be6f-db6ead302648",
+  "onError": "continueErrorOutput"
+}
+],
     "connections":  {
                         "Webhook":  {
                                         "main":  [
@@ -1238,17 +1338,7 @@
                                                                     ]
                                                                 ]
                                                    },
-                        "Verify Awaiting Status":  {
-                                                       "main":  [
-                                                                    [
-                                                                        {
-                                                                            "node":  "Wait - Human Approval",
-                                                                            "type":  "main",
-                                                                            "index":  0
-                                                                        }
-                                                                    ]
-                                                                ]
-                                                   },
+                        "Verify Awaiting Status":  {"main": [[{"node": "Review In Studio", "type": "main", "index": 0}]]},
                         "Get Backend Decision":  {
                                                      "main":  [
                                                                   [
@@ -1325,20 +1415,7 @@
                                                                            ]
                                                                        ]
                                                           },
-                        "Needs Final Status Sync?":  {
-                                                         "main":  [
-                                                                      [
-                                                                          {
-                                                                              "node":  "Synchronize Final Status",
-                                                                              "type":  "main",
-                                                                              "index":  0
-                                                                          }
-                                                                      ],
-                                                                      [
-
-                                                                      ]
-                                                                  ]
-                                                     },
+                        "Needs Final Status Sync?":  {"main": [[{"node": "Synchronize Final Status", "type": "main", "index": 0}], [{"node": "Report Isolated Outcome", "type": "main", "index": 0}]]},
                         "Synchronize Final Status":  {
                                                          "main":  [
                                                                       [{"node": "Verify Final Status", "type": "main", "index": 0}],
@@ -1351,19 +1428,53 @@
                                                                       ]
                                                                   ]
                                                      },
-                        "Verify Final Status": {
-                          "main": [
-                            [],
-                            [
-                              {
-                                "node": "Synchronization Unconfirmed",
-                                "type": "main",
-                                "index": 0
-                              }
-                            ]
-                          ]
-                        }
-                    },
+                        "Verify Final Status": {"main": [[{"node": "Report Isolated Outcome", "type": "main", "index": 0}], [{"node": "Synchronization Unconfirmed", "type": "main", "index": 0}]]}
+                    ,
+
+  "Review In Studio": {
+    "main": [
+      [
+        {
+          "node": "Get Backend Decision",
+          "type": "main",
+          "index": 0
+        }
+      ],
+      [
+        {
+          "node": "Wait - Human Approval",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    ]
+  },
+  "Report Isolated Outcome": {
+    "main": [
+      [
+        {
+          "node": "Persist Isolated Report",
+          "type": "main",
+          "index": 0
+        }
+      ],
+      []
+    ]
+  },
+  "Persist Isolated Report": {
+    "main": [
+      [],
+      [
+        {
+          "node": "Synchronization Unconfirmed",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    ]
+  }
+
+},
     "active":  false,
     "settings":  {
                      "executionOrder":  "v1",

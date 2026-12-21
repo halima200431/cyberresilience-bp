@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Etat','Demarrer','Verifier','Tests','Rejeu','Banque','Continu','SimulationWEB','SimulationDDoS','VerifierSimulation','EvaluerSimulation','TestsExercices')][string]$Action='Etat',
+param([ValidateSet('Arreter','Etat','Demarrer','Verifier','Tests','Rejeu','Banque','Continu','SimulationWEB','SimulationDDoS','VerifierSimulation','EvaluerSimulation','TestsExercices')][string]$Action='Etat',
       [ValidatePattern('^[a-f0-9]{32}$')][string]$RunId)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -20,7 +20,20 @@ try {
     foreach($exe in $backend,$proactive){
         if(-not (Test-Path -LiteralPath $exe -PathType Leaf)){throw "Python absent $exe"}
     }
+    $containers=@('resilix-opa','resilix-splunk','resilix-demo-lab-webapp-1','resilix-demo-lab-nginx-1','resilix-soar-n8n-1','resilix-bank-sensors-suricata-1','resilix-bank-sensors-tstat-1','resilix-bank-sensors-wazuh-1','resilix-bank-sensors-aminer-1')
     switch($Action){
+        'Arreter' {
+            Invoke-ResilixPython $backend @('-m','app.soc_manager','stop')
+            for($i=0;$i -lt 30;$i++){
+                Start-Sleep -Seconds 1
+                & $backend -c "from app.soc_manager import classify,process_rows; a,b,_=classify(process_rows());exit(int(any(a.values()) or any(b.values())))"
+                if(!$LASTEXITCODE){break}
+            }
+            if($LASTEXITCODE){throw 'Processus encore actifs. Docker conserve.'}
+            [array]::Reverse($containers)
+            docker stop --time 60 @containers
+            if($LASTEXITCODE){throw 'Arret Docker incomplet'}
+        }
         'SimulationWEB' {Invoke-ResilixPython $backend @('-m','simulation.exercise','WEB')}
         'SimulationDDoS' {Invoke-ResilixPython $backend @('-m','simulation.exercise','DDoS')}
         'VerifierSimulation' {
@@ -39,9 +52,28 @@ try {
         }
         'Etat' {Invoke-ResilixPython $backend @('-m','app.soc_manager','status')}
         'Demarrer' {
+            docker info --format '{{.ServerVersion}}' 2>$null
+            if($LASTEXITCODE){docker desktop start}
+            docker start @containers
+            if($LASTEXITCODE){throw 'Conteneur manquant ou indisponible'}
+            for($i=0;$i -lt 90;$i++){
+                $health=docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' @containers
+                if(!$LASTEXITCODE -and !($health | Where-Object {$_ -notin 'healthy','running'})){break}
+                Start-Sleep -Seconds 2
+            }
+            if($i -ge 90){throw 'Dependances non disponibles'}
+            if(!(Test-Path frontend/dist/index.html)){
+                npm.cmd --prefix frontend ci --no-audit --no-fund
+                if($LASTEXITCODE){throw 'Dependances React'}
+                npm.cmd --prefix frontend run build
+                if($LASTEXITCODE){throw 'Compilation React'}
+            }
             Invoke-ResilixPython $backend @('-m','app.soc_manager','start','--python',$backend,'--python-v81',$proactive,'--allow-local-bank-experiment')
         }
-        'Verifier' {Invoke-ResilixPython $backend @('-m','app.soc_manager','validate')}
+        'Verifier' {
+            Invoke-ResilixPython $backend @('-m','app.soc_manager','validate')
+            (Invoke-WebRequest -Uri http://127.0.0.1:5173/studio-api/session -TimeoutSec 5).StatusCode
+        }
         'Banque' {Invoke-ResilixPython $proactive @('scripts/observe_bank.py')}
         'Continu' {Invoke-ResilixPython $backend @('scripts/recette_continue.py')}
         'Rejeu' {

@@ -20,9 +20,11 @@ def fixture(active=(15,20),now=None):
         rows+=r
         counts=q.Counter(x['source'] for x in r)
         vals=q.lp.summarize(r)['candidate_observed_features']
-        windows.append(dict(start=t,end=t+30,status='DIAGNOSTIC_ONLY',v81_model_input=None,live_scoring_ready=False,upstream_summary_match=True,feature_issues={},observed_features=vals,sources={s:dict(state='OBSERVED_RECORDS_RECONCILED' if counts[s] else 'ZERO_IN_RECONCILED_SNAPSHOT',native_count=counts[s],sqlite_count=counts[s],not_in_sqlite=0,not_in_native_snapshot=0,payload_conflicts=0,coverage_verified=False,zero_authorized_for_model=False) for s in q.SOURCES}))
+        windows.append(dict(observation_digest=q.lp.snapshot_digest(r),start=t,end=t+30,status='DIAGNOSTIC_ONLY',v81_model_input=None,live_scoring_ready=False,upstream_summary_match=True,feature_issues={},observed_features=vals,sources={s:dict(state='OBSERVED_RECORDS_RECONCILED' if counts[s] else 'ZERO_IN_RECONCILED_SNAPSHOT',native_count=counts[s],sqlite_count=counts[s],not_in_sqlite=0,not_in_native_snapshot=0,payload_conflicts=0,coverage_verified=False,zero_authorized_for_model=False) for s in q.SOURCES}))
     a=dict(schema_version=1,audit_revision='04B.2',scope='LOCAL_BANK_COVERAGE_DIAGNOSTIC_ONLY',state='RUNNING',coverage='UNVERIFIED_PARTIAL',live_scoring_ready=False,rf_ready=False,v81_ready=False,authorized_zero_count=0,model_ready_windows=0,generated_utc=q.lp.utc(now),upstream_generated_utc=q.lp.utc(now),cutoff_utc=q.lp.utc(cutoff),window_summary_mismatches=0,window_count=30,windows=windows,sources=sources)
     up=dict(state='RUNNING',scope='LOCAL_BANK_DIAGNOSTIC_ONLY',schema_version=1,generated_utc=q.lp.utc(now),cutoff_utc=q.lp.utc(cutoff),coverage='UNVERIFIED_PARTIAL',live_scoring_ready=False,rf_ready=False,v81_ready=False)
+    generation=dict(rowid_max=len(rows),sha256=q.lp.snapshot_digest(rows))
+    a['observation_generation']=up['observation_generation']=generation
     return a,up,rows,now
 
 
@@ -48,6 +50,8 @@ def test_dedup(tmp_path,monkeypatch):
     monkeypatch.setattr(q,'score',lambda e,r:(.2,1))
     f=fixture();a=run(tmp_path,f);b=run(tmp_path,f)
     assert a['new_scores']==2 and b['new_scores']==0 and b['history_score_count']==2
+    assert a['new_score_latency_seconds']['window_to_score']['samples']==2
+    assert b['new_score_latency_seconds']['window_to_score']['samples']==0
 
 
 def test_late_record_blocks(tmp_path,monkeypatch):
@@ -80,8 +84,16 @@ def test_invalid_report(kind):
 
 
 def test_lag():
-    a,up,rows,now=fixture();r=q.lag_summary(rows)
+    a,up,rows,now=fixture()
+    rows.extend(dict(source='suricata',event_time=now+0.75,index_time=i)
+                for i in (now,now-1,now+0.5,float('nan')))
+    r=q.lag_summary(rows)
     assert r['tstat']['event_to_index_max_s']==38 and r['tstat']['index_after_window_end']==2 and r['aminer']['event_to_index_max_s'] is None
+    assert r['suricata']['same_second_unresolved']==1
+    assert r['suricata']['negative_or_invalid_lag']==3
+    assert r['suricata']['event_to_index_p50_s']==2
+    only_unresolved=q.lag_summary([dict(source='suricata',event_time=now+0.75,index_time=now)])
+    assert only_unresolved['suricata']['event_to_index_p50_s'] is None
 
 
 def test_recent_first_and_no_future_rows(tmp_path,monkeypatch):

@@ -145,6 +145,9 @@ def v81_review_journal():
     possible=bank_review.matches(e,alerts)
     st.info('La concordance temporelle est un indice, pas une preuve. Vérifier une source indépendante avant association. Aucune action automatique.')
     options=['À examiner','En investigation','Non corroborée','Alerte SOC associée']
+    if e['decision'] not in options:
+        st.info('Décision enregistrée. Poursuivre dans Studio React.')
+        return
     with st.form('persistent_review_'+k):
         decision=st.selectbox('Décision locale',options,index=options.index(e['decision']))
         ids=[None]+[a['alert_id'] for a in possible]

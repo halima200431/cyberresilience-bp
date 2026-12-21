@@ -984,13 +984,23 @@ docker compose -f soar/compose.yaml up -d
 Pour une premiere creation du conteneur OPA :
 
 ```powershell
-docker run -d --name resilix-opa -p 127.0.0.1:8181:8181 --mount "type=bind,source=$($PWD.Path)/grc/policies,target=/policies,readonly" openpolicyagent/opa:1.23.0 run --server --addr=0.0.0.0:8181 /policies/classification.rego /policies/escalation.rego
+docker run -d --name resilix-opa -p 127.0.0.1:8181:8181 --mount "type=bind,source=$($PWD.Path)/grc/policies,target=/policies,readonly" openpolicyagent/opa:1.23.0 run --server --addr=0.0.0.0:8181 /policies/classification.rego /policies/escalation.rego /policies/business_priority.rego
 ```
 
 Si le conteneur existe deja et est arrete :
 
 ```powershell
 docker start resilix-opa
+```
+
+Pour un conteneur local existant créé sans la politique de priorité, le
+chargement HTTP suivant prend effet sans redémarrage et dure jusqu'au prochain
+arrêt du conteneur. La commande de création ci-dessus inscrit la politique
+dans le démarrage du serveur.
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Method Put -ContentType 'text/plain' -InFile 'grc/policies/business_priority.rego' -Uri 'http://127.0.0.1:8181/v1/policies/business_priority.rego'
+(Invoke-RestMethod 'http://127.0.0.1:8181/v1/policies').result.id
 ```
 
 Demarrer le backend selon sa configuration documentee,
@@ -1005,7 +1015,7 @@ Verifier les composants :
 
 ```powershell
 docker ps
-Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8010/health
 Invoke-RestMethod http://127.0.0.1:8181/health
 ```
 
@@ -1095,12 +1105,68 @@ Endpoint d'evaluation OPA :
 
 `POST /api/v1/policies/evaluate`
 
-Depuis le conteneur n8n, le backend local est accessible
-via `http://host.docker.internal:8000` dans l'environnement
-Docker Desktop utilise pour les tests.
+Dans le laboratoire V3.5, les cinq appels du workflow ciblent
+`http://host.docker.internal:8010`. Une requête sans authentification
+sur l'API de lecture doit renvoyer HTTP 401 depuis le conteneur n8n.
 
 Les URL doivent etre adaptees si la topologie de
 deploiement change.
+
+### Recette locale V3.5
+
+Depuis la racine, ces commandes vérifient les accès et exécutent les cas
+d'approbation, de refus, d'expiration et de synchronisation du rapport
+sur le graphe exporté avec un backend et des données de test.
+
+```powershell
+docker exec resilix-soar-n8n-1 node -e 'fetch("http://host.docker.internal:8010/api/v1/live/overview",{redirect:"manual",signal:AbortSignal.timeout(3000)}).then(r=>{console.log(r.status);if(r.status!==401)process.exitCode=1}).catch(()=>{process.exitCode=1})'
+(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:5678/healthz).StatusCode
+(Invoke-RestMethod http://127.0.0.1:8181/v1/policies).result.id
+$py = 'D:\RESILIX_AI\cyberresilience-bp\.venv\Scripts\python.exe'
+& $py -m pytest -q -p no:cacheprovider tests/test_soar_workflow.py -k 'preserve_sprint2 or human_decision or expiration or real_fastapi_status or final_acknowledgement'
+```
+
+### Raccordement Studio V3.6
+
+L'export est inactif. Sa branche V3.6 identifie les incidents `SIM-INC-…`
+et utilise les routes FastAPI `/api/v1/isolated-soar`. Elle relit la
+décision dans le backend après la fenêtre de revue et lui transmet le
+compte rendu corrélé. Le formulaire historique n8n reste réservé au
+parcours antérieur. La preuve d'approbation préalable, les états et les
+comptes rendus Studio sont conservés dans
+`data/studio-isolated-simulation/incidents.sqlite3`.
+
+Après autorisation, déployer l'export actualisé sur le webhook existant
+`resilix-incident`. Associer au webhook le jeton correspondant au réglage
+serveur `RESILIX_ISOLATED_N8N_WEBHOOK_TOKEN` et aux nœuds HTTP le
+credential bearer de FastAPI, y compris le nouveau nœud de compte rendu.
+Configurer `SIMULATION_MODE=true` et `RESILIX_ISOLATED_INCIDENTS=true`
+pour FastAPI et Studio, puis autoriser explicitement la remise isolée
+côté FastAPI avec `RESILIX_ISOLATED_SOAR_ENABLED=true` et
+`RESILIX_ISOLATED_N8N_WEBHOOK_URL`. Le jeton, l'URL et l'éventuelle clé
+API n8n restent côté serveur. La disponibilité du workflow est
+vérifiable via le test de connexion avec `RESILIX_N8N_WORKFLOW_ID` et
+`RESILIX_N8N_API_KEY` optionnels. Les comptes déjà habilités à la revue
+et listés dans `RESILIX_SOAR_ADMIN_ACCOUNTS` peuvent tester la
+connexion et suspendre les nouvelles remises. Les changements de
+suspension sont journalisés. La durée de cinq minutes et le mode simulé
+sont fixes. Aucun canal de notification externe n'est configuré.
+
+La remise exige une qualification et une approbation Studio persistées,
+une décision OPA de revue de crise réévaluée et une réservation atomique
+unique. Une remise incertaine reste visible, sans renvoi automatique.
+Les retours vérifient la corrélation et une décision humaine ou un
+statut terminal déjà enregistré. Une préalerte seule ou un lot RF
+expérimental ne suffit jamais.
+
+Lors de la recette intégrée autorisée, utiliser trois incidents qualifiés
+distincts dans ce dépôt dédié. Dans Studio, ouvrir **SOAR & OPA**, choisir
+le dossier et utiliser **Transmettre la simulation approuvée**. Approuver
+le premier depuis le dossier et vérifier, après la fenêtre de revue, le
+compte rendu simulé corrélé. Refuser le deuxième et vérifier
+`rejected_by_human`. Laisser expirer le troisième et vérifier `expired`
+ainsi que le rejet d'une décision tardive. Vérifier aussi qu'une preuve
+absente, un identifiant divergent ou une préalerte seule bloque la remise.
 
 Le contexte metier comprend notamment :
 

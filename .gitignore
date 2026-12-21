@@ -1,4 +1,4 @@
-﻿.venv/
+.venv/
 __pycache__/
 *.pyc
 .env
@@ -24,3 +24,31 @@ mlflow.db-*
 # Local simulation reviewer accounts
 data/reviewers.local.json
 data/integration128/
+
+# Local backups and temporary files
+*.bak
+*.zip
+backups/
+patch_backups/
+correctif_*/
+logs/
+tmp*/
+.patch_manifest.json
+.vscode/
+
+# Frontend generated files
+frontend/node_modules/
+frontend/dist/
+
+# Local traffic generation scripts
+/03_recon_web_enum_live_intense.py
+/05_activite_normale_continue.py
+/06_surveillance_web_continue.py
+/flood_ddos.py
+/test.py
+
+# Local execution evidence
+docs/evidence/finalisation/
+docs/sunset/
+docs/validation2026/captures-studio-final/
+docs/validation2026/captures-studio-v40/

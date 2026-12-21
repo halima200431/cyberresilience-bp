@@ -1,3 +1,21 @@
+# RESILIX AI · Sunset Studio
+
+Depuis PowerShell, exécuter chaque commande séparément selon le besoin.
+
+```powershell
+Set-Location D:\RESILIX_AI\cyberresilience-integration128
+pwsh -NoProfile -File scripts/recette.ps1 -Action Demarrer
+pwsh -NoProfile -File scripts/recette.ps1 -Action Verifier
+```
+
+[Studio local](http://127.0.0.1:5173) · [Guide, captures et limites](INTEGRATION_REPORT.md) · [Performances](PERFORMANCE_REPORT.md)
+
+Les consoles de collecte demandent les accès Splunk locaux. Le Studio utilise les comptes de revue configurés. Le lanceur conserve Streamlit sur 8518. Après modification du frontend, compiler avec `npm.cmd --prefix frontend run build`. Pour arrêter les processus gérés puis les conteneurs RESILIX sans supprimer les volumes, utiliser la commande suivante.
+
+```powershell
+pwsh -NoProfile -File scripts/recette.ps1 -Action Arreter
+```
+
 
 ## MLflow - Experiment Tracking
 

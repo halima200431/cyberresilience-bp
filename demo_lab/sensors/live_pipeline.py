@@ -9,10 +9,12 @@ import hmac
 import http.client
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sqlite3
 import ssl
+from statistics import median
 import subprocess
 import time
 from urllib.parse import urlencode
@@ -103,12 +105,13 @@ def cursor(db, default):
     row=db.execute("SELECT value FROM meta WHERE key='cursor'").fetchone()
     return int(row[0]) if row else default
 
-def ingest(db, rows, end):
+def ingest(db, rows, end, *, inserted_index_times=None):
     """Transaction: invalid data and collisions are counted, not silently passed as coverage."""
     allowed = MAX_CYCLE_ROWS if isinstance(rows, PartitionedRows) else LIMIT
     if len(rows)>allowed:
         raise PipelineError('Search cap reached; checkpoint unchanged')
     counts=Counter()
+    pending_times=[] if inserted_index_times is not None else None
     with db:
         for row in rows:
             try: obj=normalize(row)
@@ -119,11 +122,31 @@ def ingest(db, rows, end):
             if old:
                 counts['duplicates' if old[0]==digest else 'id_conflicts']+=1; continue
             db.execute('INSERT INTO observations VALUES (?,?,?,?,?)',(oid,obj['event_time'],obj['index_time'],canonical(obj),digest)); counts['inserted']+=1
+            if pending_times is not None:
+                pending_times.append(obj['index_time'])
         # All diagnostic outputs remain partial; persistent counters retain ingestion anomalies.
         for k,v in counts.items():
             db.execute('INSERT INTO meta VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+CAST(excluded.value AS INTEGER)',('total_'+k,str(v)))
         db.execute("INSERT INTO meta VALUES ('cursor',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(str(end),))
+    if pending_times is not None:
+        inserted_index_times.extend(pending_times)
     return dict(counts)
+
+def latency_stats(samples):
+    """Seconds, nearest-rank P95. Non-comparable clock differences are excluded."""
+    valid=[]
+    invalid=0
+    for value in samples:
+        if math.isfinite(value) and value>=0:
+            valid.append(value)
+        else:
+            invalid+=1
+    valid.sort()
+    return dict(samples=len(valid),invalid=invalid,
+                median=round(median(valid),3) if valid else None,
+                p95=round(valid[math.ceil(.95*len(valid))-1],3) if valid else None,
+                maximum=round(valid[-1],3) if valid else None)
+
 
 def summarize(rows):
     source_counts=Counter(x['source'] for x in rows)
@@ -157,22 +180,94 @@ def summarize(rows):
     if not used['wazuh'] or not used['aminer']: features['alerts']=None
     return {'observed_source_counts':{s:source_counts.get(s,0) for s in FIELDS},'observed_kinds':dict(kinds),'quality_counts':dict(quality),'candidate_observed_features':{k:features[k] for k in FEATURES},'feature_records_used':dict(used),'feature_issues':dict(issues),'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'status':'DIAGNOSTIC_ONLY'}
 
+def snapshot_digest(rows):
+    return hashlib.sha256(canonical(rows).encode()).hexdigest()
+
+
 def snapshot(db, now, report, state='RUNNING', holdback=HOLD):
     if holdback not in (30,60): raise ValueError('invalid holdback')
     cutoff=int((now-holdback)//WIDTH)*WIDTH; start=cutoff-HORIZON
-    rows=[json.loads(r[0]) for r in db.execute('SELECT data FROM observations WHERE event_time>=? AND event_time<? ORDER BY event_time,id',(start,now))]
+    # Capture the row boundary and data in a single SQLite statement.
+    records=db.execute('SELECT rowid,data FROM observations WHERE event_time>=? AND event_time<? ORDER BY event_time,id',(start,now)).fetchall()
+    rows=[json.loads(r[1]) for r in records]
+    boundary=max((r[0] for r in records),default=0)
+    closed=[x for x in rows if x['event_time']<cutoff]
+    generation={'rowid_max':boundary,'sha256':snapshot_digest(closed)}
     buckets=defaultdict(list)
     for x in rows:
         if x['event_time']<cutoff: buckets[int(x['event_time']//WIDTH)*WIDTH].append(x)
-    windows=[dict(start=t,end=t+WIDTH,**summarize(v)) for t,v in sorted(buckets.items())]
+    windows=[dict(start=t,end=t+WIDTH,observation_digest=snapshot_digest(v),**summarize(v)) for t,v in sorted(buckets.items())]
     latest={s:None for s in FIELDS}
     for x in rows: latest[x['source']]=utc(x['event_time'])
-    return {'schema_version':1,'scope':'LOCAL_BANK_DIAGNOSTIC_ONLY','state':state,'generated_utc':utc(now),'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'rf_ready':False,'v81_ready':False,'cursor_index_epoch':cursor(db,0),'window_seconds':WIDTH,'holdback_seconds':holdback,'window_count':len(windows),'cutoff_utc':utc(cutoff),'latest_event_by_source':latest,'cycle':report,'counters':dict(db.execute("SELECT key,value FROM meta WHERE key LIKE 'total_%'")),'windows':windows,'recent_observations':rows[-100:],'limitations':['No model inference or publication to API/HEC.','Source activity is not certified coverage; zero observed events is not proof of absence.','Observed feature counts are partial, not model inputs; technical IDS relay retained as in training contract.','Windows are revisable for late observations; no empty windows synthesized.','RF 78-feature input unavailable from the existing collector.','Splunk search and collector coverage are bounded; no guarantee of lossless delivery.']}
+    return {'schema_version':1,'scope':'LOCAL_BANK_DIAGNOSTIC_ONLY','state':state,'generated_utc':utc(now),'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'rf_ready':False,'v81_ready':False,'observation_generation':generation,'cursor_index_epoch':cursor(db,0),'window_seconds':WIDTH,'holdback_seconds':holdback,'window_count':len(windows),'cutoff_utc':utc(cutoff),'latest_event_by_source':latest,'cycle':report,'counters':dict(db.execute("SELECT key,value FROM meta WHERE key LIKE 'total_%'")),'windows':windows,'recent_observations':rows[-100:],'limitations':['No model inference or publication to API/HEC.','Source activity is not certified coverage; zero observed events is not proof of absence.','Observed feature counts are partial, not model inputs; technical IDS relay retained as in training contract.','Windows are revisable for late observations; no empty windows synthesized.','RF 78-feature input unavailable from the existing collector.','Splunk search and collector coverage are bounded; no guarantee of lossless delivery.']}
+
+def read_json_report(path):
+    """Bounded read with a short retry for Windows atomic replacement races."""
+    for attempt in range(3):
+        try:
+            with Path(path).open('rb') as handle:
+                raw=handle.read(8*1024*1024+1)
+            break
+        except PermissionError as exc:
+            if os.name != 'nt' or getattr(exc,'winerror',None) not in (None, 5, 32, 33) or attempt == 2:
+                raise
+            time.sleep(.01*(attempt+1))
+    if len(raw)>8*1024*1024:
+        raise ValueError('report too large')
+    return json.loads(raw)
+
 
 def atomic_json(path, data):
-    tmp=path.with_suffix('.tmp')
-    tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8'); tmp.replace(path)
+    import time
+    import tempfile
+    from pathlib import Path
 
+    path = Path(path)
+
+    payload = json.dumps(
+        data,
+        ensure_ascii=False,
+        indent=2,
+        allow_nan=False
+    )
+
+    tmp = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=path.stem + "_",
+            suffix=".tmp",
+            delete=False
+        ) as handle:
+            tmp = Path(handle.name)
+            handle.write(payload)
+
+        for attempt in range(8):
+            try:
+                tmp.replace(path)
+                return
+
+            except PermissionError as exc:
+                if (
+                    getattr(exc, "winerror", None)
+                    not in (5, 32, 33)
+                    or attempt == 7
+                ):
+                    raise
+
+                time.sleep(
+                    min(0.05 * (2 ** attempt), 0.5)
+                )
+
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 def query(lo,hi):
     assert type(lo) is int and type(hi) is int and lo<hi
     clause=' OR '.join('sourcetype="'+PREFIX+s+'"' for s in SOURCES)
@@ -313,23 +408,37 @@ def main():
             failures=0
             try:
                 while True:
-                    cycle_tick=time.monotonic(); now=time.time(); end=min(cursor(db,int(now)-HORIZON)+300,int(now)-5); cur=cursor(db,int(now)-HORIZON)
+                    cycle_tick=time.monotonic(); now=time.time(); cur=cursor(db,int(now)-HORIZON)
+                    # Widen only sparse historical slices. Preserve overlap and all read caps.
+                    step=1800 if now-cur>3600 and not failures else 300
+                    end=min(cur+step,int(now)-5)
                     if cur>int(now)-5 or now-cur>86400: raise PipelineError('checkpoint outside recovery range; preserve state for review')
                     try:
                         # Refresh the bank horizon before each recovery slice. Preserve
                         # the durable cursor until the chronological slice succeeds.
                         recent={}
+                        index_times=[]
                         if end<int(now)-5 and now>=next_recent:
-                            recent=ingest(db,search(pin,auth,int(now)-305,int(now)-5),cur)
+                            recent=ingest(db,search(pin,auth,int(now)-305,int(now)-5),cur,inserted_index_times=index_times)
                             next_recent=now+a.interval
                         tick=time.perf_counter()
-                        rows=search(pin,auth,cur-OVERLAP,end)
+                        try:
+                            rows=search(pin,auth,cur-OVERLAP,end)
+                        except PipelineError as error:
+                            if step==300 or not any(x in str(error).lower() for x in ('cap','limit','partition')):
+                                raise
+                            end=cur+300
+                            rows=search(pin,auth,cur-OVERLAP,end)
                         read=time.perf_counter()
-                        report=ingest(db,rows,end)
+                        report=ingest(db,rows,end,inserted_index_times=index_times)
                         report.update(search_ms=(read-tick)*1000,ingest_ms=(time.perf_counter()-read)*1000,
                                       recovery_recent=recent,backlog_s=int(now)-5-end)
                         # No automatic deletion of observations. Bound disk growth and stop explicitly.
-                        snap=snapshot(db,time.time(),report,holdback=a.holdback)
+                        prepared=time.time()
+                        report['index_to_pipeline_prepare_seconds']=latency_stats(prepared-t for t in index_times)
+                        snap_tick=time.perf_counter()
+                        snap=snapshot(db,prepared,report,holdback=a.holdback)
+                        report['snapshot_build_ms']=(time.perf_counter()-snap_tick)*1000
                         atomic_json(STATE/'latest.json',snap)
                         failures=0
                         print(canonical({'status':'DIAGNOSTIC_ONLY','read':len(rows),**report,'windows':snap['window_count'],'sources':snap['latest_event_by_source'],'live_scoring_ready':False}),flush=True)

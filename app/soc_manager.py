@@ -21,6 +21,7 @@ SERVICES = {
     'feed': ('demo_lab.sensors.feed_bank', (), False),
     'hec_bank': ('demo_lab.scripts.forward_splunk', (), False),
     'hec_native': ('demo_lab.sensors.forward_native_splunk', ('--interval','10'), False),
+    'suricata_rotation': ('demo_lab.sensors.rotate_suricata', (), False),
     'pipeline': ('demo_lab.sensors.live_pipeline', ('--interval','10','--holdback','30'), False),
     'features': ('demo_lab.sensors.feature_engineering', ('--interval','10'), False),
     'coverage': ('demo_lab.sensors.coverage_audit_v2', ('--interval','15'), False),

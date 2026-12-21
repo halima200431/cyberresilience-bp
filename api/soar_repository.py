@@ -17,6 +17,8 @@ def utc_now():
 
 
 class SoarRepository:
+    INCIDENT_CONTRACT = 'incident'
+
     def __init__(self, database):
         self.database = database
 
@@ -70,7 +72,7 @@ class SoarRepository:
             return self._matching(conn, payload)
 
     def create(self, payload, evaluation):
-        validator('incident').validate(payload)
+        validator(self.INCIDENT_CONTRACT).validate(payload)
         # Only backend-owned evaluation data, no source-alert explanation URL,
         # transport configuration, headers, token or n8n resume link.
         snapshot = {key: evaluation[key] for key in ('context', 'assessment', 'opa_decision')}
@@ -81,10 +83,13 @@ class SoarRepository:
                 return old, False
             conn.execute('''INSERT INTO soar_incidents
                 (incident_id,event_id,alert_id,payload_json,evaluation_json,created_at,
-                 dispatch_status,workflow_status) VALUES (?,?,?,?,?,?,'pending','pending_dispatch')''',
+                 dispatch_status,workflow_status) VALUES (?,?,?,?,?,? ,?,'pending_dispatch')''',
                 (payload['incident_id'], payload['event_id'], payload['alert_id'],
-                 canonical(payload), canonical(snapshot), stamp))
+                 canonical(payload), canonical(snapshot), stamp,
+                 'disabled' if self.INCIDENT_CONTRACT == 'isolated-incident' else 'pending'))
             self._audit(conn, payload['incident_id'], 'created', stamp)
+            if self.INCIDENT_CONTRACT == 'isolated-incident':
+                self._audit(conn, payload['incident_id'], 'dispatch_disabled', stamp)
         return payload, True
 
     def get(self, incident_id):
@@ -93,9 +98,13 @@ class SoarRepository:
                                (incident_id,)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def claim_dispatch(self, incident_id, enabled):
+    def claim_dispatch(self, incident_id, enabled, *, evaluation=None):
         """Atomic reservation; never repeat an attempted delivery, even after restart."""
         with self.database.connection(write=True) as conn:
+            if evaluation is not None:
+                pause=conn.execute('SELECT paused FROM studio_soar_settings_audit ORDER BY sequence DESC LIMIT 1').fetchone()
+                if pause and pause[0]:
+                    raise Conflict('Remises isolées suspendues')
             row = conn.execute('SELECT payload_json,dispatch_status,dispatch_started_at '
                                'FROM soar_incidents WHERE incident_id=?', (incident_id,)).fetchone()
             if row is None or row[2] is not None or row[1] not in ('pending', 'disabled'):
@@ -110,6 +119,9 @@ class SoarRepository:
             conn.execute("UPDATE soar_incidents SET dispatch_status='dispatching', "
                          "workflow_status='dispatching',dispatch_started_at=? WHERE incident_id=?",
                          (stamp, incident_id))
+            if evaluation is not None:
+                conn.execute('UPDATE soar_incidents SET evaluation_json=? WHERE incident_id=?',
+                             (canonical(evaluation), incident_id))
             self._audit(conn, incident_id, 'dispatching', stamp)
             return json.loads(row[0])
 
@@ -195,6 +207,8 @@ class SoarRepository:
                 raise Conflict(
                     'Incident is not awaiting a decision'
                 )
+            if self.INCIDENT_CONTRACT == 'isolated-incident' and row[3] != 'awaiting_approval':
+                raise Conflict('Attente de revue non confirmée par le workflow')
 
             acknowledged_at = datetime.fromisoformat(
                 row[2].replace('Z', '+00:00')
@@ -408,3 +422,184 @@ class SoarRepository:
             )
 
         return result, True
+
+
+class IsolatedIncidents(SoarRepository):
+    INCIDENT_CONTRACT = 'isolated-incident'
+
+    """Isolated Studio SQLite repository with a separate approved delivery path."""
+    APPLICATION_ID = 0x52534C44
+
+    def initialize(self):
+        path=self.database.path
+        path.parent.mkdir(parents=True,exist_ok=True)
+        self.check_storage()
+        with self.database.connection(write=True) as conn:
+            marker=conn.execute('PRAGMA application_id').fetchone()[0]
+            if marker != self.APPLICATION_ID:
+                if marker or conn.execute('SELECT 1 FROM sqlite_master LIMIT 1').fetchone():
+                    raise ValueError('Storage is not an isolated simulation database')
+                conn.execute(f'PRAGMA application_id={self.APPLICATION_ID}')
+        super().initialize()
+        with self.database.connection(write=True) as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS studio_approvals(
+                incident_id TEXT PRIMARY KEY, request_id TEXT UNIQUE NOT NULL,
+                payload TEXT NOT NULL, approved_at TEXT NOT NULL)""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS studio_soar_reports(
+                incident_id TEXT PRIMARY KEY REFERENCES soar_incidents(incident_id),
+                payload TEXT NOT NULL, recorded_at TEXT NOT NULL)""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS studio_soar_settings_audit(
+                sequence INTEGER PRIMARY KEY, actor TEXT NOT NULL, paused INTEGER NOT NULL,
+                recorded_at TEXT NOT NULL)""")
+
+    def paused(self):
+        with self.database.connection() as conn:
+            row = conn.execute('SELECT paused FROM studio_soar_settings_audit ORDER BY sequence DESC LIMIT 1').fetchone()
+            return bool(row and row[0])
+
+    def set_paused(self, actor, paused):
+        self.check_storage()
+        with self.database.connection(write=True) as conn:
+            if conn.execute('PRAGMA application_id').fetchone()[0]!=self.APPLICATION_ID:
+                raise ValueError('Invalid simulation storage identity')
+            conn.execute('INSERT INTO studio_soar_settings_audit(actor,paused,recorded_at) VALUES (?,?,?)',
+                         (actor, paused, utc_now()))
+
+    def orchestration(self, incident_id):
+        with self.database.connection() as conn:
+            report=conn.execute('SELECT payload,recorded_at FROM studio_soar_reports WHERE incident_id=?',
+                                (incident_id,)).fetchone()
+            audit=conn.execute('SELECT status,recorded_at,error_code FROM soar_audit WHERE incident_id=? ORDER BY sequence',
+                               (incident_id,)).fetchall()
+            return dict(report=dict(json.loads(report[0]),recorded_at=report[1]) if report else None,
+                        timeline=[dict(status=a,recorded_at=b,error_code=c) for a,b,c in audit])
+
+    def dispatch_evaluation(self, incident_id):
+        with self.database.connection() as conn:
+            row=conn.execute("""SELECT evaluation_json FROM soar_incidents WHERE incident_id=?
+                                AND dispatch_status IN ('dispatching','accepted')""",(incident_id,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def record_report(self, report):
+        encoded=canonical(report)
+        stamps=[datetime.fromisoformat(report[k].replace('Z','+00:00')) for k in (
+            'verified_context_at','verified_opa_at','review_prepared_at','completed_at')]
+        if stamps!=sorted(stamps) or stamps[-1]>datetime.now(timezone.utc)+timedelta(seconds=5):
+            raise Conflict('Horodatages du compte rendu invalides')
+        with self.database.connection(write=True) as conn:
+            ident=report['incident_id']
+            row=conn.execute("""SELECT event_id,workflow_status,dispatch_status,decision_json
+                                FROM soar_incidents WHERE incident_id=?""",(ident,)).fetchone()
+            if not row or tuple(row[:3])!=(report['event_id'],report['final_status'],'accepted'):
+                raise Conflict('Compte rendu non corrélé à un état terminal')
+            decision=json.loads(row[3]) if row[3] else None
+            if report['final_status'] in ('approved_simulation','rejected_by_human'):
+                expected='approved' if report['final_status']=='approved_simulation' else 'rejected'
+                if not decision or decision['decision']!=expected:
+                    raise Conflict('Décision humaine absente ou divergente')
+            prior=conn.execute('SELECT payload,recorded_at FROM studio_soar_reports WHERE incident_id=?',(ident,)).fetchone()
+            if prior:
+                if prior[0]!=encoded:
+                    raise Conflict('Compte rendu final immuable')
+                return dict(report,recorded_at=prior[1])
+            recorded_at=utc_now()
+            conn.execute('INSERT INTO studio_soar_reports VALUES (?,?,?)',(ident,encoded,recorded_at))
+            self._audit(conn,ident,'report_recorded',recorded_at)
+            return dict(report,recorded_at=recorded_at)
+
+    def check_storage(self):
+        path=self.database.path
+        if path.absolute()!=path.resolve() or path.is_symlink() or (
+                path.exists() and (not path.is_file() or path.stat().st_nlink!=1)):
+            raise ValueError('Unsafe simulation storage')
+        for suffix in ('-wal','-shm','-journal'):
+            sidecar=path.with_name(path.name+suffix)
+            if sidecar.is_symlink() or (sidecar.exists() and
+                                       (not sidecar.is_file() or sidecar.stat().st_nlink!=1)):
+                raise ValueError('Unsafe simulation journal')
+
+    def list_studio(self):
+        self.check_storage()
+        with self.database.connection() as conn:
+            if conn.execute('PRAGMA application_id').fetchone()[0]!=self.APPLICATION_ID:
+                raise ValueError('Invalid simulation storage identity')
+            rows=conn.execute("""SELECT i.payload_json FROM soar_incidents i
+                  JOIN studio_approvals a ON a.incident_id=i.incident_id
+                  ORDER BY i.created_at DESC LIMIT 100""").fetchall()
+        return [json.loads(row[0]) for row in rows]
+
+    def approval(self, incident_id):
+        self.check_storage()
+        with self.database.connection() as conn:
+            if conn.execute('PRAGMA application_id').fetchone()[0]!=self.APPLICATION_ID:
+                raise ValueError('Invalid simulation storage identity')
+            row=conn.execute('SELECT payload, approved_at FROM studio_approvals WHERE incident_id=?',
+                             (incident_id,)).fetchone()
+        return dict(json.loads(row[0]),approved_at=row[1]) if row else None
+
+    def approve(self, incident_id, request_id, evidence):
+        self.check_storage()
+        with self.database.connection(write=True) as conn:
+            if conn.execute('PRAGMA application_id').fetchone()[0]!=self.APPLICATION_ID:
+                raise ValueError('Invalid simulation storage identity')
+            row=conn.execute('SELECT payload FROM studio_approvals WHERE incident_id=? OR request_id=?',
+                             (incident_id,request_id)).fetchall()
+            encoded=canonical(evidence)
+            if row:
+                if len(row)!=1 or row[0][0]!=encoded:
+                    raise Conflict('Approbation divergente ou déjà enregistrée')
+                return
+            conn.execute('INSERT INTO studio_approvals VALUES (?,?,?,?)',
+                         (incident_id,request_id,encoded,utc_now()))
+
+
+    def create(self, payload, evaluation):
+        """Require persisted approval before isolated creation."""
+        approval = self.approval(payload['incident_id'])
+
+        if not approval:
+            raise Conflict('Approbation prealable requise')
+
+        if canonical(approval['incident']) != canonical(payload):
+            raise Conflict('Incident different de celui approuve')
+
+        if canonical(approval['evaluation']) != canonical(evaluation):
+            raise Conflict('Evaluation differente de celle approuvee')
+
+        return super().create(payload, evaluation)
+
+    def claim_dispatch(self, incident_id, enabled):
+        """Never authorize dispatch from the isolated repository."""
+        if enabled is not False:
+            raise Conflict('Dispatch interdit dans le depot isole')
+
+        return super().claim_dispatch(incident_id, False)
+
+    def claim_approved_dispatch(self, incident_id, enabled, evaluation):
+        if enabled is not True or not self.approval(incident_id):
+            raise Conflict('Remise isolée non autorisée')
+        return super().claim_dispatch(incident_id, True, evaluation=evaluation)
+
+    def create_approved(self, incident_id):
+        approval=self.approval(incident_id)
+        if not approval:
+            raise Conflict('Approbation préalable requise')
+        payload=approval['incident']
+        result,_=self.create(payload,approval['evaluation'])
+        self.claim_dispatch(incident_id,False)
+        return result
+
+    def read_studio(self, incident_id):
+        approval=self.approval(incident_id)
+        if not approval:
+            return None
+        incident=self.get(incident_id)
+        delivery=self.delivery_state(incident_id) if incident else None
+        sent=delivery and delivery['dispatch_started_at']
+        return dict(approval=approval,incident=incident,
+                    status=delivery['workflow_status'] if sent else
+                    ('SIMULATION · Aperçu exclusivement' if incident else 'Approuvée · création à reprendre'),
+                    soar=dict(mode='ISOLATED_SIMULATION' if sent else 'PREVIEW_ONLY',execution_allowed=False,
+                              recommendation=approval['evaluation']['opa_decision']['recommended_action'],
+                              attack_type=approval['incident']['attack_type'],
+                              playbook=approval['playbook']))

@@ -34,10 +34,10 @@ def rf_contract(root=ROOT):
 
 def v81_contract():
     units = {k:'observed records per 30 s' for k in FEATURES}
-    units.update(max_client_targets='distinct destination endpoints per client, maximum',max_client_ports='distinct destination ports per client, maximum')
+    units.update(max_client_targets='distinct destination IP addresses per client, maximum',max_client_ports='distinct destination ports per client, maximum')
     desc = {'flows':'completed/incomplete TCP and UDP records by flow end',
             'incomplete_tcp':'tcp_nocomplete.csv records by flow end', 'udp':'UDP records by flow end',
-            'max_client_targets':'maximum distinct server endpoints for one client',
+            'max_client_targets':'maximum distinct destination IP addresses for one client, independent of destination port',
             'max_client_ports':'maximum distinct server ports for one client',
             'alerts':'Wazuh plus non-training AMiner observations',
             'suricata':'Wazuh descriptions starting Suricata: (no second EVE count)',
@@ -88,8 +88,7 @@ def timestamp(s):
 
 
 def read_snapshot(path, now):
-    if path.stat().st_size > 8*1024*1024: raise ValueError('snapshot too large')
-    s=json.loads(path.read_text(encoding='utf-8'))
+    s=p.read_json_report(path)
     if (s['schema_version'],s['scope'],s['state'],s['coverage'])!=(1,'LOCAL_BANK_DIAGNOSTIC_ONLY','RUNNING','UNVERIFIED_PARTIAL'):
         raise ValueError('unexpected or stopped upstream snapshot')
     if any(s[k] is not False for k in ('live_scoring_ready','rf_ready','v81_ready')): raise ValueError('unexpected upstream readiness')
@@ -108,11 +107,18 @@ def read_snapshot(path, now):
     return s, generated, int(cutoff)
 
 
-def read_rows(path, start, end):
+def read_rows(path, start, end, generation=None):
     # No creation, schema migration, checkpoint or deletion in the upstream database.
     with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
         db.execute('PRAGMA query_only=ON'); db.execute('BEGIN')
-        data=db.execute('SELECT id,event_time,index_time,data FROM observations WHERE event_time>=? AND event_time<? ORDER BY event_time,id LIMIT ?', (start,end,MAX_ROWS+1)).fetchall()
+        sql='SELECT id,event_time,index_time,data FROM observations WHERE event_time>=? AND event_time<?'
+        args=[start,end]
+        if generation is not None:
+            boundary=generation['rowid_max']
+            if type(boundary) is not int or boundary<0: raise ValueError('invalid observation generation')
+            sql+=' AND rowid<=?'
+            args.append(boundary)
+        data=db.execute(sql+' ORDER BY event_time,id LIMIT ?', (*args,MAX_ROWS+1)).fetchall()
         if len(data)>MAX_ROWS: raise ValueError('audit row cap reached')
         rows=[]
         for oid,t,ing,raw in data:
@@ -120,6 +126,8 @@ def read_rows(path, start, end):
             if (oid,t,ing)!=(x['observation_id'],x['event_time'],x['index_time']) or x['source'] not in SOURCES or x['kind'] not in p.KINDS[x['source']] or not isinstance(x['fields'],dict): raise ValueError('invalid stored observation')
             rows.append(x)
         db.rollback()
+    if generation is not None and p.snapshot_digest(rows)!=generation['sha256']:
+        raise ValueError('observation generation digest mismatch')
     return rows
 
 
@@ -170,7 +178,7 @@ def audit_window(start,rows,published,contracts):
 
 def audit(snapshot_path,db_path,now,root=ROOT):
     snap,generated,cutoff=read_snapshot(snapshot_path,now)
-    rows=read_rows(db_path,cutoff-900,cutoff)
+    rows=read_rows(db_path,cutoff-900,cutoff,snap['observation_generation'])
     buckets=defaultdict(list)
     for r in rows: buckets[int(r['event_time']//30)*30].append(r)
     published={w['start']:w for w in snap['windows']}; contracts=v81_contract()
@@ -179,7 +187,7 @@ def audit(snapshot_path,db_path,now,root=ROOT):
     counts=Counter(w['v81_observed_count'] for w in windows)
     freshness={k:None if snap['latest_event_by_source'][k] is None else round(generated-timestamp(snap['latest_event_by_source'][k]),3) for k in SOURCES}
     return {'schema_version':1,'scope':'LOCAL_BANK_FEATURE_DIAGNOSTIC_ONLY','state':'RUNNING','generated_utc':p.utc(now),
-            'upstream_generated_utc':snap['generated_utc'],'cutoff_utc':snap['cutoff_utc'],'coverage':'UNVERIFIED_PARTIAL',
+            'observation_generation':snap['observation_generation'],'upstream_generated_utc':snap['generated_utc'],'cutoff_utc':snap['cutoff_utc'],'coverage':'UNVERIFIED_PARTIAL',
             'live_scoring_ready':False,'rf_ready':False,'v81_ready':False,
             'source_age_seconds_at_upstream_snapshot':freshness,'upstream_counters':snap['counters'],
             'window_count':len(windows),'upstream_window_count':len(published),'observations_in_windows':len(rows),
@@ -199,27 +207,90 @@ def audit(snapshot_path,db_path,now,root=ROOT):
                 'NGINX other paths are not proof of human activity. No model loaded or invoked; no scores, API, HEC, SOAR or changes to sensors.']}
 
 
+def feature_proof(report):
+    return {key: report[key] for key in (
+        'generated_utc', 'upstream_generated_utc', 'cutoff_utc',
+        'observation_generation', 'window_summary_mismatches')}
+
+
+def matching_feature_proof(report, audit, now):
+    if (report.get('schema_version'), report.get('scope'), report.get('state'),
+            report.get('coverage'), report.get('live_scoring_ready'),
+            report.get('window_summary_mismatches')) != (
+                1, 'LOCAL_BANK_FEATURE_DIAGNOSTIC_ONLY', 'RUNNING', 'UNVERIFIED_PARTIAL', False, 0):
+        raise ValueError('feature report blocked or incompatible')
+    if report['live_scoring_ready'] is not False or not -5 <= now - timestamp(report['generated_utc']) <= MAX_AGE:
+        raise ValueError('feature report stale or incompatible')
+    proofs = report.get('snapshot_proofs', [])
+    if not isinstance(proofs, list) or len(proofs) > 32:
+        raise ValueError('invalid feature proofs')
+    for proof in [feature_proof(report), *reversed(proofs)]:
+        if (proof['upstream_generated_utc'], proof['cutoff_utc'], proof['observation_generation']) != (
+                audit['upstream_generated_utc'], audit['cutoff_utc'], audit['observation_generation']):
+            continue
+        if (proof['window_summary_mismatches'] == 0
+                and 0 <= timestamp(proof['generated_utc']) - timestamp(proof['upstream_generated_utc'])
+                and -5 <= now - timestamp(proof['generated_utc']) <= MAX_AGE):
+            return proof
+    return None
+
+
+def revision(path):
+    try:
+        info=path.stat()
+        return info.st_ino, info.st_size, info.st_mtime_ns
+    except OSError:
+        return None
+
+
+def await_report(path,previous,interval):
+    deadline=time.monotonic()+interval
+    while revision(path)==previous:
+        remaining=deadline-time.monotonic()
+        if remaining<=0:
+            break
+        time.sleep(min(.5,remaining))
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('--once',action='store_true'); parser.add_argument('--interval',type=int,default=15); a=parser.parse_args()
     if not 10<=a.interval<=120: parser.error('interval 10..120')
     STATE.mkdir(parents=True,exist_ok=True)
     try:
         with single_writer(STATE/'feature_engineering.lock'):
+            proofs=[]
             while True:
                 try:
                     tick=time.perf_counter()
+                    previous=revision(INPUT)
                     out=audit(INPUT,DB,time.time())
                     out['feature_audit_ms']=(time.perf_counter()-tick)*1000
+                    out['generated_utc']=p.utc(time.time())
+                    if out['window_summary_mismatches'] == 0:
+                        proof=feature_proof(out)
+                        proofs=[x for x in proofs if timestamp(out['generated_utc'])-timestamp(x['generated_utc']) <= MAX_AGE]
+                        proofs=[*proofs[-31:], proof]
+                    out['snapshot_proofs']=proofs
                 except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError,sqlite3.Error) as e:
+                    proofs=[]
                     out={'schema_version':1,'scope':'LOCAL_BANK_FEATURE_DIAGNOSTIC_ONLY','state':'BLOCKED','generated_utc':p.utc(time.time()),'coverage':'UNVERIFIED_PARTIAL','live_scoring_ready':False,'rf_ready':False,'v81_ready':False,'error_type':type(e).__name__,'reason':str(e) if isinstance(e,ValueError) and len(str(e))<160 else 'input or local database unavailable'}
                 p.atomic_json(STATE/'latest.json',out)
                 print(json.dumps({'status':out['state'],'windows':out.get('window_count',0),'v81_observed_histogram':out.get('v81',{}).get('observed_feature_count_histogram',{}),'rf_certified_features':0,'model_ready_windows':0,'summary_mismatches':out.get('window_summary_mismatches'),'reason':out.get('reason'),'live_scoring_ready':False},sort_keys=True),flush=True)
                 if a.once: return int(out['state']!='RUNNING')
-                time.sleep(a.interval)
+                await_report(INPUT,previous,a.interval)
     except KeyboardInterrupt:
         print('Stopped. Check report freshness.'); return 0
-    except (RuntimeError,OSError) as e:
-        print('BLOCKED:',type(e).__name__,flush=True); return 1
+    except (RuntimeError, OSError) as e:
+      import traceback
 
+      print(
+        'BLOCKED:',
+        type(e).__name__,
+        str(e),
+        flush=True
+      )
+
+      traceback.print_exc()
+      return 1
 
 if __name__=='__main__': raise SystemExit(main())

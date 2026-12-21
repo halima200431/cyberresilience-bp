@@ -48,7 +48,7 @@ def test_v81_history(tmp_path):
     with sqlite3.connect(path) as db:
         db.execute('CREATE TABLE scores (input_sha256 TEXT PRIMARY KEY, window_end INTEGER NOT NULL, payload TEXT NOT NULL)')
         for i,row in enumerate([score(),score(scored_utc=s.utc(NOW-30),conditional_snapshot_score=.0001),score(scope='wrong')]):db.execute('INSERT INTO scores VALUES (?,?,?)',(str(i),NOW-180,json.dumps(row)))
-    before=path.read_bytes();d=s.snapshot(tmp_path,NOW);assert len(d['v81']['current_scores'])==1 and d['v81']['history']['scores'][0]['score']==.0001
+    before=path.read_bytes();d=s.snapshot(tmp_path,NOW);assert not d['v81']['current_scores'] and d['v81']['history']['scores'][0]['score']==.0001
     assert path.read_bytes()==before
     write(tmp_path,'v81',generated_utc=s.utc(NOW-181),scores=[score()]);d=s.snapshot(tmp_path,NOW)
     assert d['v81']['current_scores']==[] and len(d['v81']['history']['scores'])==1
